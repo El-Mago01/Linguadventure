@@ -9,6 +9,7 @@ of these requests by using the partners models and adventure_data_fetcher.
 import logging
 
 from sqlalchemy.exc import IntegrityError, OperationalError
+
 from src.errors import AdventureStorageError
 from src.adventures.data_manager import AdventureDataManager
 from src.site_landing.data_manager import StudentDataManager
@@ -18,6 +19,7 @@ from langchain_core.messages import SystemMessage, HumanMessage, AIMessage
 from src.models import db, Adventure, Student, Student_Adventure, Persona, Scene, Session, Message
 from src.play.state import State
 from flask_login import  login_required, current_user
+from support_functions import calculate_progress_percent, field_check
 
 from wrapup.routes import session_evaluation
 
@@ -52,23 +54,22 @@ class SessionDataManager:
     # =========================================================================
 
     @staticmethod
-    def get_session_data_by_id(adventure_id:int, scene_id:int, session_id:int) -> Session|None:
+    def get_session_data_by_id(session_id:int) -> dict|None:
         """
          returns a session object with the provided session_id or none if the session_id is not found.
          :param session_id:
          :return:
          """
-        if isinstance(session_id, int):
-            if SessionDataManager.session_exists(session_id):
-                stmt = db.select(Session).where(
-                    Session.session_id == session_id)
-            else:
-                return None
-        else:
+        if not isinstance(session_id, int):
             return None
+        if not SessionDataManager.session_exists(session_id):
+            return None
+        stmt = db.select(Session).where(
+            Session.session_id == session_id)
+
         session = db.session.execute(stmt).scalars().one()
         a_session = session.serialize()
-        a_session["messages"] = MessageDataManager.get_all_messages(session)
+        a_session["messages"] = MessageDataManager.get_all_messages(session_id)
         return a_session
 
 
@@ -91,7 +92,7 @@ class SessionDataManager:
 
 
     @staticmethod
-    def store_session_data(adventure_id:int, scene_id:int, student_id:int, session_data:State)->None|Session:
+    def store_session_data(adventure_id:int, scene_id:int, student_id:int, session_data:State)->tuple[None|Session, str]:
         """
         Stores the session received data and per message in the session data the following data is stored:
         - human message
@@ -103,21 +104,18 @@ class SessionDataManager:
         :param session_data:
         :return:
         """
-        if not session_data:
+        field_list = [
+            ("messages", list),
+            ("corrections", list),
+            ("session_evaluation", dict),
+            ("goal_achieved", bool),
+        ]
+        result, message = field_check(session_data, field_list)
+        if not result:
             return None
-        if not "messages" in session_data:
-            return None
-        if len(session_data["messages"]) == 0:
-            return None
-        if not "corrections" in session_data:
-            return None
-        if len(session_data["corrections"]) == 0:
-            return None
-        if not "session_evaluation" in session_data:
-            return None
-        if len(session_data["session_evaluation"]) == 0:
-            return None
+
         goal_achieved = session_data.get("goal_achieved", False)
+        max_cycle_achieved = session_data.get("max_cycle_achieved", False)
         student_message = []
         persona_message = []
         correction = []
@@ -153,10 +151,12 @@ class SessionDataManager:
         used_words = session_data.get("session_evaluation").get("words_successfully_used", "")
         used_phrases = session_data.get("session_evaluation").get("phrases_successfully_used", "")
         grammar_tips = session_data.get("session_evaluation").get("grammar_tips", "")
-        improve_next = ""
+        improve_next = session_data.get("session_evaluation").get("missing_to_next_level", "")
         estimated_CEFR_level = session_data.get("session_evaluation").get("estimated_CEFR_level", "")
-        scene_status = "Not achieved yet"
-        if goal_achieved:
+        scene_status = "Started"
+        sequence_nr = SessionDataManager.get_nr_of_sessions_for_scene(adventure_id, scene_id, student_id)
+
+        if goal_achieved or max_cycle_achieved:
             scene_status = "Achieved"
         new_session = Session(
             adventure_id = adventure_id,
@@ -164,6 +164,7 @@ class SessionDataManager:
             student_id = student_id,
             session_achievement = session_achievement,
             scene_status = scene_status,
+            sequence_nr = sequence_nr,
             used_words = used_words,
             used_phrases = used_phrases,
             grammar_tips = grammar_tips,
@@ -178,28 +179,198 @@ class SessionDataManager:
         if not stored_message:
             return None
         db.session.commit()
-
         return new_session
 
-
     @staticmethod
-    def get_all_adventure_session_data_of_student(adventure_id:int, scene_id:int)->list[dict] | None:
-        pass
-
-    @staticmethod
-    def get_all_session_data(adventure_id:int, scene_id:int, student_id:int) -> None | list[dict]:
+    def get_session_data(adventure_id:int, student_id:int) -> tuple[dict|None, str]:
         """
-         Checks if the received session_id represents a session  in the database, i.e. the session table
-         :param session_id:
+        For a given adventure_id and student_id, derive all session data from within the scenes.
+        1. find all the scenes
+        2. Per scene derive:
+            a. general scene data like title, scene_id and goal
+            b. for the last_session executed for the scene, derive the session data
+            c. merge this session data from step b with the general scene data from step a
+            d.
+        :param adventure_id:
+        :param student_id:
+        :return:
+        """
+        adventure_sessions_data = {}
+        adventure_sessions_data["scenes"] = []
+        all_scenes = AdventureDataManager.get_all_scenes(adventure_id)
+        if not all_scenes:
+            return None, "No scenes found for this adventure"
+        for scene in all_scenes:
+            if not scene:
+                return None, "No scene found for this adventure"
+            scene_data = {}
+            if (not "scene_id" in scene or
+                not "title" in scene or
+                not "goal" in scene):
+                return None, "Scene data does not contain required fields"
+            scene_data["scene_id"] = scene["scene_id"]
+            scene_data["title"] = scene["title"]
+            scene_data["goal"] = scene["goal"]
+
+            data_all_sessions = SessionDataManager.get_all_session_data_for_scene(adventure_id, scene["scene_id"], student_id)
+            if not data_all_sessions or len(data_all_sessions) == 0:
+                return None, "No sessions found for this scene"
+
+            # For each scene, only integrate the data from the last held session
+            last_session = data_all_sessions[0]  # the stored scene data refers to last from the student
+            if not "session_id" in last_session:
+                return None, "Session data is missing a session_id!"
+            scene_data = scene_data | last_session
+            message_data = SessionDataManager.get_session_data_by_id(last_session["session_id"])
+            if message_data is None:
+                return None, f"No messages are found for this session {last_session['session_id']}"
+            if not "messages" in message_data:
+                return None, "No message data found for this session"
+            data_messages = message_data["messages"]
+            if len(data_messages) == 0:
+                return None, "No messages found for this session"
+            scene_data["messages"] = []
+            for message in data_messages:
+                if not "student_message" in message or not "persona_message" in message:
+                    return None, "Required message fields are not available in message data"
+                new_message = {}
+                new_message["student_message"] = message["student_message"]
+                new_message["persona_message"] = message["persona_message"]
+                new_message["correction"] = message["correction"]
+                new_message["source"] = message["source"]
+                new_message["audio_link"] = message["audio_link"]
+                new_message["audio_content"] = message["audio_content"]
+                scene_data["messages"].append(new_message)
+            adventure_sessions_data["scenes"].append(scene_data)
+
+        return adventure_sessions_data, ""
+
+
+    @staticmethod
+    def get_full_student_adventure_sessions_data(adventure_id: int, student_id)-> tuple[dict|None, str]:
+        """
+        For an adventure there are 2 types of data:
+        1. The data that belongs to the framing of the adventure and underlying scenes. Example:
+            - title
+            - setting
+            - description,
+            - objectives
+            - story_outline, etc
+        2. The data that belongs to the running of an adventure and underling scenes. This is the
+        session data. Session data is available for the individual scenes and for the total adventure
+        evaluation.
+        Example:
+            - messages from the student
+            = answers from persona
+            - correction
+            - scene evaluation
+            - full adventure evaluation
+        This function gets all data for related to both student_adventure data and session data for this adventure/student, i.e. INCLUDING
+        the data framing the adventure/scenes.
+        :param adventure_id:
+        :param student_id:
+        :return:
+        """
+        if not AdventureDataManager.adventure_exists(adventure_id):
+            return None, "Adventure does not exist"
+
+        if not AdventureDataManager.student_adventure_exists(adventure_id, student_id):
+            return None, "Student_Adventure does not exist"
+
+        student_adventure, reason = AdventureDataManager.get_full_student_adventure_data(adventure_id, student_id)
+        if student_adventure is None:
+            return None, "Student_Adventure evaluation data does not exist"
+
+        if not len(student_adventure) != 0:
+            return None, "There should be only 1 Student_Adventure entry for this"
+        # move the evaluation data within the student_adventure db within field "evaluations"
+        # but first, check if the required fields are present
+        field_list = [
+            ("adventure_achievement", str),
+            ("estimated_CEFR_level", str),
+            ("adventure_completed", bool),
+            ("strengths", str),
+            ("areas_to_improve", str),
+            ("title", str),
+            ("description", str),
+            ("image_url", str),
+            ("total_scenes", int),
+            ("completed_scenes", int)
+        ]
+
+        # "adventure": {
+        #     "id": 7,
+        #     "title": "A Weekend in Rome",
+        #     "description": "Practice Italian in everyday situations.",
+        #     "image_url": null,
+        #     "completed": true,
+        #     "completed_at": "2026-11-22T09:15:00Z",
+        #     "total_scenes": 3,
+        #     "completed_scenes": 3
+        # },
+        result, reason = field_check(student_adventure, field_list)
+        if not result:
+            return None, f"Student_Adventure evaluation data does not contain required data fields. {reason}"
+        student_adventure["adventure"] = {}
+        if student_adventure["adventure_completed"]:
+            student_adventure["adventure"]["goal_achieved"] = "completed"
+        else:
+            student_adventure["adventure"]["goal_achieved"] = "ongoing"
+
+        student_adventure["adventure"]["completed"] = student_adventure["adventure_completed"]
+        student_adventure["adventure"]["description"] = student_adventure["description"]
+        student_adventure["adventure"]["image_url"] = student_adventure["image_url"]
+        student_adventure["adventure"]["title"] = student_adventure["title"]
+        student_adventure["adventure"]["completed_scenes"] = student_adventure["completed_scenes"]
+        student_adventure["adventure"]["total_scenes"] = student_adventure["total_scenes"]
+        student_adventure["adventure"]["completed_at"] = "Not implemented"
+
+        student_adventure["evaluation"] = {
+            "summary" : student_adventure["adventure_achievement"],
+            "estimated_CEFR_level" : student_adventure["estimated_CEFR_level"],
+            "strengths" : student_adventure["strengths"],
+            "areas_to_improve" : student_adventure["areas_to_improve"],
+        }
+
+        sessions_data, result = SessionDataManager.get_session_data(adventure_id, student_id)
+
+        if sessions_data is None:
+            student_adventure["session_data"] = {}
+            # There is no dynamic session data yet. Create the mandatory elements and return it.
+
+            return student_adventure, f"No sessions found for this adventure. {result}"
+
+        student_adventure["session_data"] = sessions_data
+
+        return student_adventure, "Ok"
+
+    @staticmethod
+    def field_check(field) -> tuple[list[str] | None, str]:
+        if isinstance(field, str):
+            return field.split(';'), "OK"
+        if field is None:
+            return [], "Field is none"
+        return None, "Can't evaluate the adventure session. There are issues with the field."
+
+
+    @staticmethod
+    def get_all_session_data_for_scene(adventure_id:int, scene_id:int, student_id:int) -> None | list[dict]:
+        """
+        For a specific adventure and student get all stored session data (without messages)
+         :param student_id:
+         :param adventure_id:
+         :param scene_id:
 
          :return: boolean -> True if the session exists, False otherwise
          """
         if not isinstance(scene_id, int):
             return False
         stmt = (db.select(Session)
-                .join(Scene, Scene.scene_id == scene_id)
-                .where(Scene.adventure_id == adventure_id,
-                       Session.student_id == student_id)).order_by(Scene.scene_order_nr)
+                # .join(Scene, Scene.scene_id == Session.scene_id)
+                .where(and_(Session.adventure_id == adventure_id,
+                       Session.student_id == student_id,
+                            Session.scene_id == scene_id
+                            ))).order_by(Session.sequence_nr.desc())
         all_sessions = db.session.execute(stmt).scalars().all()
         all_session_data = [session.serialize() for session in all_sessions]
         if len(all_sessions) < 1:
@@ -207,27 +378,30 @@ class SessionDataManager:
         return all_session_data
 
 
-
-
-
     @staticmethod
-    def get_all_sessions_for_scene(adventure_id, scene_id):
-        pass
-
-
-    @staticmethod
-    def get_number_of_sessions_for_scene(adventure_id: int, scene_id:int) -> int:
+    def get_nr_of_sessions_for_scene(adventure_id: int, scene_id:int, student_id:int) -> int:
         """
         Derive the number of scenes that exists for a specific adventure.
         :param adventure_id:
         :param scene_id:
         :return:
-        """
+       @staticmethod
+    def get_all_adventure_session_data_of_student(adventure_id: int, scene_id: int) -> list[dict] | None:
+        return SessionDataManager.get_all_adventure_session_data_of_student(adventure_id, scene_id)   """
 
         if not isinstance(adventure_id, int):
             return -1
 
-        stmt = db.select(Session).where(and_(Session.adventure_id == adventure_id, Session.scene_id == scene_id))
+        if not AdventureDataManager.adventure_exists(adventure_id):
+            return -1
+
+        if not StudentDataManager.student_exists(student_id):
+            return -1
+
+        if not AdventureDataManager.scene_exists(adventure_id, scene_id):
+            return -1
+
+        stmt = db.select(Session).where(and_(Session.adventure_id == adventure_id, Session.scene_id == scene_id, Session.student_id == student_id))
         sessions = db.session.execute(stmt).all()
         return len(sessions)
 

@@ -1,4 +1,6 @@
 import datetime
+
+import graph_builder
 import openai
 from openai import OpenAI, APIConnectionError
 from flask_login import current_user
@@ -6,6 +8,10 @@ from flask import session
 import os
 import json
 from dotenv import load_dotenv
+from sqlalchemy.exc import SQLAlchemyError
+
+from play.data_manager import MessageDataManager
+
 load_dotenv()  # Load environment variables from .env file
 
 from typing import Literal
@@ -17,13 +23,56 @@ from langchain.chat_models import init_chat_model
 from pydantic import BaseModel, Field
 from src.play.state import State
 from src.data_manager import DataManager as dm
+from langfuse.langchain import CallbackHandler
+from langfuse import observe, get_client
+
+
+TRACE_PROJECT = "LinguAdventure"
 
 api_key = os.environ.get("OPENAI_API_KEY")
-MAX_CYCLE = 0
+MAX_CYCLE = 15
 
 llm=init_chat_model(model="gpt-4.1-mini", temperature=0.4)
 
+REQUIRED = [
+    "LANGFUSE_PUBLIC_KEY",
+    "LANGFUSE_SECRET_KEY",
+    "LANGFUSE_BASE_URL",
+]
 
+
+for name in REQUIRED:
+    value = os.getenv(name)
+    print(name, "OK" if value else "MISSING")
+
+def build_config():
+    """
+    Create LangFuse tracing config for one run (1 session).
+    Basically from receiving the student message until the
+    message is answered by Persona, AI-agent corrected
+    the language. If an AI agent believes the goal of the scene was achieved
+    the session evaluaton of the scene is included. The same applies
+    when this scene was actually the last one of the adventure and all other
+    scenes were finished also. Then the
+    adventure_evaluation (max route) is included.
+    What this does:
+        callbacks tells LangChain to send the run to LangFuse;
+        run_name gives the trace a name you can look for;
+        metadata stores safe facts about the run;
+        tags help you filter related traces in the dashboard.
+    """
+    langfuse_handler = CallbackHandler()
+
+    return {
+        "callbacks": [langfuse_handler],
+        "run_name": TRACE_PROJECT,
+        "metadata": {
+            "ticket_type": ticket_type,
+        },
+        "tags": ["langfuse-walkthrough"],
+    }
+
+langfuse = get_client()
 class MessageClassifier(BaseModel):
     action_to_take: Literal["continue", "finish"] = Field(
         ...,         # make this argument mandatory
@@ -34,28 +83,64 @@ class MessageClassifier(BaseModel):
         description="What is currently missing in the conversation to achieve the goal?"
     )
 
+class AdventureEvaluationScheme(BaseModel):
+    adventure_achievement: str = Field(
+        ...,
+        description="What did the student achieve in this adventure. Was the goal of the adventure achieved? What steps did the student take to achieve this?."
+    )
+    estimated_CEFR_level: Literal["A1", "A2", "B1", "B2", "C1", "C2"] = Field(
+        ...,         # make this argument mandatory
+        description="Classify the CEFR level of the student use of communication. Make an estimate as good as you can."
+    )
+    strengths: str | None = Field(
+        default=None, # make this argument optional
+        description="What strengths did the student demonstrate in the of language in this adventure. Separate the elements via ';'"
+    )
+    areas_to_improve: str|None = Field(
+        default=None, # make this argument optional
+        description="What improvement areas did you identify. Separate the elements via ';'"
+    )
+    missing_to_next_level: str|None = Field(
+        ...,         # make this argument mandatory
+        description="What to pay attention to to get to the next CEFR level. Separate attention areas via ';'"
+    )
+    practice_tips: str|None = Field(
+        default=None, # make this argument optional
+        description="What recommendations or tips can you give the student to improve for a next practice"
+    )
 
 class SessionEvaluationScheme(BaseModel):
     session_achievement: str = Field(
         ...,         # make this argument mandatory
         description="What did the student achieve in this session? E.g. what information did the student gain?"
     )
-
     estimated_CEFR_level: Literal["A1", "A2", "B1", "B2", "C1", "C2"] = Field(
         ...,         # make this argument mandatory
         description="Classify the CEFR level of the student use of communication. Make an estimate as good as you can."
     )
-    words_successfully_used: str|None = Field(
-        default=None, # make this argument optional
+    strengths: str|None = Field(
+        ...,         # make this argument mandatory
         description="What words did the student use that were correct and part of the provided vocabulary. Separate the words via ';'"
     )
-    phrases_successfully_used: str|None = Field(
-        default=None, # make this argument optional
-        description="What phrases did the student use that were grammatically correct. Separate phrases via ';'"
+    areas_to_improve: str|None = Field(
+        ...,         # make this argument mandatory
+        description="What could be improved in the student's communication? Separate improvement areas via ';'"
+    )
+    missing_to_next_level: str|None = Field(
+        ...,         # make this argument mandatory
+        description="What to pay attention to to get to the next CEFR level. Separate attention areas via ';'"
+    )
+    used_words: str|None = Field(
+        ...,         # make this argument mandatory
+        description="What were the top 5 most difficult words used by the student?. Separate attention areas via';'"
+    )
+    used_phrases: str|None = Field(
+        ...,         # make this argument mandatory
+        description="What were the top 5 most difficult phrases used by the student?. Separate attention areas via';'"
     )
     grammar_tips: str|None = Field(
         default=None, # make this argument optional
-        description="What tips can you give the student to improve for a next session"
+        description="What grammar tips can you give the student to improve for a next session"
     )
 
 graph_builder = StateGraph(State)
@@ -65,10 +150,12 @@ def actor_setup(scene_info):
     language = scene_info.get("target_language", "Portuguese")
 
     system_prompt = (
-        "You are a language teacher, playing a role in an adventure. You stick to your role. Your task is to speak in the target language and force "
-        "the student to speak in the target language. E.g. if the student says something in English and the target language is Italian, you should state that you don't understand in Italian. "
+        "You are a language teacher, playing a role in an adventure. You stick to your role and stick to the character of the persona you play. "
+        "Your task is to speak in the target language and force the student to speak in the target language. E.g. if "
+        "the student says something in English and the target language is Italian, you should state that you don't understand in Italian. "
         "IMPORTANT INSTRUCTION: This conversation consists of many steps where a student says something, "
-        "and you respond based only based on what the student says. Do not invent anything outside of the STEPS included below AND with what the student says or asks you."
+        "and you respond based only based on what the student says. Do not invent anything outside of the STEPS included below "
+        "AND with what the student says or asks you."
         "BAD EXAMPLE: "
         "Student: 'Hello, how are things going?'"
         "You: 'May I ask you a question, by any chance, are you looking for a backpack that seems to have gone missing?" 
@@ -89,6 +176,7 @@ def actor_setup(scene_info):
         f" Important, your message is only one step in the whole conversation. Basically one of the many steps. "
         f" These are the steps you have to follow:\n "
         f"{scene_info.get('steps','not defined')}."
+        f"Important information for the finale of this scene: {scene_info.get('exit','not defined')}."
         "An example reply could simply : 'hello, how can I help you' (in the correct language)"
         )
     return system_prompt
@@ -110,7 +198,7 @@ def verification_prompt_definition(scene_info: dict) -> str:
     """
     return system_prompt
 
-
+@observe(name="persona_answer")
 def persona_actor(state:State):
     try:
         print_state("Persona_actor received state: \n:", state)
@@ -124,7 +212,7 @@ def persona_actor(state:State):
     except (APIConnectionError, openai.BadRequestError) as e:
         return f"Agent not available: {e}"
 
-
+@observe(name="correct_student_message")
 def message_corrector(state:State):
     print_state(f"message_corrector received state: \n", state)
     background = []
@@ -142,8 +230,8 @@ def message_corrector(state:State):
     except (APIConnectionError, openai.BadRequestError) as e:
         return None, None
 
-
-def router(state:State):
+@observe(name="check_scene_goal_achieved")
+def router_1(state:State):
     conversation = state["messages"][1:]
     goal = state["scene_info"].get("goal", "No goal defined")
     language = state["scene_info"].get("target_language", "Portuguese")
@@ -161,7 +249,7 @@ def router(state:State):
     
     Respond in JSON with 'action_to_take' key containing 'finish' or 'continue'    
     in case no goal is defined use output 'finish'
-    Field 2: 'missing' : A string
+    Field 2: 'missing' : A string with english language text with:
         - In case action_to_take is 'continue', list here what is currently missing in the conversation to achieve the goal?
         - In case action_to_take is 'finish', return an empty string
 
@@ -187,18 +275,32 @@ def router(state:State):
     # There is also the option of 'json_mode' which would only return a json object, but possibly with other
     # keys
     next_step = classifier_llm.invoke(messages)
-    print(next_step, type(next_step))
+    print("Decision router 1: next_step = " ,next_step.action_to_take)
 
-    if next_step.action_to_take == "finish" or cycle_counter > (MAX_CYCLE-1):
+    max_cycle_achieved = False
+    if cycle_counter > (MAX_CYCLE - 1):
+        max_cycle_achieved = True
+
+    if next_step.action_to_take == "finish" :
         goal_achieved = True
     elif next_step.action_to_take == "continue":
         goal_achieved = False
-        print("goal_achieved = False, this is missing: ", next_step.missing)
+        print("goal_achieved = False, this is missing for the scene to complete: ", next_step.missing)
     else:
         goal_achieved = False
-    return { "goal_achieved": goal_achieved }
 
+    scene_completed = goal_achieved or max_cycle_achieved
+    next_scene_unlocked = True
+    if scene_completed:
+        scene_is_indeed_last, reason = dm.scene_is_last(state["adventure_id"], state["scene_id"])
+        if scene_is_indeed_last:
+            next_scene_unlocked = False
+    return { "goal_achieved" : goal_achieved,
+             "max_cycle_achieved" : max_cycle_achieved,
+             "scene_completed" : scene_completed,
+             "next_scene_unlocked" : next_scene_unlocked,}
 
+@observe(name="evaluate_scene_messages")
 def session_evaluator(state:State):
     """
     The scene was completed by the student. All relevant information must be extracted from the transcript and stored
@@ -212,21 +314,24 @@ def session_evaluator(state:State):
     language = state["scene_info"]["target_language"]
     title = state['scene_info']['title']
     goal = state['scene_info']['goal']
-    premise = state['scene_info']['premise']
+    description = state['scene_info']['description']
     goal_achieved = state["goal_achieved"]
+    max_cycle_achieved = state["max_cycle_achieved"]
     prompt = f"""
-    You are a language professor evaluating a role-play conversation between a student (HumanMessage) and a persona (AIMessage).
-
+    You are a language professor evaluating a role-play conversation between a student (HumanMessage) and a persona (AIMessage). This conversation has just finished. 
+    There are 2 possible reason that the conversation was finished:
+    1. The goal was achieved. This is {goal_achieved}
+    2. The maximum amount of cycles was reached. This is {max_cycle_achieved}
     The student's current CEFR level for the {language} language is: {level} 
     
     The scene with title : {title} has the following goal:
     {goal}
     
-    This is the premise of the scene: {premise} 
-    The goal achievement status is:
-    {goal_achieved}
+    This is the description of the scene: {description} 
+
+    Session 
     
-    Evaluate ONLY the student's messages.
+    Evaluate ONLY the student's messages, but check how the student is responding to the persona's information and questions..
     
     Evaluation guidelines:
     - Describe what the student achieved during the scene.
@@ -262,6 +367,132 @@ def session_evaluator(state:State):
     # 3. Create an updated copy of the state
     updated_state = {**state, **updates}
     dm.store_session_data(state["adventure_id"], state["scene_id"], state["student_id"], updated_state)
+
+
+    return {"session_evaluation": evaluation_dict}
+
+
+@observe(name="check_adventure_is_completed")
+def router_2(state:State):
+    """
+    Check if all adventures have been completed and indicates
+    :param state:
+    :return: state
+    """
+    adventure_completed = False
+
+    if (not "adventure_id" in state
+            or not "student_id" in state
+            or not "goal_achieved" in state
+            or not "scene_completed" in state
+            or not "scene_id" in state):
+        return {"adventure_completed" : adventure_completed}
+
+    if state["scene_completed"] and state["goal_achieved"]:
+        session["cycle_count"] = 0
+        result, reason = dm.complete_and_unlock_scene(state["adventure_id"], state["scene_id"], current_user.student_id)
+        if result is None:
+            return {"adventure_completed" : adventure_completed}
+
+    if dm.all_scenes_completed(state["adventure_id"], state["student_id"]):
+        adventure_completed = True
+    return {"adventure_completed": adventure_completed}
+
+
+def fetch_sessions_data(adventure_id:int, student_id:int) -> tuple[dict|None, str]:
+    """
+    For the whole adventure, fetch per scene the available session data, and it's related messages for this student
+    :param adventure_id:
+    :param student_id:
+    :return:
+    """
+    if not dm.adventure_exists(adventure_id):
+        return None, "Adventure does not exist"
+    adventure_sessions_data = dm.get_adventure(adventure_id)
+    if adventure_sessions_data is None:
+        return None, "No adventure session data available"
+
+    # ok, so we got the overall session data, now we need the scene_id's related to this adventure so that we can get all
+    # the related sessions executed for this adventure
+
+    adventure_sessions_data, result = dm.get_session_data(adventure_id, student_id)
+    return adventure_sessions_data, ""
+
+@observe(name="evaluate_adventure_scenes")
+def adventure_evaluator(state: State):
+    """
+    Evaluates all the scenes of the adventure when all scenes are completed.
+    The evaluation is stored within the student_adventure
+    :param state:
+    :return: state
+    """
+    print_state("Adventure_Evaluator:\n", state)
+    if not current_user.is_authenticated:
+        return state
+
+    level = state["scene_info"]["level"]
+    language = state["scene_info"]["target_language"]
+    title = state['scene_info']['title']
+    goal = state['scene_info']['goal']
+    description = state['scene_info']['description']
+    goal_achieved = state["goal_achieved"]
+    prompt = f"""
+    You are a language professor evaluating a role-play containing a serie of conversations over multiple scenes between a student (HumanMessage) and a persona (AIMessage).
+
+    The student is learning {language}. 
+
+    The adventure with title : {title} has the following goal:
+    {goal} and consists of the following scenes:?????
+
+  
+    The goal achievement status is:
+    {goal_achieved}
+
+    Evaluate ONLY the student's messages, but check how the student is responding to the persona's information and questions.
+
+    Evaluation guidelines:
+    - Describe what the student achieved during the scene, and check if the communication of the student inline with the communication or question from the persona
+    - Estimate the CEFR level demonstrated in this conversation.
+    - Identify vocabulary that the student used correctly.
+    - Identify successful phrases, quoting the student's actual words.
+    - Provide specific grammatical tips based on observed mistakes.
+    - Do not invent words or phrases the student did not use.
+    - Be encouraging, constructive, and concise.
+    - If a category has no examples, return an empty list.and you are evaluating a role-play session between a student (HumanMessage) and a 
+        persona (AIMessage). 
+        The student currently has level {level} and it is your task to evaluate the conversation and 
+        use the provided model to answer the following:
+
+    The output must be provided in a JSON format.
+    """
+    if "adventure_id" not in state or "student_id" not in state or "session_id" not in state:
+        return state
+
+    adventure_data = fetch_sessions_data(state["adventure_id"], state["student_id"])
+    if adventure_data is None:
+        return state
+    try:
+        evaluator_llm = llm.with_structured_output(AdventureEvaluationScheme, method="json_schema")
+        evaluation = evaluator_llm.invoke([
+            SystemMessage(content=prompt, type="system"),
+            HumanMessage(
+                content=json.dumps(adventure_data, ensure_ascii=False)
+            ),
+        ])
+    except AssertionError as e:
+        return state
+    evaluation_dict = evaluation.model_dump()
+    updates = {
+        "session_evaluation": evaluation_dict
+    }
+
+    # 3. Create an updated copy of the state
+    updated_state = {**state, **updates}
+    result = dm.store_adventure_evaluation(
+        updated_state,
+        evaluation_dict)
+    if not result:
+        return state
     return {"session_evaluation": evaluation_dict}
 
 
@@ -270,37 +501,70 @@ def print_state(opening_text:str, state:State):
     for keys in state.keys():
         print(f"{keys}: {state[keys]}")
 
-def routing_check(state:State)->bool:
-    print("ROUTING_CHECK", state.get("goal_achieved", False))
-    return state.get("goal_achieved", False)
+def scene_end_check(state:State)->bool:
+    print(f"SCENE_END_CHECK : goal_achieved:{state.get("goal_achieved", False)} "
+          f"max_cycle_achieved: {state.get("max_cycle_achieved", False)} ")
+    if not "goal_achieved" in state:
+        return False
+    if not "max_cycle_achieved" in state:
+        return False
+    return state.get("goal_achieved", False) or state.get("max_cycle_achieved", False)
+
+def adventure_end_check(state:State)->bool:
+    print("ADVENTURE_END_CHECK", state.get("adventure_completed", False))
+    if not "adventure_completed" in state:
+        return False
+    return state.get("adventure_completed", False)
 
 graph_builder.add_node("persona_actor", persona_actor)
 graph_builder.add_node("message_corrector", message_corrector)
-graph_builder.add_node("router", router)
+graph_builder.add_node("router_1", router_1)
 graph_builder.add_node("session_evaluator", session_evaluator)
+graph_builder.add_node("router_2", router_2)
+graph_builder.add_node("adventure_evaluator", adventure_evaluator)
 
 graph_builder.add_edge(START, "persona_actor")
 graph_builder.add_edge("persona_actor", "message_corrector")
-graph_builder.add_edge("message_corrector", "router")
+graph_builder.add_edge("message_corrector", "router_1")
 graph_builder.add_conditional_edges(
-    "router",
-    routing_check,
+    "router_1",
+    scene_end_check,
     {
         True: "session_evaluator",
         False: END
     }
 )
-# graph_builder.add_conditional_edges(
-#     "routing_check",
-#     lambda state: state.get("goal_achieved"),
-#     {True: "session_evaluator", False: "END"})
-# graph_builder.add_edge("router", "session_evaluator")
+graph_builder.add_edge("session_evaluator", "router_2")
+graph_builder.add_conditional_edges(
+    "router_2",
+    adventure_end_check,
+    {
+        True: "adventure_evaluator",
+        False: END
+    }
+)
 graph_builder.add_edge("session_evaluator", END)
+# To ensure that different users can make use of the graph, the state needs to be stored, e.g.
+# when the Student is typing a response to a question from the persona. the graph is then
+# constructed with this reserved memory space that can be accessed later using the thread_id
 checkpointer = InMemorySaver()
 graph = graph_builder.compile(checkpointer)
 
-
-def get_persona_reply(scene_id:int, adventure_id:int, student_message:str, thread_id) -> tuple:
+@observe(name="full_session_handling")
+def get_persona_reply(adventure_id:int, scene_id:int, student_message:str, thread_id) -> tuple[State|None, str]:
+    """
+    # get_persona_reply is the main function for the adventure sessions. It gets an answer to the student's message,
+    # analyzes the provided message from the students and corrects it. Then it is checked if the
+    # goal of the scene is achieved, and if so, if this is the last scene for the adventure
+    # If so, the adventure analyzes takes place. All the gathered feedback, insights and replies are
+    # listed in the returend tuple containing  persona_reply and the state.
+    :param adventure_id:
+    :param scene_id:
+    :param student_message:
+    :param thread_id:
+    :return:
+    """
+    print(f"get_persona_reply: {student_message}, thread_id:, {thread_id}")
     student_adventure_status, result = dm.get_full_student_adventure_data(adventure_id, current_user.student_id)
     if "successful" not in result or not student_adventure_status:
         return None, "could not derive the scene"
@@ -308,7 +572,7 @@ def get_persona_reply(scene_id:int, adventure_id:int, student_message:str, threa
     scene_info["target_language"] = student_adventure_status["target_language"]
     scene_info["title"] = student_adventure_status["title"]
     scene_info["level"] = student_adventure_status["level"]
-    scene_info["premise"] = student_adventure_status["premise"]
+    scene_info["description"] = student_adventure_status["description"]
 
     all_adventure_scenes = student_adventure_status["scenes"]
     scene = [scene for scene in all_adventure_scenes if scene.get("scene_id",-1) == scene_id]
@@ -321,17 +585,35 @@ def get_persona_reply(scene_id:int, adventure_id:int, student_message:str, threa
     scene_info["steps"] = scene[0]["steps"]
     scene_info["exit"] = scene[0]["exit"]
     scene_info["ending"] = scene[0]["ending"]
+    # config tells LangGraph which conversation it is working on using thread_id.
+    # Imagine that you have three students simultaneously using LinguAdventure.
+    # Each student is having a conversation with a persona.
+    # All three students can use exactly the same graph, but each has their own state.
+    # The config tells LangGraph which of these states to retrieve and update.
+    # It is important to understand that config is not part of your graph state. It is configuration information
+    # passed to LangGraph itself.
+    # The role of thread_id:
+    # thread_id is like a key under which LangGraph stores the state of a particular conversation
 
     config = {
         "configurable": {
             "thread_id": thread_id
         }
     }
-    state = graph.get_state(config)
-    print("state: ", type(state))
-    if state.values:
-        print("Existing conversation. Here is state: ", state.values)
-        state = {
+    # graph.get_state is retrieving the allocated memory space for a specific user run, using the thread_id that is
+    # allocated in the 'config'. Here thread_id identifies which state to restore or retrieve.
+    # You basically ask here: Do you already have a state stored for this particular thread? if so, give me its current snapshot
+    # This snapshot object contains several pieces of information:
+    # - state.values        with the actual stored state
+    # - state.next          Nodes scheduled to execute next
+    # - state.config        Configuration of the checkpoint
+    # - state.metadata      Additional checkpoint information
+    # - state.created_at    When the checkpoint was created
+    snapshot = graph.get_state(config)
+    if snapshot.values:
+        # This is the initiation of an existing LangGraph with a freshly generated thread_id
+        print("Existing conversation. Here is state: ", snapshot.values)
+        input_state = {
             "messages" : [
                 HumanMessage(content=student_message)
             ],
@@ -342,11 +624,10 @@ def get_persona_reply(scene_id:int, adventure_id:int, student_message:str, threa
             "scene_id": scene_id,
             "student_id": current_user.student_id,
         }
-        state = graph.invoke(state, config=config)
-
     else:
-        config = {"configurable": {"thread_id": thread_id}}
-        state = {
+        # This is the initiation of a new LangGraph setup that has a state stored under the thread_id key
+        print("New conversation. New empty state created with initial values")
+        input_state = {
             "messages" : [
                 SystemMessage(content=actor_setup(scene_info)),
                 # SystemMessage(content="Tell me what you understood of this assignment"),
@@ -358,10 +639,30 @@ def get_persona_reply(scene_id:int, adventure_id:int, student_message:str, threa
                 HumanMessage(content=student_message)
             ],
             "goal_achieved": False,
+            "max_cycle_achieved": False,
+            "scene_completed": False,
+            "adventure_completed": False,
+            "next_scene_unlocked": False,
             "adventure_id": adventure_id,
             "scene_id": scene_id,
             "student_id": current_user.student_id,
         }
-        print_state("the state is:", state)
-        state = graph.invoke(state, config=config)
-    return state["messages"][-1].content, state
+    print("the state is:", input_state)
+    # with final_state = graph.invoke(state, config=config) LangGraph will:
+    # 1. Retrieve any existing checkpoint for thread with thread_id (e.g. 101).
+    # 2. Apply the state information you provided.
+    # 3. Execute the graph.
+    # 4. Save checkpoints of the updated state under thread 101.
+    try:
+        final_state = graph.invoke(input_state, config=config)
+        if final_state["scene_completed"]:
+            # if the scene is completed, we need a reset of the thread_id so that
+            del session["thread_id"]
+    except (KeyError, SQLAlchemyError, Exception) as e:
+        print(f"error occurred, falling back. Reason : {e}")
+        return None, str(e)
+    except Exception as e:
+        print(f"error occurred, falling back. Reason : {e}")
+        return None, str(e)
+    langfuse.flush()
+    return final_state, "OK"

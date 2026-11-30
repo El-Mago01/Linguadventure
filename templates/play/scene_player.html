@@ -138,7 +138,7 @@
                         <div class="mt-5 grid gap-3 sm:grid-cols-3">
                             <div class="rounded-xl bg-slate-900 p-4"><p class="text-xs text-slate-400">Story goal</p><p id="goal-status" class="mt-1 font-semibold text-teal-300">Achieved</p></div>
                             <div class="rounded-xl bg-slate-900 p-4"><p class="text-xs text-slate-400">Estimated scene level</p><p id="estimated-level" class="mt-1 text-2xl font-bold">—</p><p class="text-xs text-slate-500">Provisional CEFR estimate</p></div>
-                            <div class="rounded-xl bg-slate-900 p-4"><p class="text-xs text-slate-400">Next scene</p><p id="unlock-status" class="mt-1 font-semibold text-teal-300">—</p></div>
+                            <div class="rounded-xl bg-slate-900 p-4"><p id="unlock-label" class="text-xs text-slate-400">Next scene</p><p id="unlock-status" class="mt-1 font-semibold text-teal-300">—</p></div>
                         </div>
                         <div class="mt-6 grid gap-5 sm:grid-cols-2">
                             <div><h3 class="font-semibold text-teal-300">✓ Words successfully used</h3><div id="words-used" class="mt-2 space-y-2 text-sm text-slate-300"></div><p class="mt-2 text-xs text-slate-500">Observed use, not proof of mastery.</p></div>
@@ -149,6 +149,7 @@
                         <div class="mt-6 rounded-xl border border-white/10 bg-slate-900 p-4"><h3 class="font-semibold">🎯 What to practice next</h3><p id="practice-next" class="mt-2 text-sm text-slate-300"></p></div>
                         <div class="mt-6 flex flex-wrap gap-3">
                             <button id="next-scene-button" type="button" class="hidden rounded-xl bg-teal-400 px-5 py-3 font-semibold text-slate-950">Continue to next scene →</button>
+                             <a id="adventure-evaluation-button" href="#" class="hidden rounded-xl bg-teal-400 px-5 py-3 font-semibold text-slate-950 hover:bg-teal-300">📊 View Adventure Evaluation →</a>
                             <button id="retake-button" type="button" class="rounded-xl border border-white/20 px-5 py-3 font-semibold hover:bg-white/10">↻ Retake scene</button>
                             <button id="review-button" type="button" class="rounded-xl border border-white/20 px-5 py-3 font-semibold hover:bg-white/10">Review conversation ↑</button>
                             <a id="reflection-home" href="#" class="rounded-xl border border-white/20 px-5 py-3 font-semibold">Return to Learning Journey</a>
@@ -208,6 +209,7 @@
     // POST /api/play_scene/<adventure_id>/<scene_id>/attempts creates a NEW attempt.
     // PUT /api/play_scene/<adventure_id>/<scene_id> processes a turn and may complete the attempt.
     // No separate /complete endpoint. Completion and feedback are persisted server-side.
+     // adventure_completed: true means the last scene is complete and the combined evaluation is stored.
     const $ = (id) => document.getElementById(id);
     const match = window.location.pathname.match(/^\/play_scene\/(\d+)\/(\d+)\/?$/);
     const adventureId = match?.[1] ?? null;
@@ -342,7 +344,7 @@
             block: 'start'
         });
     }
-    function showReflection(feedback, nextId, unlocked = false) {
+    function showReflection(feedback, nextId, unlocked = false, adventureCompleted = false) {
         finished = true;
         nextSceneId = nextId ?? null;
         stopAudio();
@@ -354,9 +356,13 @@
         $('reflection').classList.remove('hidden');
         $('feedback-message').textContent = safeText(feedback?.summary ?? feedback?.message, 'You completed this scene.');
         $('goal-status').textContent = feedback?.goal_achieved === false ? 'Not yet' : '✓ Achieved';
-        const level = safeText(feedback?.estimated_level ?? feedback?.cefr_level, 'Not estimated');
+        const level = safeText(feedback?.estimated_CEFR_level ?? feedback?.cefr_level, 'Not estimated');
         $('estimated-level').textContent = /^(A1|A2|B1|B2|C1|C2)$/.test(level) ? level : 'Not estimated';
-        $('unlock-status').textContent = nextId && unlocked ? '🔓 Unlocked' : nextId ? 'Not yet unlocked' : 'Adventure complete';
+        $('unlock-label').textContent = adventureCompleted ? 'Adventure status' : 'Next scene';
+         $('unlock-status').textContent = adventureCompleted ? '🏆 Adventure complete!' : nextId && unlocked ? '🔓 Unlocked' : nextId ? 'Not yet unlocked' : 'Final scene';
+         const adventureEvaluationButton = $('adventure-evaluation-button');
+         adventureEvaluationButton.classList.toggle('hidden', !adventureCompleted);
+         adventureEvaluationButton.href = adventureId ? `/adventure_evaluation/${encodeURIComponent(adventureId)}` : '#';
         console.debug("[LinguAdventure] Scene completion UI", {nextId, unlocked, finished});
         fillLines($('words-used'), feedback?.words_used, 'Not available yet.');
         fillLines($('phrases-well'), feedback?.phrases_well, 'Not available yet.');
@@ -364,7 +370,7 @@
         fillLines($('grammar-tips'), feedback?.grammar_tips, 'Not available yet.');
         $('practice-next').textContent = safeText(feedback?.practice_next, 'Review your corrections before your next scene.');
         const next = $('next-scene-button');
-        next.classList.toggle('hidden', !(nextId && unlocked));
+        next.classList.toggle('hidden', adventureCompleted || !(nextId && unlocked));
         next.onclick = () => {
             if (!nextSceneId) return;
             const target = `/play_scene/${encodeURIComponent(adventureId)}/${encodeURIComponent(nextSceneId)}`;
@@ -445,8 +451,8 @@
             $('loading').classList.add('hidden');
             $('player').classList.remove('hidden');
             if (data.can_play === false) throw new Error('This scene is locked. Complete the preceding scene first.');
-            console.debug('[LinguAdventure] Loaded scene:', {can_play: data.can_play, scene_completed: data.scene_completed, next_scene_id: data.next_scene_id, next_scene_unlocked: data.next_scene_unlocked});
-            if (data.scene_completed === true) showReflection(data.feedback, data.next_scene_id, data.next_scene_unlocked === true);
+            console.debug('[LinguAdventure] Loaded scene:', {can_play: data.can_play, scene_completed: data.scene_completed, adventure_completed: data.adventure_completed, next_scene_id: data.next_scene_id, next_scene_unlocked: data.next_scene_unlocked});
+            if (data.scene_completed === true) showReflection(data.feedback, data.next_scene_id, data.next_scene_unlocked === true, data.adventure_completed === true);
             else if (data.attempt_id != null) showConversation();
         } catch (error) {
             $('loading').classList.add('hidden');
@@ -463,7 +469,7 @@
             });
             if (!response.ok) throw new Error(`HTTP ${response.status}: ${(await response.text()).slice(0, 180)}`);
             const result = await response.json();
-            console.debug('[LinguAdventure] Turn response:', {scene_completed: result.scene_completed, next_scene_id: result.next_scene_id, next_scene_unlocked: result.next_scene_unlocked});
+            console.debug('[LinguAdventure] Turn response:', {scene_completed: result.scene_completed, adventure_completed: result.adventure_completed, next_scene_id: result.next_scene_id, next_scene_unlocked: result.next_scene_unlocked});
             if (result.student_turn) appendTurn(result.student_turn, 'student');
             else if (!voice) appendTurn({role: 'student', text: payload.message}, 'student');
             if (result.persona_turn) appendTurn(result.persona_turn, 'persona', true);
@@ -471,7 +477,7 @@
             if (!voice) { $('message-input').value = ''; }
             else clearRecording();
             if (result.scene_completed === true) {
-                showReflection(result.feedback, result.next_scene_id, result.next_scene_unlocked === true);
+                showReflection(result.feedback, result.next_scene_id, result.next_scene_unlocked === true, result.adventure_completed === true);
             }
         } catch (error) {
             notify(`Could not send your message: ${error.message}`, true);

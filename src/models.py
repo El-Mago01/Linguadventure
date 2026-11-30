@@ -100,7 +100,7 @@ class Adventure(db.Model):
     minutes = db.Column(db.Integer)
     current_scene = db.Column(db.Integer)
     setting = db.Column(db.String(200))
-    premise = db.Column(db.String(200))
+    description = db.Column(db.String(200))
     intro = db.Column(db.String(200))
     objectives = db.Column(db.String(200))
     story_outline = db.Column(db.String(500))
@@ -116,7 +116,7 @@ class Adventure(db.Model):
             self.language},\n {
             self.level},\n {
             self.setting},\n {
-            self.premise}, \n {
+            self.description}, \n {
             self.objectives}, \n {
             self.story_outline}, \n {
             self.cliff_hanger}, \n {
@@ -132,7 +132,7 @@ class Adventure(db.Model):
             self.language},\n {
             self.level},\n {
             self.setting},\n {
-            self.premise}, \n {
+            self.description}, \n {
             self.objectives}, \n {
             self.story_outline}, \n {
             self.cliff_hanger}, \n {
@@ -148,7 +148,7 @@ class Adventure(db.Model):
         adventure["language"] = self.language
         adventure["level"] = self.level
         adventure["setting"] = self.setting
-        adventure["premise"] = self.premise
+        adventure["description"] = self.description
         adventure["minutes"] = self.minutes
         adventure["objectives"] = self.objectives
         adventure["story_outline"] = self.story_outline
@@ -175,7 +175,38 @@ class Student_Adventure(db.Model):
     current_scene_id = db.Column(
         db.Integer, db.ForeignKey("scene.scene_id")
     )
-    status_code = db.Column(db.String(100), nullable=False, default=False)
+    status_code = db.Column(db.String(100), nullable=False, default="")
+
+    adventure_achievement = db.Column(db.String(400),default="")
+    #What did the student achieve in this adventure. Was the goal of the adventure achieved? What steps did the student take to achieve this?."
+
+    estimated_CEFR_level = db.Column(db.String(10), default="")
+    # Literal["A1", "A2", "B1", "B2", "C1", "C2"]
+    # "Classify the CEFR level of the student use of communication. Make an estimate as good as you can.
+
+    strengths = db.Column(db.String(600), default="")
+    #What strengths did the student show during the conversation. Separated the items via ';'
+
+    areas_to_improve = db.Column(db.String(650),default="")
+    # What improvement areas were identified. Separate items via ';'
+
+    practice_tips = db.Column(db.String(500),default="")
+    # What tips can you give the student to improve for a next practice
+
+    missing_to_next_level = db.Column(db.String(500), default="")
+
+    status = db.Column(db.String(12), nullable=False, default="Not started")
+    # The value should reflect the "status_code", aiming for the FE visualization
+
+    progress_percent = db.Column(db.Float, nullable=False, default=0.0)
+
+    total_scenes = db.Column(db.Integer, nullable=False, default=2)
+
+    completed_scenes = db.Column(db.Integer, nullable=False, default=0)
+
+    adventure_completed = db.Column(db.Boolean, nullable=False, default=False)
+
+
 
     def __repr__(self):
         return f"{
@@ -197,7 +228,19 @@ class Student_Adventure(db.Model):
             student_adventure["student_id"] = self.student_id
             student_adventure["current_scene_id"] = self.current_scene_id
             student_adventure["status_code"] = self.status_code
+            student_adventure["adventure_achievement"] = self.adventure_achievement
+            student_adventure["estimated_CEFR_level"] = self.estimated_CEFR_level
+            student_adventure["strengths"] = self.strengths
+            student_adventure["areas_to_improve"] = self.areas_to_improve
+            student_adventure["practice_tips"] = self.practice_tips
+            student_adventure["status"] = self.status
+            student_adventure["progress_percent"] = self.progress_percent
+            student_adventure["total_scenes"] = self.total_scenes
+            student_adventure["completed_scenes"] = self.completed_scenes
+            student_adventure["adventure_completed"] = self.adventure_completed
+
             return student_adventure
+
 
 class Scene(db.Model):
     """
@@ -206,19 +249,19 @@ class Scene(db.Model):
      the exact
      """
 
-    # Define all the Movie properties
+    # Define all the Scene properties
     __tablename__ = "scene"
-    # Link Movie to User
-    scene_id= db.Column(
+    scene_id = db.Column(
         db.Integer, primary_key=True, nullable=False, autoincrement=True, unique=True
     )
+
     adventure_id = db.Column(
         db.Integer, db.ForeignKey("adventure.adventure_id")
     )
     persona_id = db.Column(
         db.Integer, db.ForeignKey("persona.persona_id")
     )
-    scene_order_nr = db.Column(
+    scene_order_nr = db.Column(             # order number starting with 1
         db.Integer, nullable=False, default=0
     )
     title = db.Column(db.String(150))
@@ -305,6 +348,8 @@ class Session(db.Model):
     grammar_tips = db.Column(db.String)
     improve_next = db.Column(db.String)
     scene_status = db.Column(db.String)
+    # sessions can be repeated. sequence_nr will indicate how many sessions exists for this scene/student/adventure
+    sequence_nr = db.Column(db.Integer, nullable=False)
     estimated_CEFR_level = db.Column(db.String)
 
     def serialize(self)->dict:
@@ -319,6 +364,7 @@ class Session(db.Model):
         session_data["grammar_tips"] = self.grammar_tips
         session_data["improve_next"] = self.improve_next
         session_data["scene_status"] = self.scene_status
+        session_data["sequence_nr"] = self.sequence_nr
         session_data["estimated_CEFR_level"] = self.estimated_CEFR_level
         return session_data
 

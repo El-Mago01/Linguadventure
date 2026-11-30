@@ -9,6 +9,10 @@ class State(TypedDict):
     session_evaluation: dict
     scene_info: dict
     goal_achieved: bool
+    max_cycle_achieved: bool
+    scene_completed: bool
+    next_scene_unlocked: bool
+    adventure_completed: bool
     adventure_id: int
     scene_id: int
     student_id: int

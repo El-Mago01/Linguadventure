@@ -82,21 +82,25 @@ class DataManager:
     def get_all_adventures() -> list[dict]|None:
         return AdventureDataManager.get_all_adventures()
 
-
     @staticmethod
     def get_all_student_adventures(student_id: int) -> list[dict] | None:
         return AdventureDataManager.get_all_student_adventures(student_id)
 
+    @staticmethod
+    def get_all_adventures_for_student(student_id: int) -> list[dict] | None:
+        return AdventureDataManager.get_all_adventures_for_student(student_id)
+
+    @staticmethod
+    def store_adventure_evaluation(state, evaluation: dict) -> None | bool:
+        return AdventureDataManager.store_adventure_evaluation(state, evaluation)
 
     @staticmethod
     def get_adventure(adventure_id: int) -> dict | None:
         return AdventureDataManager.get_adventure(adventure_id)
 
-
     @staticmethod
     def create_adventure(adventure: dict, creator) -> tuple[Adventure|None, str]:
         return AdventureDataManager.create_adventure(adventure,creator)
-
 
     @staticmethod
     def adventure_exists(adventure_id: int) -> bool:
@@ -139,12 +143,24 @@ class DataManager:
 
 
     @staticmethod
-    def get_student_adventure(adventure_id: int, student_id: int, sorting_command:dict|None=None) -> list[Student_Adventure] | None:
+    def get_student_adventure(adventure_id: int, student_id: int, sorting_command:dict|None=None) -> list[dict] | None:
         return AdventureDataManager.get_student_adventure(adventure_id, student_id)
 
     @staticmethod
     def complete_and_unlock_scene(adventure_id: int, current_scene_id: int, student_id: int) -> tuple[bool|None, str]:
         return AdventureDataManager.complete_and_unlock_scene(adventure_id, current_scene_id, student_id)
+
+    @staticmethod
+    def scene_is_unlocked(adventure_id:int, student_id:int, scene_id: int) -> bool:
+        return AdventureDataManager.scene_is_unlocked(adventure_id, student_id, scene_id)
+
+    @staticmethod
+    def all_scenes_completed(adventure_id:int, student_id:int)->bool:
+        return AdventureDataManager.all_scenes_completed(adventure_id, student_id)
+
+    @staticmethod
+    def scene_is_last(adventure_id: int, scene_id: int) -> tuple[bool,str]:
+        return AdventureDataManager.scene_is_last(adventure_id, scene_id)
 
     @staticmethod
     def scene_exists(adventure_id: int, scene_id: int) -> bool:
@@ -194,8 +210,8 @@ class DataManager:
     # =============================================================================================
 
     @staticmethod
-    def get_session_data_by_id(adventure_id: int, scene_id: int, session_id: int) -> Session:
-        return SessionDataManager.get_session_data_by_id(adventure_id, scene_id, session_id)
+    def get_session_data_by_id(session_id: int) -> dict|None:
+        return SessionDataManager.get_session_data_by_id(session_id)
 
 
     @staticmethod
@@ -204,28 +220,23 @@ class DataManager:
 
 
     @staticmethod
-    def store_session_data(adventure_id:int, scene_id: int, student_id, session_data) -> Session | None:
+    def store_session_data(adventure_id:int, scene_id: int, student_id, session_data) -> tuple[Session | None, str]:
         return SessionDataManager.store_session_data(adventure_id, scene_id, student_id, session_data)
 
 
     @staticmethod
-    def get_all_adventure_session_data_of_student(adventure_id: int, scene_id: int) -> list[dict] | None:
-        return SessionDataManager.get_all_adventure_session_data_of_student(adventure_id, scene_id)
+    def get_all_session_data_for_scene(adventure_id: int, scene_id: int, student_id: int)-> list[dict] | None:
+        return SessionDataManager.get_all_session_data_for_scene(adventure_id, scene_id, student_id)
 
 
     @staticmethod
-    def get_all_session_data(adventure_id: int, scene_id: int, student_id: int)-> list[dict] | None:
-        return SessionDataManager.get_all_session_data(adventure_id, scene_id, student_id)
-
-
-    @staticmethod
-    def get_all_sessions_for_scene(adventure_id: int, scene_id: int)-> list[dict] | None:
-        return SessionDataManager.get_all_sessions_for_scene(adventure_id, scene_id)
-
+    def get_nr_of_sessions_for_scene(adventure_id: int, scene_id: int, student_id:int)->int:
+        return SessionDataManager.get_nr_of_sessions_for_scene(adventure_id, scene_id, student_id)
 
     @staticmethod
-    def get_number_of_sessions_for_scene(adventure_id: int, scene_id: int)->int:
-        return SessionDataManager.get_number_of_sessions_for_scene(adventure_id, scene_id)
+    def get_full_student_adventure_sessions_data(adventure_id:int, student_id) -> tuple[dict|None, str]:
+        return SessionDataManager.get_full_student_adventure_sessions_data(adventure_id, student_id)
 
-
-
+    @staticmethod
+    def get_session_data(adventure_id: int, student_id: int) -> tuple[dict | None, str]:
+        return SessionDataManager.get_session_data(adventure_id, student_id)

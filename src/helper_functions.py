@@ -58,6 +58,11 @@ def promote_admin_users(email:str=""):
 
 
 def promote_to_admin(email):
+    """
+    promote the user to admin. Promotion takes place based on the user's email address and the listing in the admin file.
+    :param email:
+    :return:
+    """
 
     if check_admin_user(email):
         if dm.student_exists(email):
@@ -65,3 +70,7 @@ def promote_to_admin(email):
             logging.info(f"User with {email} has been promoted to admin")
             return True
     return False
+
+
+
+

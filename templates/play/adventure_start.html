@@ -35,7 +35,7 @@
             <div class="mt-4 grid gap-7 md:grid-cols-[minmax(0,1fr)_260px] md:items-start">
                 <div>
                     <h1 id="adventure-title" class="text-4xl font-bold tracking-tight"></h1>
-                    <p id="premise" class="mt-4 max-w-2xl text-lg leading-relaxed text-slate-300"></p>
+                    <p id="description" class="mt-4 max-w-2xl text-lg leading-relaxed text-slate-300"></p>
                     <div class="mt-5 flex flex-wrap gap-3 text-sm">
                         <span id="level" class="hidden rounded-full border border-teal-400/40 px-3 py-1 text-teal-200">
                         </span>
@@ -61,7 +61,7 @@
 (() => {
   'use strict';
   // Flask should render a Python dict named student_adventure_status.
-  // Expected: {adventure_id, title, premise, level?, poster_url?, scenes:[{scene_id, scene_order_nr, title, status, can_play}]}.
+  // Expected: {adventure_id, title, description, level?, poster_url?, scenes:[{scene_id, scene_order_nr, title, status, can_play}]}.
   // status is one of completed / available / locked. Backend enforces can_play again on GET /play_scene/<adventure_id>/<scene_id>.
   // If no Jinja data is supplied, this page displays a clear configuration error rather than inventing scene access.
   const adventure = {{ student_adventure_status | tojson }};
@@ -72,7 +72,7 @@
     const adventureId = adventure.adventure_id;
     if (adventureId == null) throw new Error('Missing adventure_id.');
     $('adventure-title').textContent = str(adventure.title, 'Your adventure');
-    $('premise').textContent = str(adventure.premise, 'Choose a scene to begin.');
+    $('description').textContent = str(adventure.description, 'Choose a scene to begin.');
     if (adventure.level) { $('level').textContent = adventure.level; $('level').classList.remove('hidden'); }
     const poster = adventure.poster_url ?? adventure.image_url;
     if (poster) { $('poster').src = poster; $('poster').classList.remove('hidden'); }

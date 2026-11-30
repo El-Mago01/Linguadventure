@@ -8,8 +8,11 @@ GET /api/learning_journey	                    Populate progress and learning ins
 GET /api/play_scene/<adventure_id>/<scene_id>   Retrieve the scene context, persona information, vocabulary,
                                                 grammar tips, and existing conversation when resuming.
 """
-
+from typing import Any
 from uuid import uuid4
+import json
+from werkzeug import Response
+from src.support_functions import field_check, fetch_learning_journey_data
 from src.play.session import get_persona_reply, State, dm
 import logging
 
@@ -30,16 +33,79 @@ def all_adventures():
     return jsonify(all_the_adventures)
 
 
-@play.route("/api/all_student_adventures", methods=["GET"])
+@play.route("/api/student_adventures", methods=["GET"])
 @login_required
 def all_student_adventures():
+    """
+    Fetches all the full adventure data for all the adventures that are registered to this student. This includes
+    some of the session data. The expected fields are:
+    {
+        "adventure_id": 1,
+        "title": "The Lost Backpack",
+        "description": "You discover that your backpack is missing...",
+        "image_url": "/static/images/adventures/backpack.jpg",
+        "language": "Portuguese",
+        "status": "completed",
+        "progress_percent": 100,
+        "total_scenes": 2,
+        "completed_scenes": 2,
+        "completed_at": "2026-11-22T09:15:00Z",
+        "estimated_level": "A2"
+    }
+    :return:
+    """
     if not current_user.is_active:
 
         return jsonify({"id": -1,
                         "message": "User not active."
                         }), 404
-    student_adventures = dm.get_all_student_adventures(current_user.student_id)
-    return jsonify(student_adventures)
+
+    # Get all the adventure/scene data for the current student
+    # This is not yet with the session data. This will be handled
+    # in the next step where per adventure the session data is fetched.
+    student_adventures = dm.get_all_adventures_for_student(current_user.student_id)
+    if student_adventures is None:
+        return jsonify({"id": -1,
+                        "message": f"No adventures found for student with student_id {current_user.student_id}"
+                        }), 404
+    all_adventures_for_student = []
+    for index in range(len(student_adventures)):
+        # Per adventure for this student, fetch the session data.
+        # The session data will also include the special field required
+        # for this interface (e.g. progress_percent etc.
+        if not "adventure_id" in student_adventures[index]:
+            return jsonify({"id": -1,
+                        "message": "User not active."
+                        }), 404
+        if not "scenes" in student_adventures[index]:
+            return jsonify({"id": -1,
+                            "message": "Adventures must have scenes. Adventure with adventure_id {} does not have scenes."
+                            }), 404
+        adventure_id = student_adventures[index]["adventure_id"]
+
+        student_adventure_session_evaluation, message = dm.get_full_student_adventure_sessions_data(
+            adventure_id=adventure_id,
+            student_id=current_user.student_id
+        )
+        if not student_adventure_session_evaluation:
+            return jsonify({"id": -1,
+                        "message": f"No sessions found: {message}"
+                        }), 404
+        fields_to_check = [(
+            "status", str),(
+            "progress_percent", float),(
+            "total_scenes", int),(
+            "completed_scenes", int),(
+            "estimated_CEFR_level", str
+        )]
+        mandatory_fields_present, message = field_check(student_adventure_session_evaluation, fields_to_check)
+        if not mandatory_fields_present:
+            return jsonify({"id": -1,
+                            "message": f"Mandatory fields for displaying the adventure not found: {message}"
+                            }), 404
+        all_adventures_for_student.append(student_adventure_session_evaluation)
+    print(f"These are the student_adventures: {json.dumps(student_adventures, indent=2)}")
+    return jsonify(all_adventures_for_student)
 
 
 @play.route("/start_adventure/<int:adventure_id>", methods=["GET"])
@@ -70,18 +136,17 @@ def start_adventure(adventure_id:int):
 
     this_student_adventure, reason = dm.reserve_adventure(adventure_id, current_user.student_id)
     if this_student_adventure is None or len(this_student_adventure) < 1:
-        flash(f"Can not reserve the adventure for this student. {reason}")
+        flash(f"Can not reserve the adventure for this student. {reason}", "error")
         return redirect(url_for("site_landing.student_home"))
 
     student_adventure_data, result = dm.get_full_student_adventure_data(adventure_id, current_user.student_id)
 
     print(f"student_adventure_status: {student_adventure_data}")
-    print(type(student_adventure_data))
     if student_adventure_data is None or len(student_adventure_data) < 1:
-        flash(f"Can not retrieve the adventure status for this student. {result}")
+        flash(f"Can not retrieve the adventure status for this student. {result}", "error")
         return redirect(url_for("site_landing.student_home"))
     if "scenes" not in student_adventure_data:
-        flash(f"Can not retrieve the scenes status for this student. {result}")
+        flash(f"Can not retrieve the scenes status for this student. {result}", "error")
         return redirect(url_for("site_landing.student_home"))
     scenes = student_adventure_data["scenes"]
     for index in range(len(scenes)):
@@ -100,8 +165,19 @@ def start_adventure(adventure_id:int):
 
 @play.route("/play_scene/<int:adventure_id>/<int:scene_id>", methods=["GET"])
 def play_scene(adventure_id: int, scene_id: int):
+    """
+    requests the scene_player.html file. This scene_player consists of 2 parts:
+    1. The part where the selected scene information is shortly displayed, before the chats / audio messages are exchanged
+    2. The chat domain where the student can type the chat and where the persona can respond with
+       a possible correction
+   This route returns a rendered scene_player.html, after which the browser shall request:
+   /api/play_scene/<int:adventure_id>/<int:scene_id>
+    :param adventure_id:
+    :param scene_id:
+    :return:
+    """
     if not current_user.is_active:
-        flash("You need to be logged in to play a scene.")
+        flash("You need to be logged in to play a scene.", "error")
         return redirect(url_for("site_landing.login"))
     session['cycle_count'] = 0
 
@@ -189,14 +265,41 @@ def scene_execution(adventure_id:int, scene_id:int):
         "scene": this_scene,
         "can_play": can_play,
         "persona": this_scene.get("persona", None)
-
     }
     return jsonify(scene_info), 200
+
+def check_fields_in_state(state: State)-> tuple[bool, str]:
+    """
+    For the received state, check if the relevant fields are present in the state in the right format.
+    :param state:
+    :return:
+    """
+    if state is None:
+        return jsonify({"message" : "Could not derive persona information."}), 500
+    if not "messages" in state:
+        return False, "Could not derive messages information."
+    if not isinstance(state["messages"], list):
+        return False, "Could not derive message information."
+    if not state["messages"][-1].content:
+        return False, "Could not derive content of message information."
+    if not "corrections" in state:
+        return False, "Could not derive correction information."
+    if not isinstance(state["corrections"], list):
+        return False, "Could not derive correction information."
+
+    if not "scene_completed" in state:
+        return False, "Could not derive information if the scene is completed."
+    if not "adventure_completed" in state:
+        return False, "Could not derive information if the adventure is completed."
+    if not "next_scene_unlocked" in state:
+        return False, "Could not derive information if the next scene is unlocked."
+    return True, "all good"
 
 
 @play.route("/api/play_scene/<int:adventure_id>/<int:scene_id>", methods=["PUT"])
 def receive_chat(adventure_id:int, scene_id:int):
     """
+    Trigger to play a scene.
     A audio or chat message received from the student in the form of:
     {
         "message" : "<the message>"
@@ -219,6 +322,7 @@ def receive_chat(adventure_id:int, scene_id:int):
       "scene_finished": false
     }
     """
+    print("received_chat new message")
     if not current_user.is_active:
         return jsonify({
             "message": "You need to be logged in to play a scene."
@@ -236,37 +340,57 @@ def receive_chat(adventure_id:int, scene_id:int):
 
     else:
         return jsonify({"message" : "Expected a text message or audio file."})
-
+    # If this is a new chat a new LangGraph schema will be initiated under a new memory 'key', i.e. thread_id
     if "thread_id" not in session:
         session["thread_id"] = str(uuid4())
     if "cycle_count" not in session:
         session["cycle_count"] = 0
 
-    persona_reply, state = get_persona_reply(adventure_id, scene_id, message, session["thread_id"])
-    if persona_reply is None:
-        return jsonify({"message" : "Could not derive persona information."}), 500
+    scene_unlocked = dm.scene_is_unlocked(adventure_id, current_user.student_id, scene_id)
+    if not scene_unlocked:
+        return jsonify({"message" : "Scene is locked. Unlock first previous scenes."}), 500
+    # ================================================================================================
+    # get_persona_reply is the main call for this function. It gets an answer to the student's message,
+    # analyzes the provided message from the students and corrects it. Then it is checked if the
+    # goal of the scene is achieved, and if so, if this is the last scene for the adventure
+    # If so, the adventure analyzes takes place. All the gathered feedback, insights and replies are
+    # listed in state and in persona_reply.
+    state, reason = get_persona_reply(adventure_id, scene_id, message, session["thread_id"])
+    # field_list = [()]
+    if state is None:
+        return jsonify({"message" : f"Could not get persona information. Reason {reason}"}), 500
+    fields_ok, reply = check_fields_in_state(state)
+    if not fields_ok:
+        return jsonify({"message" : reply}), 500
 
-    corrected_text = state["corrections"][-1]
+    persona_reply = state["messages"][-1].content
+
+    corrected_text = state["corrections"][-1].content
     all_scenes = dm.get_all_scenes(adventure_id)
     if all_scenes is None:
         return jsonify({"message": "Could not derive scene information."}), 500
-    next_scene_id = -1
+
+    next_scene_id = None
+
     for index in range(len(all_scenes)):
         if all_scenes[index]["scene_id"] == scene_id:
             if index == len(all_scenes)-1:
-                next_scene_id = -1
+                next_scene_id = None
             else:
                 next_scene_id = all_scenes[index+1]["scene_id"]
 
     session_achievement = "Unknown"
     estimated_level = "Not yet measured"
+    adventure_completed = state.get("adventure_completed", False)
+    next_scene_unlocked = state.get("next_scene_unlocked", False)
+    scene_completed = state.get("scene_completed", False)
     phrases_successfully_used = []
     phrases_to_improve = ["Eu quero → Eu queria"]
     grammar_tips = []
     words_unlocked = []
     words_successfully_used = "-"
-    next_scene_unlocked = True
-    scene_completed = state.get("goal_achieved", False)
+    goal_achieved = state.get("goal_achieved", False)
+
     if "session_evaluation" in state:
         if "estimated_CEFR_level" in state["session_evaluation"]:
             estimated_level = state["session_evaluation"]["estimated_CEFR_level"]
@@ -286,12 +410,13 @@ def receive_chat(adventure_id:int, scene_id:int):
         if "grammar_tips" in state["session_evaluation"]["grammar_tips"]:
             grammar_tips = state["session_evaluation"]["grammar_tips"]
             grammar_tips = grammar_tips.split(";")
+
     answer = {
         # "state": state,
         "student_turn": {
             "role": "student",
             "text": message,
-            'correction':  corrected_text.content
+            'correction':  corrected_text
         },
         "persona_turn": {
             "role": "persona",
@@ -300,7 +425,7 @@ def receive_chat(adventure_id:int, scene_id:int):
         },
         "feedback": {
             "summary": session_achievement,
-            "goal_achieved": True,
+            "goal_achieved": goal_achieved,
             "estimated_level": estimated_level,
             "words_used": words_successfully_used,
             "phrases_well": phrases_successfully_used,
@@ -309,16 +434,133 @@ def receive_chat(adventure_id:int, scene_id:int):
             "practice_next": "Practice polite ordering."
         },
         "next_scene_id": next_scene_id,
-        "next_scene_unlocked": True,
-        "scene_completed": scene_completed
+        "next_scene_unlocked": next_scene_unlocked,
+        "scene_completed": scene_completed,
+        "adventure_completed" : adventure_completed
     }
     session["cycle_count"] = session["cycle_count"] + 1
-    print(f"CYCLE_COUNT: {session['cycle_count']}")
-    if scene_completed:
-        session["cycle_count"] = 0
-        result, reason = dm.complete_and_unlock_scene(adventure_id, scene_id, current_user.student_id)
-        if result is None:
-            print(f"Could not complete the unlocking of the next scene: {reason}")
+
+    print("====================================================================")
+    print("Answer to the api call for /api/play_scene/adventure_id/scene_id:")
     print(answer)
     return jsonify(answer), 200
+
+@play.route("/adventure_evaluation/<int:adventure_id>/", methods=["GET"])
+def adventure_evaluation(adventure_id):
+    if not current_user.is_authenticated or not current_user.is_active:
+        flash("Can't evaluate the adventure. Student is not active or authenticated", "login_error")
+        return redirect(url_for('login'))
+    if not dm.adventure_exists(adventure_id):
+        flash("Can't evaluate the adventure. The adventure identify is not known.", "error")
+        return redirect(url_for("site_landing.student_home"))
+    return render_template("play/adventure_evaluation.html", adventure_id=adventure_id)
+
+
+def split_field(field) -> list[str] | list[Any] | Response:
+    if isinstance(field, str):
+        return field.split(';')
+    if field is None:
+        return []
+    print("Field is not a string or None")
+    flash("Can't evaluate the adventure session. There are issues with the field.", "error")
+    return redirect(url_for("site_landing.student_home"))
+
+@play.route("/api/adventure_evaluation/<int:adventure_id>/", methods=["GET"])
+def get_adventure_session_data(adventure_id):
+    """
+    Is called when the last scene of the adventure was completed.
+    provides both the data of the sessions and the adventure related data, Adds some extra data and returns a tailored
+    json file with specific data-fields that is relevant for the completed adventure.
+    :param adventure_id:
+    :return:
+    """
+    if not current_user.is_authenticated or not current_user.is_active:
+        return jsonify({
+            "message": "Can't load the adventure data. Student is not active or authenticated"
+        }), 500
+    if not dm.adventure_exists(adventure_id):
+        return jsonify({
+            "message": "Can't load the adventure data. The adventure identify is not known. "
+        }), 500
+
+    adventure_session_data, reason = dm.get_full_student_adventure_sessions_data(adventure_id, student_id=current_user.student_id)
+    if adventure_session_data is None:
+        return jsonify({
+            "message": "Can't load the adventure data. "
+                       "Could not fetch the full adventure "
+                       f"frame and session data.\n{reason}"
+        }), 500
+
+    # print(json.dumps(adventure_session_data))
+    # answer = {
+    #     "adventure": {
+    #         "id": adventure_id,
+    #         "title": adventure_data.get("title", "No title found"),
+    #         "description": adventure_data.get("description", "No description found"),
+    #         "image_url": adventure_data.get("image_url", "No image url found"),
+    #         "completed": completed,
+    #         "completed_at": "2026-11-22T09:15:00Z",
+    #         "total_scenes": len(adventure_data.get("scenes", [])),
+    #         "completed_scenes": status_code.count("2"),
+    #     },
+    #     "evaluation": {
+    #         "summary": session_evaluation_data.get("adventure_achievement", "Not available"),
+    #         "estimated_level": session_evaluation_data.get("estimated_CEFR_level", "Not estimated_CEFR_level"),
+    #         "goal_achieved": completed,
+    #         "strengths": strengths,
+    #         "areas_to_improve": areas_for_improvement,
+    #         "practice_tips": practice_tips,
+    #         "generated_at": "2026-11-22T09:15:00Z"
+    #     },
+    #     "scenes": scenes,
+    # }
+    # print("------------------------------------------------------------------------------------------------")
+    # print("\nThis is the return of /api/adventure_evaluation/<int:adventure_id>/:")
+    # print(json.dumps(answer, indent=2))
+    # print("------------------------------------------------------------------------------------------------")
+    # return jsonify(answer), 200
+    return jsonify(adventure_session_data), 200
+
+@play.route("/api/learning_journey/", methods=["GET"])
+def learning_journey():
+    if not current_user.is_authenticated or not current_user.is_active:
+        return jsonify({"message" : "User not authenticated or active"})
+
+    student_adventures = dm.get_all_student_adventures(student_id=current_user.student_id)
+    if not student_adventures:
+        return jsonify({"message": "No adventures found"}), 500
+    adventures_data = []
+    for adventure in student_adventures:
+        if not "adventure_id" in adventure:
+            return jsonify({"message": f"Adventure found without a valid adventure_id "}), 500
+        student_adventure_session_data, reason = dm.get_full_student_adventure_sessions_data(adventure["adventure_id"], student_id=current_user.student_id)
+        if student_adventure_session_data:
+            adventure["session_data"] = student_adventure_session_data
+        else:
+            adventure["session_data"] = None
+        adventures_data.append(adventure)
+
+    learning_journey_data, reason = fetch_learning_journey_data(adventures_data)
+    if not learning_journey_data:
+        return jsonify({"message": f"Could not fetch learning journey data. Reason {reason}"}), 500
+
+
+    return jsonify(learning_journey_data), 200
+    fixed_reply = {
+        "summary": {
+            "adventures_started": 3,
+            "adventures_completed": 2,
+            "scenes_completed": 5,
+            "average_score": None
+        },
+        "recent_feedback": [],
+        "learned_vocabulary": {
+            "implemented": False
+        },
+        "learned_grammar": {
+            "implemented": False
+        }
+    }
+
+    return jsonify(fixed_reply), 200
 

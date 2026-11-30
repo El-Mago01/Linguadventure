@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Adventure Analysis · LinguAdventure</title>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+</head>
+<body class="min-h-screen bg-slate-950 text-slate-100">
+  <header class="border-b border-white/10 bg-slate-950/90">
+    <div class="mx-auto flex max-w-7xl items-center justify-between gap-3 px-5 py-4">
+      <a id="home-link" href="/student_home" class="text-xl font-bold">Lingu<span class="text-teal-400">Adventure</span></a>
+      <nav class="flex items-center gap-2">
+        <a id="overview-link" href="#" class="rounded-xl border border-white/20 px-3 py-2 text-sm hover:bg-white/10">← Scene overview</a>
+      </nav>
+    </div>
+  </header>
+  <main class="mx-auto max-w-7xl px-5 py-8">
+    <div id="loading" class="rounded-2xl border border-white/10 bg-white/5 p-8 text-slate-300">Loading your adventure analysis…</div>
+    <div id="error" role="alert" class="hidden rounded-2xl border border-rose-400/30 bg-rose-500/10 p-6">
+      <h2 class="text-xl font-semibold">Couldn't load the adventure analysis</h2>
+      <p id="error-text" class="mt-2 text-sm text-rose-200"></p>
+      <button id="retry" class="mt-4 rounded-xl bg-teal-400 px-4 py-2 font-bold text-slate-950">Try again</button>
+    </div>
+    <div id="content" class="hidden space-y-7">
+      <section class="relative overflow-hidden rounded-3xl border border-teal-400/20 bg-gradient-to-br from-teal-950 via-slate-900 to-slate-900 p-7 sm:p-10">
+        <img id="hero-image" alt="Adventure illustration" class="absolute inset-0 hidden h-full w-full object-cover opacity-20">
+        <div class="relative z-10 max-w-3xl">
+          <p class="inline-flex rounded-full border border-teal-400/30 bg-teal-400/15 px-4 py-2 text-sm font-bold text-teal-200">✓ Adventure completed</p>
+          <h1 id="adventure-title" class="mt-5 text-3xl font-extrabold tracking-tight sm:text-4xl"></h1>
+          <p id="adventure-description" class="mt-3 text-slate-300"></p>
+          <p id="completed-date" class="mt-4 text-sm text-teal-200"></p>
+          <div class="mt-7 flex flex-wrap gap-3">
+            <a id="hero-overview" href="#" class="rounded-xl border border-white/20 px-5 py-3 text-sm font-semibold hover:bg-white/10">← Scene overview</a>
+            <a href="#scene-details" class="rounded-xl bg-teal-400 px-5 py-3 text-sm font-bold text-slate-950 hover:bg-teal-300">Review scene feedback ↓</a>
+          </div>
+        </div>
+      </section>
+      <section aria-label="Adventure summary" class="grid gap-4 sm:grid-cols-3">
+        <div class="rounded-2xl border border-white/10 bg-white/5 p-5"><p class="text-sm text-slate-400">Estimated CEFR level</p><p id="level" class="mt-2 text-3xl font-bold text-teal-300">—</p><p class="mt-1 text-xs text-slate-400">Based on this adventure</p></div>
+        <div class="rounded-2xl border border-white/10 bg-white/5 p-5"><p class="text-sm text-slate-400">Scenes completed</p><p id="scene-count" class="mt-2 text-3xl font-bold">—</p><p class="mt-1 text-xs text-slate-400">Most recent completed attempts</p></div>
+        <div class="rounded-2xl border border-white/10 bg-white/5 p-5"><p class="text-sm text-slate-400">Adventure goal</p><p id="goal-status" class="mt-2 text-2xl font-bold text-teal-300">—</p><p class="mt-1 text-xs text-slate-400">Story completion is separate from language level</p></div>
+      </section>
+      <section class="grid gap-5 lg:grid-cols-2">
+        <div class="rounded-2xl border border-white/10 bg-white/5 p-6"><h2 class="text-xl font-bold">Overall feedback</h2><p id="summary" class="mt-4 whitespace-pre-line leading-relaxed text-slate-300"></p><p id="generated-at" class="mt-5 text-xs text-slate-500"></p></div>
+        <div class="space-y-5">
+          <div class="rounded-2xl border border-white/10 bg-white/5 p-6"><h2 class="text-lg font-bold text-teal-300">✓ What went well</h2><ul id="strengths" class="mt-3 space-y-2 text-sm text-slate-300"></ul></div>
+          <div class="rounded-2xl border border-white/10 bg-white/5 p-6"><h2 class="text-lg font-bold text-amber-300">↗ Opportunities to improve</h2><ul id="improvements" class="mt-3 space-y-2 text-sm text-slate-300"></ul></div>
+        </div>
+      </section>
+      <section class="rounded-2xl border border-white/10 bg-white/5 p-6"><h2 class="text-lg font-bold">💡 Tips for next session</h2><p id="practice-tips" class="mt-3 whitespace-pre-line text-slate-300"></p></section>
+      <section id="scene-details" class="rounded-2xl border border-white/10 bg-white/5 p-5 sm:p-7">
+        <div class="flex flex-wrap items-center justify-between gap-3"><div><h2 class="text-2xl font-bold">Scene-by-scene feedback</h2><p class="mt-1 text-sm text-slate-400">Select a scene to review its most recent completed attempt.</p></div></div>
+        <div id="scene-tabs" role="tablist" aria-label="Completed scenes" class="mt-6 flex flex-wrap gap-2"></div>
+        <p id="no-scene-evaluations" class="mt-5 hidden text-slate-400">No scene evaluations are available.</p>
+        <div id="scene-panel" role="tabpanel" class="mt-5 rounded-2xl border border-white/10 bg-slate-900/80 p-5 sm:p-6">
+          <div class="flex flex-wrap items-start justify-between gap-4"><div><p id="scene-attempt" class="text-xs font-semibold uppercase tracking-widest text-teal-400"></p><h3 id="scene-title" class="mt-1 text-xl font-bold"></h3><p id="scene-goal" class="mt-2 text-sm text-slate-400"></p></div><span id="scene-level" class="rounded-xl bg-teal-400/15 px-4 py-2 font-bold text-teal-200"></span></div>
+          <p id="scene-status" class="mt-3 text-sm font-semibold text-teal-300"></p>
+           <p id="scene-summary" class="mt-5 leading-relaxed text-slate-300"></p>
+          <div class="mt-6 grid gap-5 md:grid-cols-2">
+            <div class="space-y-4"><div><h4 class="font-semibold text-teal-300">Words used successfully</h4><div id="scene-words" class="mt-2 flex flex-wrap gap-2"></div></div><div><h4 class="font-semibold text-teal-300">Phrases that went well</h4><ul id="scene-phrases" class="mt-2 space-y-2 text-sm text-slate-300"></ul></div></div>
+            <div class="space-y-4"><div><h4 class="font-semibold text-amber-300">Phrases to improve</h4><ul id="scene-improve" class="mt-2 space-y-2 text-sm text-slate-300"></ul></div><div><h4 class="font-semibold text-amber-300">Grammar tips</h4><ul id="scene-grammar" class="mt-2 space-y-2 text-sm text-slate-300"></ul></div></div>
+          </div>
+          <div class="mt-6 rounded-xl border border-white/10 bg-white/5 p-4"><p class="text-sm font-semibold">Tips for next practice </p><p id="scene-practice" class="mt-1 text-sm text-slate-300"></p></div>
+          <div class="mt-5 flex flex-wrap gap-3"><a id="replay-scene" href="#" class="rounded-xl border border-teal-400/40 px-4 py-2 text-sm font-semibold text-teal-200 hover:bg-teal-400/10">↻ Replay this scene</a></div>
+        </div>
+      </section>
+      <div class="pb-5 text-center text-sm text-slate-500">You can improve your adventure evaluation by successfully completing a new attempt of any scene.</div>
+    </div>
+  </main>
+<script>
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  // Flask route: /adventure_evaluation/<adventure_id>
+  const pathMatch = location.pathname.match(/\/adventure_evaluation\/([^/]+)\/?$/);
+  const adventureId = pathMatch ? decodeURIComponent(pathMatch[1]) : null;
+  const overviewUrl = adventureId == null ? '/student_home' : `/start_adventure/${encodeURIComponent(adventureId)}`;
+  // Change overviewUrl above if your existing scene-overview route differs.
+  $('overview-link').href = overviewUrl;
+  $('hero-overview').href = overviewUrl;
+  const show = (id, visible) => $(id).classList.toggle('hidden', !visible);
+  // Accept plain strings and strings that were JSON-encoded in the database.
+  const clean = v => {
+    if (v == null) return '';
+    if (typeof v === 'string' && v.startsWith('"') && v.endsWith('"')) {
+      try { const decoded = JSON.parse(v); if (typeof decoded === 'string') return decoded; } catch (_) {}
+    }
+    return String(v);
+  };
+  const parts = value => Array.isArray(value) ? value.map(v => clean(v).trim()).filter(Boolean) : clean(value).split(';').map(s => s.trim()).filter(Boolean);
+  const display = (id, value, fallback = 'Not provided') => $(id).textContent = clean(value) || fallback;
+  const dateLabel = value => { if (!value) return ''; const d = new Date(value); return Number.isNaN(d.valueOf()) ? '' : d.toLocaleDateString(undefined, {year:'numeric',month:'long',day:'numeric'}); };
+  function renderList(id, values) {
+    const el = $(id); el.replaceChildren(); const items = parts(values);
+    if (!items.length) { const li=document.createElement('li'); li.className='italic text-slate-500'; li.textContent='No specific feedback provided.'; el.append(li); return; }
+    items.forEach(v => { const li=document.createElement('li'); li.className='flex gap-2'; const bullet=document.createElement('span'); bullet.className='text-teal-400'; bullet.textContent='•'; const t=document.createElement('span'); t.textContent=v; li.append(bullet,t); el.append(li); });
+  }
+  function renderChips(id, values) {
+    const el=$(id); el.replaceChildren(); const items=parts(values);
+    if (!items.length) { const t=document.createElement('span'); t.className='text-sm italic text-slate-500'; t.textContent='No words listed.'; el.append(t); return; }
+    items.forEach(v => { const chip=document.createElement('span'); chip.className='rounded-lg border border-teal-400/20 bg-teal-400/10 px-3 py-1 text-sm text-teal-200'; chip.textContent=v; el.append(chip); });
+  }
+  function selectScene(scene, index) {
+    document.querySelectorAll('[data-scene-tab]').forEach((btn,i) => {
+      const selected = i === index;
+      btn.setAttribute('aria-selected', String(selected));
+      btn.tabIndex = selected ? 0 : -1;
+      btn.className = selected ? 'rounded-xl bg-teal-400 px-4 py-2 text-sm font-bold text-slate-950' : 'rounded-xl border border-white/20 px-4 py-2 text-sm text-slate-300 hover:bg-white/10';
+    });
+    display('scene-attempt', `Attempt #${scene.sequence_nr ?? '—'}`);
+    display('scene-title', scene.title);
+    display('scene-status', scene.scene_status);
+    display('scene-goal', scene.goal ? `Mission: ${scene.goal}` : '');
+    display('scene-level', scene.estimated_CEFR_level ? `CEFR ${scene.estimated_CEFR_level}` : 'Level not estimated');
+    display('scene-summary', scene.session_achievement);
+    renderChips('scene-words', scene.used_words);
+    renderList('scene-phrases', scene.used_phrases);
+    const corrections = (Array.isArray(scene.messages) ? scene.messages : [])
+      .map(message => ({ original: clean(message.student_message).trim(), correction: clean(message.correction).replace(/[✔✓✅\uFE0F]+\s*$/u, "").trim() }))
+      .filter(({original, correction}) => original && correction && !/^[✔✓✅\s\uFE0F]+$/u.test(correction) && original !== correction)
+      .map(({original, correction}) => `${original} → ${correction}`);
+    renderList('scene-improve', corrections);
+    renderList('scene-grammar', scene.grammar_tips);
+    display('scene-practice', scene.improve_next);
+    $('replay-scene').href = `/play_scene/${encodeURIComponent(adventureId)}/${encodeURIComponent(scene.scene_id)}`;
+  }
+  function render(data) {
+    const a = data.adventure || {};
+    const e = data.evaluation || {};
+    // data.scenes contains definitions; session_data.scenes contains evaluations.
+    const scenes = Array.isArray(data.session_data?.scenes) ? data.session_data.scenes : [];
+    if (!a.completed) throw new Error('This adventure has not been completed yet.');
+    display('adventure-title', a.title, 'Completed adventure');
+    display('adventure-description', a.description, 'Well done on completing your adventure!');
+    const completedDate = dateLabel(a.completed_at);
+    display('completed-date', completedDate ? `Completed ${completedDate}` : '', '');
+    show('hero-image', false);
+    if (a.image_url && /^(https?:\/\/|\/(?!\/))/i.test(a.image_url)) { $('hero-image').src=a.image_url; show('hero-image',true); }
+    display('level', e.estimated_CEFR_level, '—');
+    display('scene-count', `${a.completed_scenes ?? scenes.filter(s=>s.scene_status === 'Achieved').length} / ${a.total_scenes ?? scenes.length}`);
+    const goal = a.goal_achieved ?? e.goal_achieved;
+    display('goal-status', goal === true || ['completed', 'achieved'].includes(clean(goal).toLowerCase()) ? '✓ Achieved' : 'Completed');
+    display('summary', e['summary']);
+    renderList('strengths', e.strengths);
+    renderList('improvements', e.areas_to_improve);
+    display('practice-tips', parts(e.practice_tips ?? data.practice_tips).join('\n'));
+    const generatedDate = dateLabel(e.generated_at);
+    display('generated-at', generatedDate ? `Evaluation updated ${generatedDate}` : '', '');
+    const tabs = $('scene-tabs'); tabs.replaceChildren();
+    scenes.forEach((scene,i) => {
+      const btn=document.createElement('button'); btn.type='button'; btn.dataset.sceneTab=''; btn.id=`scene-tab-${i}`; btn.setAttribute('role','tab'); btn.setAttribute('aria-controls','scene-panel'); btn.textContent=`Scene ${i+1} · ${clean(scene.title)}`;
+      btn.addEventListener('click',()=>selectScene(scene,i));
+      btn.addEventListener('keydown',evt=>{ if(evt.key==='ArrowRight'||evt.key==='ArrowLeft'){evt.preventDefault();const j=(i+(evt.key==='ArrowRight'?1:-1)+scenes.length)%scenes.length; tabs.children[j].focus();tabs.children[j].click();}});
+      tabs.append(btn);
+    });
+    show('scene-panel', scenes.length > 0);
+    show('no-scene-evaluations', scenes.length === 0);
+    if (scenes.length) selectScene(scenes[0],0);
+  }
+  async function load() {
+    show('loading',true); show('error',false); show('content',false);
+    try {
+      if (adventureId == null) throw new Error('Adventure ID missing from the page URL.');
+      const res = await fetch(`/api/adventure_evaluation/${encodeURIComponent(adventureId)}`, {headers:{Accept:'application/json'},credentials:'same-origin'});
+      if (!res.ok) { let detail=''; try { const body=await res.json(); detail=body.error||body.message||''; } catch {} throw new Error(detail || `Server returned HTTP ${res.status}`); }
+      const data=await res.json(); render(data); show('content',true);
+    } catch(err) { display('error-text',err.message||'Unknown error'); show('error',true); }
+    finally {show('loading',false);}
+  }
+  $('retry').addEventListener('click',load);
+  load();
+})();
+</script>
+</body>
+</html>

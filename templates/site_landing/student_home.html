@@ -50,7 +50,23 @@
             <h1 class="text-4xl font-bold tracking-tight md:text-5xl">Ready for your next adventure, {{ current_user.first_name }}?</h1>
             <p class="mt-4 max-w-2xl text-lg text-slate-400">Continue where you left off, or discover somewhere new. Every conversation moves your story forward.</p>
         </section>
-
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div role="alert"
+                         class="mb-4 rounded-xl border px-4 py-3 text-sm
+                         {% if category in ['error', 'danger'] %}
+                             border-rose-400/40 bg-rose-500/10 text-rose-200
+                         {% elif category == 'warning' %}
+                             border-amber-400/40 bg-amber-500/10 text-amber-200
+                         {% else %}
+                             border-teal-400/40 bg-teal-500/10 text-teal-200
+                         {% endif %}">
+                        {{ message }}
+                    </div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
         <div id="page-message" role="alert" class="mb-6 hidden rounded-xl border border-rose-400/30 bg-rose-400/10 p-4 text-sm text-rose-200"></div>
 
         <section id="continue" class="mb-12 scroll-mt-8">
@@ -87,6 +103,15 @@
                 <p class="mb-2 text-sm font-semibold uppercase tracking-wider text-teal-400">Your progress</p>
                 <h2 class="text-2xl font-bold">My Learning Journey</h2>
             </div>
+            <section class="mb-6 rounded-2xl border border-white/10 bg-white/5 p-6">
+                <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+                    <h3 class="text-lg font-semibold">Completed adventures</h3>
+                    <span id="completed-count" class="text-sm text-slate-400"></span>
+                </div>
+                <div id="completed-list" class="grid gap-5 md:grid-cols-2" aria-live="polite">
+                    <p class="text-slate-400">Loading completed adventures...</p>
+                </div>
+            </section>
             <div id="journey-loading" class="text-slate-400">Loading learning progress...</div>
             <div id="journey-content" class="hidden space-y-6">
                 <div id="stats" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"></div>
@@ -192,8 +217,18 @@
                 $('page-message').classList.remove('hidden');
             };
             async function getJson(url) {
-                const response = await fetch(url, {headers: {'Accept': 'application/json'}});
-                if (!response.ok) throw new Error(`${url} returned HTTP ${response.status}`);
+                const response = await fetch(url, {
+                    headers: {'Accept': 'application/json'}
+                });
+
+                if (!response.ok) {
+                    const data = await response.json().catch(() => ({}));
+
+                    throw new Error(
+                        data.message || `${url} returned HTTP ${response.status}`
+                    );
+                }
+
                 return response.json();
             }
             const emptyState = (message) => `<div class="rounded-2xl border border-dashed border-white/15 bg-white/5 p-7 text-sm text-slate-400">${escapeHtml(message)}</div>`;
@@ -206,6 +241,40 @@
             let studentAdventures = [];
             let availableAdventures = [];
 
+            function renderCompleted() {
+                const completed = studentAdventures.filter(item =>
+                    String(item.status ?? '').toLowerCase() === 'completed');
+                $('completed-count').textContent = `${completed.length} completed`;
+                $('completed-list').innerHTML = completed.length ? completed.map(item => {
+                    const id = getId(item);
+                    const evaluationUrl = id != null ? `/adventure_evaluation/${encodeURIComponent(id)}` : null;
+                    const overviewUrl = id != null ? scenePreparationUrl(id) : null;
+                    const date = formatDate(item.completed_at);
+                    const level = item.estimated_CEFR_level;
+                    return `<article class="overflow-hidden rounded-2xl border border-teal-400/20 bg-slate-900">
+                        ${poster(item)}
+                        <div class="p-5">
+                            <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+                                <h4 class="text-xl font-semibold">${escapeHtml(item.title ?? 'Untitled adventure')}</h4>
+                                <span class="rounded-full bg-teal-400/10 px-3 py-1 text-xs font-semibold text-teal-300">✓ Completed</span>
+                            </div>
+                            <p class="mb-3 line-clamp-2 text-sm text-slate-300">${escapeHtml(item.description ?? '')}</p>
+                            <div class="mb-4 flex flex-wrap gap-x-4 gap-y-2 text-sm text-slate-400">
+                                ${item.language ? `<span>${escapeHtml(item.language)}</span>` : ''}
+                                ${item.total_scenes != null ? `<span>${escapeHtml(item.completed_scenes ?? item.total_scenes)} / ${escapeHtml(item.total_scenes)} scenes completed</span>` : ''}
+                                ${date ? `<span>Completed: ${escapeHtml(date)}</span>` : ''}
+                                ${level ? `<span class="font-semibold text-teal-300">Estimated CEFR: ${escapeHtml(level)}</span>` : ''}
+                            </div>
+                            <div class="flex flex-wrap gap-2">
+                                ${evaluationUrl ? `<a href="${escapeHtml(evaluationUrl)}" class="rounded-xl bg-teal-400 px-4 py-3 text-sm font-semibold text-slate-950 hover:bg-teal-300">View Adventure Evaluation →</a>` : ''}
+                                ${overviewUrl ? `<a href="${escapeHtml(overviewUrl)}" class="rounded-xl border border-white/20 px-4 py-3 text-sm font-semibold hover:bg-white/10">Review / replay scenes</a>` : ''}
+                                ${id == null ? '<span class="text-xs text-amber-200">Adventure ID unavailable.</span>' : ''}
+                            </div>
+                        </div>
+                    </article>`;
+                }).join('') : emptyState('Your completed adventures and their evaluations will appear here.');
+            }
+
             function renderContinue() {
                 const ongoing = studentAdventures.filter((item) => !['completed', 'cancelled'].includes(String(item.status ?? 'in_progress').toLowerCase()));
                 $('in-progress-count').textContent = `${ongoing.length} in progress`;
@@ -217,7 +286,9 @@
                     const id = getId(item);
                     const sceneId = getSceneId(item);
                     const percent = clampPercent(item.progress_percent ?? item.progress ?? 0);
-                    const destination = id != null && sceneId != null ? scenePreparationUrl(id, sceneId) : null;
+                    const destination = id != null
+                        ? scenePreparationUrl(id)
+                        : null;
                     return `<article class="overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-br from-teal-400/15 to-cyan-400/5">
                         ${poster(item)}
                         <div class="p-6">
@@ -237,7 +308,7 @@
                             <div class="mb-5 h-2 overflow-hidden rounded-full bg-white/10"><div class="h-full rounded-full bg-teal-400" style="width:${percent}%"></div></div>
                             ${destination
                                 ? `<a href="${escapeHtml(destination)}" class="inline-flex rounded-xl bg-teal-400 px-5 py-3 text-sm font-semibold text-slate-950 transition hover:bg-teal-300">Continue adventure →</a>`
-                                : `<span class="text-xs text-amber-200">Waiting for a current scene ID from the API</span>`}
+                                : `<span class="text-xs text-amber-200">Waiting for an adventure ID from the API</span>`}
                         </div>
                     </article>`;
                 }).join('');
@@ -267,7 +338,7 @@
                     const scenes = orderedScenes(item);
                     const sceneId = item.first_scene_id ?? item.start_scene_id ?? scenes[0]?.scene_id ?? null;
                     const destination = id != null && sceneId != null ? scenePreparationUrl(id, sceneId) : null;
-                    const description = item.premise || 'A new adventure awaits you...';
+                    const description = item.description || 'A new adventure awaits you...';
                     const storyDescription = description || item.summary || item.synopsis ||
                         scenes[0]?.situation || scenes[0]?.intro || '';
                     const sceneCount = scenes.length || item.scene_count || item.total_scenes || 0;
@@ -325,7 +396,7 @@
                     ['Adventures started', summary.adventures_started],
                     ['Adventures completed', summary.adventures_completed],
                     ['Scenes completed', summary.scenes_completed],
-                    ['Average score', summary.average_score == null ? null : `${summary.average_score}%`]
+                    ['Highest estimated CEFR level', summary.highest_estimated_CEFR_level]
                 ];
                 $('stats').innerHTML = stats.map(([label, value]) => `<div class="rounded-2xl border border-white/10 bg-white/5 p-5">
                     <p class="text-3xl font-bold">${escapeHtml(value ?? '—')}</p><p class="mt-2 text-sm text-slate-400">${escapeHtml(label)}</p>
@@ -353,21 +424,29 @@
 
             async function initialize() {
                 // Independent requests: a missing endpoint does not prevent other sections from rendering.
+                const journeyRequest = getJson(API.learningJourney).then(data => {
+                    renderJourney(data);
+                }).catch(error => {
+                    $('journey-loading').textContent = 'Learning progress is not available yet.';
+                    showError(error.message);
+                });
                 const results = await Promise.allSettled([
                     getJson(API.studentAdventures),
-                    getJson(API.allAdventures),
-                    getJson(API.learningJourney)
+                    getJson(API.allAdventures)
                 ]);
                 if (results[0].status === 'fulfilled') {
                     try {
                         studentAdventures = asArray(results[0].value, ['adventures', 'student_adventures']);
                         renderContinue();
+                        renderCompleted();
                     } catch (error) {
                         $('continue-list').innerHTML = emptyState('Could not read your adventures.');
+                        $('completed-list').innerHTML = emptyState('Could not read completed adventures.');
                         showError(error.message);
                     }
                 } else {
                     $('continue-list').innerHTML = emptyState('Could not load your adventures.');
+                    $('completed-list').innerHTML = emptyState('Could not load completed adventures.');
                     showError(results[0].reason.message);
                 }
                 if (results[1].status === 'fulfilled') {
@@ -382,12 +461,7 @@
                     $('discover-list').innerHTML = emptyState('Could not load available adventures.');
                     showError(results[1].reason.message);
                 }
-                if (results[2].status === 'fulfilled') {
-                    renderJourney(results[2].value);
-                } else {
-                    $('journey-loading').textContent = 'Learning progress is not available yet.';
-                    showError(results[2].reason.message);
-                }
+                await journeyRequest;
             }
             initialize();
         })();

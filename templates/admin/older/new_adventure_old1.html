@@ -39,7 +39,7 @@
                     <div class="flex justify-between items-center mb-4"><h2 class="font-bold text-lg">Adventure outline</h2><span id="sceneCount" class="pill">1 scene</span></div>
                     <button type="button" id="overviewBtn" class="scene-item mb-3" aria-current="true">
                         <div class="font-semibold">✦ Adventure overview</div>
-                        <div class="text-xs text-slate-400 mt-1">Setting, premise and story outline</div>
+                        <div class="text-xs text-slate-400 mt-1">Setting, description and story outline</div>
                     </button>
                     <button type="button" id="personasBtn" class="scene-item mb-3" aria-current="false">
                         <div class="font-semibold">◉ Personas</div><div class="text-xs text-slate-400 mt-1" id="personaCount">0 characters</div></button>
@@ -73,7 +73,7 @@
                         <div><label for="minutes">Approx. minutes per scene</label><input class="field" id="minutes" type="number" min="1" max="120"></div>
                         <div><label for="plannedSceneCount">Number of scenes</label><input class="field" id="plannedSceneCount" type="number" min="1" max="30" step="1"><p class="hint">Set the planned number; scene slots will be added or removed. Reducing the count requires confirmation.</p></div>
                         <div class="md:col-span-2"><label for="setting">Setting</label><textarea class="field" id="setting" rows="2"></textarea></div>
-                        <div class="md:col-span-2"><label for="premise">Story premise</label><textarea class="field" id="premise" rows="4"></textarea></div>
+                        <div class="md:col-span-2"><label for="description">Story description</label><textarea class="field" id="description" rows="4"></textarea></div>
                         <div class="md:col-span-2"><label for="intro">Introduction shown to the student</label><textarea class="field" id="intro" rows="3"></textarea></div>
                         <div class="md:col-span-2"><label for="objectives">Learning objectives</label><textarea class="field" id="objectives" rows="3" placeholder="One objective per line"></textarea><p class="hint">One objective per line</p></div>
                         <div class="md:col-span-2"><label for="storyOutline">Adventure steps (rough overview)</label><textarea class="field" id="storyOutline" rows="5" placeholder="One broad story beat per line"></textarea><p class="hint">Keep this high-level; detailed steps belong to individual scenes.</p></div>
@@ -202,7 +202,7 @@
         const example = () => ({
             title:'The Lost Backpack', language:'Portuguese', level:'A1–A2', minutes:'5',
             setting:'Lisbon. The student is spending a week in the city for work.',
-            premise:'Shortly after arriving at the hotel, the student discovers their backpack is missing. It contains a laptop needed for work. They retrace their steps, visit a café, speak to a taxi driver, and eventually learn that another traveler took it by mistake.',
+            description:'Shortly after arriving at the hotel, the student discovers their backpack is missing. It contains a laptop needed for work. They retrace their steps, visit a café, speak to a taxi driver, and eventually learn that another traveler took it by mistake.',
             intro:'You have just arrived in Lisbon. Your backpack is missing, and your work laptop is inside. Can you find out what happened?',
             objectives:'Asking simple questions\nDescribing objects\nUnderstanding directions\nNumbers and prices\nIntroduction to the past tense\nTravel vocabulary',
             storyOutline:'Ask the hotel receptionist for help.\nReturn to the café and ask about the backpack.\nSpeak to the taxi driver.\nFind the traveler who took the backpack by mistake.\nRecover the backpack.',
@@ -221,7 +221,7 @@
         let data = example();
         let selected = -1;
         let selectedPersonaId = null;
-        const overviewFields = ['title','language','level','minutes','setting','premise','intro','objectives','storyOutline','cliffhanger'];
+        const overviewFields = ['title','language','level','minutes','setting','description','intro','objectives','storyOutline','cliffhanger'];
         const sceneFields = {sceneTitle:'title',sceneLocation:'location',scenePersona:'personaId',sceneSituation:'situation',sceneGoal:'goal',sceneSteps:'steps',sceneIntro:'intro',sceneLanguage:'language',sceneVocabulary:'vocabulary',sceneGrammar:'grammar',sceneMust:'must',sceneMustNot:'mustNot',sceneExit:'exit',sceneEnding:'ending'};
         const personaFields = {personaName:'name',personaAge:'age',personaRole:'role',personaDescription:'description'};
         const el = id => document.getElementById(id);

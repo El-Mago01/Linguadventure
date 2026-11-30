@@ -1,0 +1,86 @@
+{
+  "adventure": {
+    "completed": true,
+    "completed_at": "2026-11-22T09:15:00Z",
+    "completed_scenes": 2,
+    "description": "When waking up in the morning in the hotel in Lisbon, you discover that your  backpack is missing. Did you forget this in the cafe you stayed in last night? The backpack contains a laptop you need for a presentation tomorrow for important customers. Your carefully prepared slides are on it!  You retrace your steps, starting with this cafe  you were last night when you still had your laptop with you. Since then, you don't remember having it on you. Will you be able to get back your laptop?",
+    "id": 1,
+    "image_url": "/static/images/adventures/97fc4580cc4343bcab19d97ee242e36c.jpg",
+    "title": "The Lost Backpack",
+    "total_scenes": 2
+  },
+  "evaluation": {
+    "areas_to_improve": [
+      ""
+    ],
+    "estimated_level": null,
+    "generated_at": "2026-11-22T09:15:00Z",
+    "goal_achieved": true,
+    "practice_tips": [],
+    "strengths": [],
+    "summary": null
+  },
+  "scenes": [
+    {
+      "adventure_id": 1,
+      "estimated_CEFR_level": "A1",
+      "goal": "Discover that the cafe owner saw someone leave with a similar backpack by taxi. The cafe owner knows the taxi driver and contacted him to come to the cafe. The taxi driver arrived in the cafe and is introduced to the student",
+      "grammar_tips": "Focus on sentence structure; practice subject-verb agreement; try to form complete sentences rather than single words or greetings.",
+      "improve_next": "",
+      "messages": [
+        {
+          "audio_content": "Not working yet",
+          "audio_link": "no link. function not working yet",
+          "correction": "\u2714",
+          "persona_message": "Ciao! Come posso aiutarti oggi?",
+          "source": "text",
+          "student_message": "Salve"
+        }
+      ],
+      "scene_id": 1,
+      "scene_status": "Achieved",
+      "sequence_nr": 2,
+      "session_achievement": "The student greeted appropriately, initiating the conversation politely with 'Salve'.",
+      "session_id": 14,
+      "student_id": 1,
+      "title": "The Caf\u00e9",
+      "used_phrases": "",
+      "used_words": ""
+    },
+    {
+      "adventure_id": 1,
+      "estimated_CEFR_level": "A1",
+      "goal": "",
+      "grammar_tips": "Remember that 'Buongiorno' is a formal greeting used in the morning; avoid mixing languages in the same sentence to maintain clarity.",
+      "improve_next": "",
+      "messages": [
+        {
+          "audio_content": "Not working yet",
+          "audio_link": "no link. function not working yet",
+          "correction": "\u2714",
+          "persona_message": "Buongiorno! Mi chiamo Francisco Costa, sono il tassista. Come ti chiami?",
+          "source": "text",
+          "student_message": "Buongiorno"
+        },
+        {
+          "audio_content": "Not working yet",
+          "audio_link": "no link. function not working yet",
+          "correction": "Ciao Chiquinho!",
+          "persona_message": "Mi dispiace, non capisco \"ola\". Come ti chiami?",
+          "source": "text",
+          "student_message": "ola Chiquinho"
+        }
+      ],
+      "scene_id": 2,
+      "scene_status": "Achieved",
+      "sequence_nr": 10,
+      "session_achievement": "The student greeted the persona appropriately, initiating the conversation with a simple greeting in Italian and Portuguese, showing an attempt to engage in the role-play scenario.",
+      "session_id": 16,
+      "student_id": 1,
+      "title": "Meeting the taxi driver",
+      "used_phrases": "",
+      "used_words": ""
+    }
+  ]
+}
+
