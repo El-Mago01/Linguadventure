@@ -13,3 +13,4 @@ Technology learnings:
 12. Use of Literal type for role parameter in prompt_generator function
 13. Use of LangChain for prompt generation
 14. Use of LangGraph StateGraph for agent orchestration
+15. Use of LangFuse for observation. Currently without CallbackHandler

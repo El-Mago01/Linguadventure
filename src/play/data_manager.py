@@ -112,7 +112,7 @@ class SessionDataManager:
         ]
         result, message = field_check(session_data, field_list)
         if not result:
-            return None
+            return None, f"Missing field in session_data. The field {message} is missing."
 
         goal_achieved = session_data.get("goal_achieved", False)
         max_cycle_achieved = session_data.get("max_cycle_achieved", False)
@@ -120,9 +120,10 @@ class SessionDataManager:
         persona_message = []
         correction = []
         if len(session_data["messages"]) == 0 or len(session_data["corrections"]) == 0:
-            return None
+            return None, f"Messages are not present in session_data "
         if len(session_data["messages"]) != len(session_data["corrections"]):
-            return None
+            return None, (f"There are not the same amount of messages {len(session_data["messages"])} "
+                          f"as there are corrections {len(session_data["corrections"])}")
         for index in range(1, len(session_data["messages"])):
             if index % 2 == 1:
                 if session_data["messages"][index].type == "human":
@@ -130,23 +131,23 @@ class SessionDataManager:
                     student_message.append(session_data["messages"][index].content)
                 else:
                     print("Data inconsistency! Check state content")
-                    return None
+                    return None, "Can not store session due to data inconsistency! A human message was expected, not an AI message. Check state content"
             else:
                 if session_data["messages"][index].type == "ai":
                     persona_message.append(session_data["messages"][index].content)
                     print(session_data["messages"][index].content)
 
                 else:
-                    print("Data inconsistency! Check state content")
-                    return None
+                    print("Can not store session due to data inconsistency! Check state content")
+                    return None, "Can not store session due to data inconsistency. An AI message was expected, not a human message. Check state content"
                 if session_data["corrections"][index].type == "ai":
                     correction.append(session_data["corrections"][index].content)
                     print(session_data["corrections"][index].content)
                 else:
-                    print("Data inconsistency! Check state content")
-                    return None
+                    print("Can not store session due to data inconsistency! An AI message was expected, not a human message. Check state content")
+                    return None, "Can not store session due to data inconsistency! An AI message was expected, not a human message. Check state content"
         if not correction or not student_message or not persona_message:
-            return None
+            return None, "Can not store session due to data inconsistency"
         session_achievement = session_data.get("session_evaluation").get("session_achievement", "")
         used_words = session_data.get("session_evaluation").get("words_successfully_used", "")
         used_phrases = session_data.get("session_evaluation").get("phrases_successfully_used", "")
@@ -158,28 +159,32 @@ class SessionDataManager:
 
         if goal_achieved or max_cycle_achieved:
             scene_status = "Achieved"
-        new_session = Session(
-            adventure_id = adventure_id,
-            scene_id = scene_id,
-            student_id = student_id,
-            session_achievement = session_achievement,
-            scene_status = scene_status,
-            sequence_nr = sequence_nr,
-            used_words = used_words,
-            used_phrases = used_phrases,
-            grammar_tips = grammar_tips,
-            improve_next = improve_next,
-            estimated_CEFR_level = estimated_CEFR_level,
-        )
-        db.session.add(new_session)
-        db.session.flush()
+        try:
+
+            new_session = Session(
+                adventure_id = adventure_id,
+                scene_id = scene_id,
+                student_id = student_id,
+                session_achievement = session_achievement,
+                scene_status = scene_status,
+                sequence_nr = sequence_nr,
+                used_words = used_words,
+                used_phrases = used_phrases,
+                grammar_tips = grammar_tips,
+                improve_next = improve_next,
+                estimated_CEFR_level = estimated_CEFR_level,
+            )
+            db.session.add(new_session)
+            db.session.flush()
+        except Exception as e:
+            return None, "Could not store session data, session evaluation object could not be stored"
 
         session_id=new_session.session_id
         stored_message = MessageDataManager.store_message_data(session_id, student_message, persona_message, correction)
         if not stored_message:
-            return None
+            return None, "Could not store session data: chat messages and corrections could not be stored."
         db.session.commit()
-        return new_session
+        return new_session, "OK"
 
     @staticmethod
     def get_session_data(adventure_id:int, student_id:int) -> tuple[dict|None, str]:

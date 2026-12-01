@@ -1,5 +1,5 @@
 """
-This module contains the handling of the database for the linguadventure model.
+This module contains the handling of the database for the linguAdventure model.
 The graphical overview of this model can be found here:
 
 It helps the data_manager to create an abstraction layer for the app-module
@@ -178,14 +178,14 @@ class Student_Adventure(db.Model):
     status_code = db.Column(db.String(100), nullable=False, default="")
 
     adventure_achievement = db.Column(db.String(400),default="")
-    #What did the student achieve in this adventure. Was the goal of the adventure achieved? What steps did the student take to achieve this?."
+    # What did the student achieve in this adventure? Was the goal of the adventure achieved? What steps did the student take to achieve this?.
 
     estimated_CEFR_level = db.Column(db.String(10), default="")
     # Literal["A1", "A2", "B1", "B2", "C1", "C2"]
     # "Classify the CEFR level of the student use of communication. Make an estimate as good as you can.
 
     strengths = db.Column(db.String(600), default="")
-    #What strengths did the student show during the conversation. Separated the items via ';'
+    # What strengths did the student show during the conversation. Separated the items via ';'
 
     areas_to_improve = db.Column(db.String(650),default="")
     # What improvement areas were identified. Separate items via ';'

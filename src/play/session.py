@@ -1,8 +1,6 @@
-import datetime
 
-import graph_builder
 import openai
-from openai import OpenAI, APIConnectionError
+from openai import APIConnectionError
 from flask_login import current_user
 from flask import session
 import os
@@ -10,13 +8,12 @@ import json
 from dotenv import load_dotenv
 from sqlalchemy.exc import SQLAlchemyError
 
-from play.data_manager import MessageDataManager
+
 
 load_dotenv()  # Load environment variables from .env file
 
 from typing import Literal
 from langgraph.graph import StateGraph, START, END
-# from langgraph.graph.message import add_messages
 from langchain_core.messages import SystemMessage, HumanMessage, AIMessage
 from langgraph.checkpoint.memory import InMemorySaver
 from langchain.chat_models import init_chat_model
@@ -45,13 +42,19 @@ for name in REQUIRED:
     value = os.getenv(name)
     print(name, "OK" if value else "MISSING")
 
-def build_config():
+def build_config(
+    thread_id: str,
+    student_id: int,
+    adventure_id: int,
+    scene_id: int,
+    target_language: str,
+    ):
     """
     Create LangFuse tracing config for one run (1 session).
     Basically from receiving the student message until the
     message is answered by Persona, AI-agent corrected
     the language. If an AI agent believes the goal of the scene was achieved
-    the session evaluaton of the scene is included. The same applies
+    the session evaluation of the scene is included. The same applies
     when this scene was actually the last one of the adventure and all other
     scenes were finished also. Then the
     adventure_evaluation (max route) is included.
@@ -61,13 +64,29 @@ def build_config():
         metadata stores safe facts about the run;
         tags help you filter related traces in the dashboard.
     """
-    langfuse_handler = CallbackHandler()
 
     return {
-        "callbacks": [langfuse_handler],
-        "run_name": TRACE_PROJECT,
+        # This is Required by the LangGraph InMemorySaver
+        "configurable": {
+            "thread_id": thread_id,
+        },
+        # Enables detailed LangChain/LangGraph tracing
+        "callbacks": [CallbackHandler()],
+
+        # Stable name describing this operation
+        "run_name": "linguadventure.scene_turn", # Run_name labels a LangChain/LangGraph execution
+
+        # Normal metadata helps you filter and inspect traces. It is observability data,
+        # not graph state and not prompt content. Langfuse documents these special metadata
+        # fields as the simplest way to set trace attributes dynamically.
         "metadata": {
-            "ticket_type": ticket_type,
+            "langfuse_trace_name": "linguadventure.scene_turn",
+            "langfuse_user_id": f"student-{student_id}",
+            "langfuse_session_id": thread_id,
+            "adventure_id": adventure_id,
+            "scene_id": scene_id,
+            "target_language": target_language,
+            "feature": "scene_player",
         },
         "tags": ["langfuse-walkthrough"],
     }
@@ -366,8 +385,9 @@ def session_evaluator(state:State):
 
     # 3. Create an updated copy of the state
     updated_state = {**state, **updates}
-    dm.store_session_data(state["adventure_id"], state["scene_id"], state["student_id"], updated_state)
-
+    session_data, reason = dm.store_session_data(state["adventure_id"], state["scene_id"], state["student_id"], updated_state)
+    if not session_data:
+        return {}
 
     return {"session_evaluation": evaluation_dict}
 
@@ -465,12 +485,12 @@ def adventure_evaluator(state: State):
 
     The output must be provided in a JSON format.
     """
-    if "adventure_id" not in state or "student_id" not in state or "session_id" not in state:
+    if "adventure_id" not in state or "student_id" not in state or "session_evaluation" not in state:
         return state
 
-    adventure_data = fetch_sessions_data(state["adventure_id"], state["student_id"])
+    adventure_data, reason = fetch_sessions_data(state["adventure_id"], state["student_id"])
     if adventure_data is None:
-        return state
+        return state, f"An error occurred while fetching the sessions_data. Reason: {reason}"
     try:
         evaluator_llm = llm.with_structured_output(AdventureEvaluationScheme, method="json_schema")
         evaluation = evaluator_llm.invoke([
@@ -594,12 +614,26 @@ def get_persona_reply(adventure_id:int, scene_id:int, student_message:str, threa
     # passed to LangGraph itself.
     # The role of thread_id:
     # thread_id is like a key under which LangGraph stores the state of a particular conversation
-
-    config = {
-        "configurable": {
-            "thread_id": thread_id
-        }
-    }
+    # The configuration serves two independent systems:
+    #
+    # "configurable": {
+    #     "thread_id": thread_id,
+    # }
+    # This part is used by LangGraph’s InMemorySaver to find the conversation state.
+    #
+    # "callbacks": [handler],
+    # "run_name": "linguadventure.scene_turn",
+    # "metadata": {...},
+    # "tags": [...],
+    #
+    # These parts control tracing and observability (langfuse).
+    config = build_config(
+        thread_id=str(thread_id),
+        student_id=current_user.student_id,
+        adventure_id=adventure_id,
+        scene_id=scene_id,
+        target_language=scene_info["target_language"],
+    )
     # graph.get_state is retrieving the allocated memory space for a specific user run, using the thread_id that is
     # allocated in the 'config'. Here thread_id identifies which state to restore or retrieve.
     # You basically ask here: Do you already have a state stored for this particular thread? if so, give me its current snapshot
@@ -658,11 +692,11 @@ def get_persona_reply(adventure_id:int, scene_id:int, student_message:str, threa
         if final_state["scene_completed"]:
             # if the scene is completed, we need a reset of the thread_id so that
             del session["thread_id"]
-    except (KeyError, SQLAlchemyError, Exception) as e:
-        print(f"error occurred, falling back. Reason : {e}")
+    except (KeyError, SQLAlchemyError) as e:
+        print(f"KeyError occurred, falling back. Reason : {e}")
         return None, str(e)
     except Exception as e:
-        print(f"error occurred, falling back. Reason : {e}")
+        print(f"General error occurred, falling back. Reason : {e}")
         return None, str(e)
     langfuse.flush()
     return final_state, "OK"

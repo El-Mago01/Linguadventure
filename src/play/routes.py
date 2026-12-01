@@ -139,6 +139,9 @@ def start_adventure(adventure_id:int):
         flash(f"Can not reserve the adventure for this student. {reason}", "error")
         return redirect(url_for("site_landing.student_home"))
 
+    if not isinstance(this_student_adventure, dict):
+        flash(f"Can not reserve the adventure for this student. Reason: wrong type received: {type(this_student_adventure)}")
+
     student_adventure_data, result = dm.get_full_student_adventure_data(adventure_id, current_user.student_id)
 
     print(f"student_adventure_status: {student_adventure_data}")
@@ -407,7 +410,7 @@ def receive_chat(adventure_id:int, scene_id:int):
         if "phrases_to_improve" in state["session_evaluation"]:
             phrases_to_improve = state["session_evaluation"]["phrases_to_improve"]
             phrases_to_improve = phrases_to_improve.split(";")
-        if "grammar_tips" in state["session_evaluation"]["grammar_tips"]:
+        if "grammar_tips" in state["session_evaluation"]:
             grammar_tips = state["session_evaluation"]["grammar_tips"]
             grammar_tips = grammar_tips.split(";")
 
@@ -491,7 +494,7 @@ def get_adventure_session_data(adventure_id):
                        f"frame and session data.\n{reason}"
         }), 500
 
-    # print(json.dumps(adventure_session_data))
+    # A possible answer
     # answer = {
     #     "adventure": {
     #         "id": adventure_id,
@@ -546,21 +549,21 @@ def learning_journey():
 
 
     return jsonify(learning_journey_data), 200
-    fixed_reply = {
-        "summary": {
-            "adventures_started": 3,
-            "adventures_completed": 2,
-            "scenes_completed": 5,
-            "average_score": None
-        },
-        "recent_feedback": [],
-        "learned_vocabulary": {
-            "implemented": False
-        },
-        "learned_grammar": {
-            "implemented": False
-        }
-    }
+    # A possible repl
+    # fixed_reply = {
+    #     "summary": {
+    #         "adventures_started": 3,
+    #         "adventures_completed": 2,
+    #         "scenes_completed": 5,
+    #         "average_score": None
+    #     },
+    #     "recent_feedback": [],
+    #     "learned_vocabulary": {
+    #         "implemented": False
+    #     },
+    #     "learned_grammar": {
+    #         "implemented": False
+    #     }
+    # }
 
-    return jsonify(fixed_reply), 200
 

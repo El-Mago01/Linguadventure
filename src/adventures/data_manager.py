@@ -1,5 +1,5 @@
 """
-This module contains the handling of adventure and Student data which is modeled in model-module
+This module contains the handling of adventure and Student data which is modeled in model-module.
 It creates an abstraction layer for the app-module by providing an interface tailored for
 the storage of the data or fetching of adventure related data externally by adventure_data_fetcher-module
 The service requests will come from the app-module. The data_manager takes of the fulfillment
@@ -8,18 +8,16 @@ of these requests by using the partners models and adventure_data_fetcher.
 
 import logging
 import os
+from typing import Any
+
 from sqlalchemy.exc import IntegrityError, OperationalError
 
-from models import Student_Adventure
-from src.errors import AdventureStorageError
 from src.site_landing.data_manager import StudentDataManager as sdm
 from sqlalchemy import and_
 from src.adventures.helper_functions import save_as_image
 from src.support_functions import calculate_progress_percent
 
 from src.models import db, Adventure, Student, Student_Adventure, Persona, Scene
-
-# from adventure_data_fetcher import fetch_adventure_general_data, fetch_adventure_data
 
 # =========================================================================
 # -------------------------------------------------------------------------
@@ -48,15 +46,13 @@ class AdventureDataManager:
     # =========================================================================
 
     @staticmethod
-    def create_adventure(adventure: dict, creator) -> tuple[Adventure|None, str]:
+    def create_adventure(adventure: dict, creator:str) -> tuple[Adventure|None, str]:
         """
         The received adventure needs to be split apart and then stored in the various databases.
 
         :param : adventure, a dict which includes the adventure and scene details
         :return: 
         """
-        if not isinstance(adventure, dict):
-            return None, "Error: Invalid adventure details"
 
         if len(adventure) == 0:
             return None, "Error: Invalid adventure details"
@@ -132,7 +128,7 @@ class AdventureDataManager:
         """
         Interface function for searching for adventures with a specific title within the imdb web-site.
         The search is actually performed by the adventure_data_fetcher module.
-        :param adventure_title:
+        :param sorting_command: Indicates how to sort. On what field, and asc or desc.
         :return:
         """
 
@@ -260,12 +256,11 @@ class AdventureDataManager:
     @staticmethod
     def get_adventure(adventure_id: int) -> dict | None:
         """
-        returns a adventure object with the provided adventure_id or none if the adventure_id is not found.
+        returns an adventure object with the provided adventure_id or none if the adventure_id is not found.
         :param adventure_id:
         :return:
         """
-        if not isinstance(adventure_id, int):
-            return None
+
         if not AdventureDataManager.adventure_exists(adventure_id):
             return None
         stmt = db.select(Adventure).where(
@@ -284,8 +279,7 @@ class AdventureDataManager:
 
         :return: boolean -> True if the adventure exists, False otherwise
         """
-        if not isinstance(adventure_id, int):
-            return False
+
         stmt = db.select(Adventure).where(Adventure.adventure_id == adventure_id)
         existing_adventures = db.session.execute(stmt).scalars().all()
 
@@ -302,15 +296,12 @@ class AdventureDataManager:
         :param updated_adventure_data:
         :return:
         """
-        if not isinstance(adventure_id, int):
-            if not isinstance(adventure_id, str):
-                return None
+
         try:
             adventure_id = int(adventure_id)
         except ValueError:
             return None
-        if not isinstance(updated_adventure_data, dict):
-            return None
+
         if not AdventureDataManager.adventure_exists(adventure_id):
             return None
         stmt = db.select(Adventure).where(Adventure.adventure_id == adventure_id)
@@ -330,7 +321,7 @@ class AdventureDataManager:
         adventure_to_update.objectives = updated_adventure_data.get("objectives", adventure_to_update.objectives)
         adventure_to_update.story_outline = updated_adventure_data.get("storyOutline", adventure_to_update.story_outline)
         adventure_to_update.cliff_hanger = updated_adventure_data.get("cliffhanger", adventure_to_update.cliff_hanger)
-        if saved_image_link: # By default the FE uses an empty image. Not already filled. This might overwrite this image.
+        if saved_image_link: # By default, the FE uses an empty image. Not already filled. This might overwrite this image.
             adventure_to_update.image_url = saved_image_link # If the image is not empty, then you can overwrite the link
 
         updated_scene_data = updated_adventure_data['scenes']
@@ -370,10 +361,7 @@ class AdventureDataManager:
         :return: The Adventure object fitting the adventure_id or None if the adventure does not exist in the DB
         """
 
-        if not isinstance(adventure_id, int):
-            return False
-        if not isinstance(act_deact, bool):
-            return False
+
         stmt = db.select(Adventure).where(Adventure.adventure_id == adventure_id)
         selected_adventure = db.session.execute(stmt).scalars().one_or_none()
 
@@ -395,8 +383,7 @@ class AdventureDataManager:
 
         :return: The Adventure object fitting the adventure_id or None if the adventure does not exist in the DB
         """
-        if not isinstance(adventure_id, int):
-            return None
+
         if not AdventureDataManager.adventure_exists(adventure_id):
             return None
         try:
@@ -430,7 +417,8 @@ class AdventureDataManager:
 
 
     @staticmethod
-    def reserve_adventure(adventure_id: int, student_id: int) -> tuple[list[dict] | None, str]:
+    def reserve_adventure(adventure_id: int, student_id: int) -> tuple[None, str] | tuple[
+        list[dict[Any, Any] | Student_Adventure], str] | tuple[list[dict[Any, Any]], str]:
         """
         Reserves an adventure for a student and returns the student adventure object
         The scene_status that is stored in the student_adventure object has the following codification:
@@ -454,10 +442,6 @@ class AdventureDataManager:
         if not sdm.student_exists(student_id):
             return None, "Student does not exist"
 
-        # if AdventureDataManager.student_adventure_exists(adventure_id, student_id):
-        #     existing_student_adventure = AdventureDataManager.get_student_adventure(adventure_id, student_id)
-        #     return existing_student_adventure, "Student has already reserved this adventure"
-
         adventure = AdventureDataManager.get_adventure(adventure_id)
         if adventure is None:
             return None, f"Adventure with id {adventure_id} is not found"
@@ -469,9 +453,9 @@ class AdventureDataManager:
 
         # check if the student has already reserved this adventure
         if AdventureDataManager.student_adventure_exists(adventure_id, student_id):
-            student_adventure, result = AdventureDataManager.get_student_adventure(adventure_id, student_id)
+            student_adventure, reason = AdventureDataManager.get_student_adventure(adventure_id, student_id, False)
             if student_adventure is None:
-                return None, "Student adventure does not exist"
+                return None, f"Student adventure does not exist. Reason {reason}"
             return [student_adventure], "Student has already reserved this adventure"
 
         nr_of_scenes=AdventureDataManager.get_number_of_scenes(adventure_id)
@@ -530,12 +514,14 @@ class AdventureDataManager:
         # check if the student has already reserved this adventure
         if not AdventureDataManager.student_adventure_exists(adventure_id, student_id):
             return False, "Adventure not yet reserved for this student"
-        student_adventure = AdventureDataManager.get_student_adventure(adventure_id, student_id)
+        student_adventure, reason = AdventureDataManager.get_student_adventure(adventure_id, student_id)
         if not student_adventure:
-            return False, "Adventure reserved for this student, but was not found in the database"
-        if len(student_adventure) == 0 or not isinstance(student_adventure[0], dict):
+            return False, f"Adventure reserved for this student, but was not found in the database. Reason : {reason}"
+        if not isinstance(student_adventure, dict):
+            return False, f"Could not get the adventure for this student. Reason: wrong type received: {type(student_adventure)}"
+        if len(student_adventure) == 0 or not isinstance(student_adventure, dict):
             return False, "student_adventure cannot be empty and in it's list there must be a dict"
-        status_code = student_adventure[0]["status_code"]
+        status_code = student_adventure["status_code"]
         scene_to_check = AdventureDataManager.get_scene_by_id(scene_id)
         if scene_to_check is None:
             return False, "Scene not found"
@@ -586,24 +572,26 @@ class AdventureDataManager:
         # check if the student has already been reserved this adventure
         if not AdventureDataManager.student_adventure_exists(adventure_id, student_id):
             return None, "Adventure not yet reserved for this student"
-        student_adventure = AdventureDataManager.get_student_adventure(adventure_id, student_id)
+        student_adventure, reason = AdventureDataManager.get_student_adventure(adventure_id, student_id, True)
         if student_adventure is None:
-            return None, "No adventure registration found for this student"
+            return None, f"No adventure registration found for this student. Reason: {reason}"
 
-        if not student_adventure:
+        if not isinstance(student_adventure, Student_Adventure):
             return None, "Adventure reserved for this student, but was not found in the database"
 
         #from the student_adventure table, fetch the status_code (the dict located in the first element of the tuple)
-        status_code = student_adventure[0]["status_code"]
+        status_code = student_adventure.status_code
         if len(status_code) != len(scenes):
             return None, "There is a mismatch in length between number of scenes and number of status codes"
         # set the status code for this scene to '2' and for a next scene to '1'. I.e. open the next scene.
         for index in range(len(scenes)):
+            if not isinstance(scenes[index], dict):
+                return None, "Wrongly stored scenes object. A scene within the scenes list must be a dictionary"
             if scenes[index].get("scene_id", -1) == current_scene_id:
                 status_code = status_code[:index] + '2' + status_code[index+1:]
                 if index < len(scenes) - 1:
                     status_code = status_code[:index+1] + '1' + status_code[index+2:]
-                student_adventure[0]["status_code"] = status_code
+                student_adventure.status_code = status_code
         db.session.commit()
         return True, "Status updated. Next scene unlocked"
 
@@ -613,13 +601,17 @@ class AdventureDataManager:
         # check if the student has already reserved this adventure
         if not AdventureDataManager.student_adventure_exists(adventure_id, student_id):
             return False
-        student_adventure = AdventureDataManager.get_student_adventure(adventure_id, student_id)
+        student_adventure, reason = AdventureDataManager.get_student_adventure(adventure_id, student_id)
         if student_adventure is None:
             return False
 
-        if not student_adventure[0]["status_code"]:
+
+        if not isinstance(student_adventure, dict):
             return False
-        status_code =  student_adventure[0]["status_code"]
+
+        if not student_adventure["status_code"]:
+            return False
+        status_code =  student_adventure["status_code"]
         if '0' in status_code or '1' in status_code:
             return False
         wanted_status_code = "2" * len(status_code)
@@ -717,6 +709,8 @@ class AdventureDataManager:
             return {}, f"Student adventure data retrieval failed: The number of scenes ({len(all_scenes)})do not match with the length of status {len(all_scenes_status)}"
         for scene in all_scenes:
             # Decide if this scene should be locked or available and if it can be played
+            if not isinstance(scene, dict):
+                return {}, f"Student adventure data retrieval failed: scene is wrongly stored: for {adventure_id}"
             this_scene_status =  all_scenes_status[0]
             all_scenes_status = all_scenes_status[1:]
             if this_scene_status == "0":
@@ -744,16 +738,13 @@ class AdventureDataManager:
     def store_adventure_evaluation(state, evaluation:dict) -> None | bool:
         """
         Store the received adventure evaluation in the database
-        :param adventure_id:
-        :param student_id:
-        :param evaluation:
+        :param state: Student adventure internal state with sessions data
+        :param evaluation:evaluation of the adventure
         :return:
         """
         if not isinstance(state["adventure_id"], int):
             return None
 
-        if not isinstance(evaluation, dict):
-            return None
         if not AdventureDataManager.adventure_exists(state["adventure_id"]):
             return None
         stmt = db.select(Student_Adventure).where(
@@ -769,11 +760,17 @@ class AdventureDataManager:
         student_adventure_to_update.strengths = evaluation.get("strengths", "")
         student_adventure_to_update.phrases_successfully_used = evaluation.get("areas_to_improve", "")
         student_adventure_to_update.practice_tips = evaluation.get("practice_tips", "")
+        student_adventure_to_update.areas_to_improve = evaluation.get("areas_to_improve", "")
         student_adventure_to_update.missing_to_next_level = evaluation.get("missing_to_next_level","")
-        student_adventure_to_update.progress_percent = calculate_progress_percent(state["status_code"])
-        student_adventure_to_update.total_scenes = len(state["status_code"])
-        student_adventure_to_update.completed_scenes = state["status_code"].count("2")
-        student_adventure_to_update.status = state["adventure_completed"]
+        status_code = student_adventure_to_update.status_code
+        student_adventure_to_update.progress_percent = calculate_progress_percent(status_code)
+        student_adventure_to_update.total_scenes = len(status_code)
+        student_adventure_to_update.completed_scenes = status_code.count("2")
+        if state["adventure_completed"]:
+            student_adventure_to_update.status = "completed"
+        else:
+            student_adventure_to_update.status = "ongoing"
+        student_adventure_to_update.adventure_completed = state["adventure_completed"]
 
         db.session.commit()
         return True
@@ -801,12 +798,16 @@ class AdventureDataManager:
         if not AdventureDataManager.student_adventure_exists(adventure_id, student_id):
             return False, "Status not changed, student_adventure entry does not exist"
         try:
-            a_student_adventure = AdventureDataManager.get_student_adventure(adventure_id, student_id)
-            a_student_adventure.status = new_status
+            a_student_adventure, reason = AdventureDataManager.get_student_adventure(adventure_id, student_id)
+            if a_student_adventure is None:
+                return False, f"Status not changed, could not find the specific adventure for this student"
+            if not isinstance(a_student_adventure, dict):
+                return False, f"Status not changed. Reason: unexpected type received while getting this adventure of the student"
+            a_student_adventure["status"] = new_status
             db.session.add(a_student_adventure)
             db.session.commit()
         except OperationalError as e:
-            return False, "Status not change, could not store the Student_Adventure data"
+            return False, f"Status not change, could not store the Student_Adventure data. Reason: {e}"
 
         return True, "Status changed"
 
@@ -821,8 +822,7 @@ class AdventureDataManager:
 
         :return: boolean -> True if the adventure exists, False otherwise
         """
-        if not isinstance(adventure_id, int):
-            return False
+
 
         if not AdventureDataManager.adventure_exists(adventure_id):
             return False
@@ -839,20 +839,15 @@ class AdventureDataManager:
         return True
 
     @staticmethod
-    def get_student_adventure(adventure_id: int, student_id: int) -> tuple[dict|None, str]:
+    def get_student_adventure(adventure_id: int, student_id: int, db_obj:bool=False) -> tuple[dict|Student_Adventure|None, str]:
         """
         get the specific student_adventure. As such, if more than 1 student_adventures exist, all found elements will
         be returned. If not found and empty
         :param adventure_id:
         :param student_id:
+        :param db_obj: Return of the pure Student_Adventure or a dict.
         :return:
         """
-        if not isinstance(adventure_id, int):
-            return None, "adventure_id must be an integer"
-
-        if not isinstance(student_id, int):
-            return None, "student_id must be an integer"
-
         if not AdventureDataManager.adventure_exists(adventure_id):
             return None, "Adventure does not exist"
 
@@ -865,6 +860,8 @@ class AdventureDataManager:
 
         if len(existing_student_adventures) != 1:
             return None, "This adventure is listed more than once for this student. This should not occur"
+        if db_obj:
+            return existing_student_adventures[0], "OK"
         try:
             student_adventure = existing_student_adventures[0].serialize()
         except IndexError as e:
@@ -889,12 +886,9 @@ class AdventureDataManager:
     def get_number_of_scenes(adventure_id: int) -> int:
         """
         Derive the number of scenes that exists for a specific adventure.
-        :param adventure_title:
+        :param adventure_id:
         :return:
         """
-
-        if not isinstance(adventure_id, int):
-            return -1
 
         stmt = db.select(Scene).join(Adventure, Adventure.adventure_id == Scene.adventure_id).where(Adventure.adventure_id == adventure_id)
         scenes = db.session.execute(stmt).all()
@@ -909,9 +903,6 @@ class AdventureDataManager:
 
         :return: boolean -> True if the adventure exists, False otherwise
         """
-        if not isinstance(adventure_id, int):
-            return False
-
         if not AdventureDataManager.adventure_exists(adventure_id):
             return False
 
@@ -927,7 +918,7 @@ class AdventureDataManager:
 
 
     @staticmethod
-    def set_current_scene(adventure_id:int, student_id:int, current_scene: int) -> tuple[bool, str]:
+    def set_current_scene(adventure_id:int, student_id:int, current_scene_id: int) -> tuple[bool, str]:
         """
         the following status are allowed:
         "Reserved", "
@@ -941,27 +932,29 @@ class AdventureDataManager:
         if not AdventureDataManager.student_adventure_exists(adventure_id, student_id):
             return False, "The adventure is not yet assigned to this student"
 
-        if not isinstance(current_scene):
-            return False, "Current scene not changed, new scene has wrong input type"
-
-        if not AdventureDataManager.scene_exists(current_scene):
+        if not AdventureDataManager.scene_exists(adventure_id, current_scene_id):
             return False, "Current scene not changed, new scene does not exist."
 
-        a_student_adventure, result = AdventureDataManager.get_student_adventure(adventure_id, student_id)
-        a_student_adventure.current_scene = current_scene
+        a_student_adventure, reason = AdventureDataManager.get_student_adventure(adventure_id, student_id, True)
+        if a_student_adventure is None:
+            return False, f"Student not assigned to this adventure. Reason {reason}"
+        a_student_adventure.current_scene_id = current_scene_id
         try:
             db.session.add(a_student_adventure)
             db.session.commit()
         except OperationalError as e:
-            return False, "Status not change, could not store the Student_Adventure data"
+            return False, f"Status not change, could not store the Student_Adventure data. Reason: {e}"
 
         return True, "current_scene allocated"
 
 
     @staticmethod
     def get_all_scenes(adventure_id:int)-> list[dict|None]:
-        if not isinstance(adventure_id, int):
-            return []
+        """
+        get all scenes for the provided adventure_id
+        :param adventure_id:
+        :return:
+        """
 
         try:
             stmt = db.select(Scene).where(
@@ -970,29 +963,17 @@ class AdventureDataManager:
             if len(scenes) < 1:
                 return []
             return [scene.serialize() for scene in scenes]
-        except OperationalError as e:
+        except OperationalError:
             return []
 
 
-    # @staticmethod
-    # def index_in_adventure_scenes(adventure_id:int):
-    #     scenes = AdventureDataManager.get_all_scenes(adventure_id)
-    #     indexed_scenes = {}
-    #     for scene in scenes:
-    #         indexed_scenes[scene["scene_id"]] = scene["scene_order_nr"]
-    #     sorted_scene_ids = sorted(
-    #         indexed_scenes.items(), key=lambda x:x[1]
-    #     )
-    #     sorted_scenes = []
-    #     for scene_id in sorted_scene_ids:
-    #         sorted_scenes.append(AdventureDataManager.get_scene_by_id(scene_id[0]))
-    #
-    #     return sorted_scenes
-
     @staticmethod
     def get_scene_by_id(scene_id:int)-> Scene | None:
-        if not isinstance(scene_id, int):
-            return None
+        """
+        returns the scene object with the provided scene_id
+        :param scene_id:
+        :return:
+        """
 
         try:
             stmt = db.select(Scene).where(
@@ -1001,7 +982,7 @@ class AdventureDataManager:
             if scene is None:
                 return None
             return scene
-        except OperationalError as e:
+        except OperationalError:
             return None
 
 # =========================================================================
@@ -1033,7 +1014,7 @@ class PersonaDataManager:
             """
             Interface function for searching for adventures with a specific title within the imdb web-site.
             The search is actually performed by the adventure_data_fetcher module.
-            :param adventure_title:
+            :param sorting_command:
             :return:
             """
             if sorting_command is None:
@@ -1057,12 +1038,11 @@ class PersonaDataManager:
         @staticmethod
         def get_persona(persona_id: int) -> Persona | None:
             """
-            returns a adventure object with the provided persona_id or none if the persona_id is not found.
+            Returns an adventure object with the provided persona_id or none if the persona_id is not found.
             :param persona_id:
             :return:
             """
-            if not isinstance(persona_id, int):
-                return None
+
             if not PersonaDataManager.persona_exists(persona_id):
                 return None
             stmt = db.select(Persona).where(
@@ -1075,12 +1055,9 @@ class PersonaDataManager:
             """
             Stores a new persona in the database.
 
-            :param :
-            :return:
+            :param : persona object as dict
+            :return: Persona object
             """
-            if not isinstance(persona, dict):
-                return None, "received persona is not a string"
-
             if len(persona) == 0:
                 return None, "received persona is empty"
 
@@ -1116,9 +1093,6 @@ class PersonaDataManager:
 
             :return: boolean -> True if the persona exists, False otherwise
             """
-
-            if not isinstance(persona_id, int):
-                return False
             stmt = db.select(Persona).where(Persona.persona_id == persona_id)
             existing_adventures = db.session.execute(stmt).scalars().all()
 
@@ -1132,19 +1106,14 @@ class PersonaDataManager:
             """
             Update the user_name of the User object that has the provided user_id
             :param persona_id:
-            :param new_user_name:
             :param updated_persona_data:
             :return:
             """
-            if not isinstance(persona_id, int):
-                if not isinstance(persona_id, str):
-                    return None
             try:
                 persona_id = int(persona_id)
             except ValueError:
                 return None
-            if not isinstance(updated_persona_data, dict):
-                return None
+
             if not PersonaDataManager.persona_exists(persona_id):
                 return None
             stmt = db.select(Persona).where(Persona.persona_id == persona_id)
@@ -1185,8 +1154,7 @@ class PersonaDataManager:
 
             :return: The Persona object fitting the persona_id or None if the persona does not exist in the DB
             """
-            if not isinstance(persona_id, int):
-                return None
+
             if not PersonaDataManager.persona_exists(persona_id):
                 return None
             stmt = db.select(Persona).where(Persona.persona_id == persona_id)
