@@ -1,10 +1,10 @@
 """
 Endpoint	                                    Frontend responsibility
 GET /play/<adventure_id>/<scene_id>             render the scene_player.html
-PUT /api/play_scene/<adventure_id>/<scene_id>	Submit a student turn and receive the persona's response
-GET /api/student_adventures	                    Populate the Continue Adventure section
-GET /api/all_adventures	                        Populate the Discover Adventures section
-GET /api/learning_journey	                    Populate progress and learning insights on student_home.html
+PUT /api/play_scene/<adventure_id>/<scene_id>	Submit a student turn and receive the persona's response.
+GET /api/student_adventures	                    Populate the Continue Adventure section.
+GET /api/all_adventures	                        Populate the Discover Adventures section.
+GET /api/learning_journey	                    Populate progress and learning insights on student_home.html.
 GET /api/play_scene/<adventure_id>/<scene_id>   Retrieve the scene context, persona information, vocabulary,
                                                 grammar tips, and existing conversation when resuming.
 """
@@ -16,7 +16,7 @@ from src.support_functions import field_check, fetch_learning_journey_data
 from src.play.session import get_persona_reply, State, dm
 import logging
 
-from flask import Blueprint, render_template, request, abort, jsonify, url_for, redirect, flash, session
+from flask import Blueprint, render_template, request, jsonify, url_for, redirect, flash, session
 from flask_login import  login_required, current_user
 
 play = Blueprint("play", __name__)
@@ -72,7 +72,7 @@ def all_student_adventures():
     for index in range(len(student_adventures)):
         # Per adventure for this student, fetch the session data.
         # The session data will also include the special field required
-        # for this interface (e.g. progress_percent etc.
+        # for this interface (e.g. progress_percent etc.).
         if not "adventure_id" in student_adventures[index]:
             return jsonify({"id": -1,
                         "message": "User not active."
@@ -184,7 +184,7 @@ def play_scene(adventure_id: int, scene_id: int):
         return redirect(url_for("site_landing.login"))
     session['cycle_count'] = 0
 
-    return render_template("play/scene_player.html")
+    return render_template("play/scene_player.html", adventure_id=adventure_id, scene_id=scene_id)
 
 
 @play.route("/api/play_scene/<int:adventure_id>/<int:scene_id>", methods=["GET"])
@@ -200,11 +200,11 @@ def scene_execution(adventure_id:int, scene_id:int):
     scene.goal	            Recommended	        Student's mission
     scene.vocabulary	    Optional	        Vocabulary panel
     scene.grammar	        Optional	        Grammar panel
-    scene.location	        Optional	        Location
-    scene.scene_order_nr	Optional	        Scene number
-    persona.name	        Recommended	        Character name
-    persona.role	        Optional	        Character description
-    persona.portrait_url	Optional	        Character image
+    scene.location	        Optional	        Location.
+    scene.scene_order_nr	Optional	        Scene number.
+    persona.name	        Recommended	        Character name.
+    persona.role	        Optional	        Character description.
+    persona.portrait_url	Optional	        Character image.
     can_play	            Recommended	        Whether the student is allowed to enter
     :param adventure_id:
     :param scene_id:
@@ -277,8 +277,7 @@ def check_fields_in_state(state: State)-> tuple[bool, str]:
     :param state:
     :return:
     """
-    if state is None:
-        return jsonify({"message" : "Could not derive persona information."}), 500
+
     if not "messages" in state:
         return False, "Could not derive messages information."
     if not isinstance(state["messages"], list):
@@ -303,7 +302,7 @@ def check_fields_in_state(state: State)-> tuple[bool, str]:
 def receive_chat(adventure_id:int, scene_id:int):
     """
     Trigger to play a scene.
-    A audio or chat message received from the student in the form of:
+    An audio or chat message received from the student in the form of:
     {
         "message" : "<the message>"
     }
@@ -369,17 +368,25 @@ def receive_chat(adventure_id:int, scene_id:int):
     persona_reply = state["messages"][-1].content
 
     corrected_text = state["corrections"][-1].content
-    all_scenes = dm.get_all_scenes(adventure_id)
-    if all_scenes is None:
-        return jsonify({"message": "Could not derive scene information."}), 500
+    all_scenes, reason = dm.get_all_scenes(adventure_id)
+    if all_scenes is None or len(all_scenes) == 0:
+        return jsonify({"message": f"Could not derive scene information. Reason: {reason}"}), 500
 
     next_scene_id = None
 
     for index in range(len(all_scenes)):
+        if all_scenes[index] is None:
+            return jsonify({"message" : f"Could not derive scene information. Reason: {reason}"}), 500
+        if not "scene_id" in all_scenes[index]:
+            return jsonify({"message" : f"Could not derive scene information. Reason: {reason}"}), 500
         if all_scenes[index]["scene_id"] == scene_id:
             if index == len(all_scenes)-1:
                 next_scene_id = None
             else:
+                if all_scenes[index] is None:
+                    return jsonify({"message": f"Could not derive next scene information. Reason: {reason}"}), 500
+                if not "scene_id" in all_scenes[index+1]:
+                    return jsonify({"message": f"Could not derive next scene information. Reason: {reason}"}), 500
                 next_scene_id = all_scenes[index+1]["scene_id"]
 
     session_achievement = "Unknown"
@@ -473,7 +480,7 @@ def get_adventure_session_data(adventure_id):
     """
     Is called when the last scene of the adventure was completed.
     provides both the data of the sessions and the adventure related data, Adds some extra data and returns a tailored
-    json file with specific data-fields that is relevant for the completed adventure.
+    JSON file with specific data-fields that is relevant for the completed adventure.
     :param adventure_id:
     :return:
     """
@@ -495,7 +502,7 @@ def get_adventure_session_data(adventure_id):
         }), 500
 
     # A possible answer
-    # answer = {
+    # {
     #     "adventure": {
     #         "id": adventure_id,
     #         "title": adventure_data.get("title", "No title found"),
@@ -517,11 +524,7 @@ def get_adventure_session_data(adventure_id):
     #     },
     #     "scenes": scenes,
     # }
-    # print("------------------------------------------------------------------------------------------------")
-    # print("\nThis is the return of /api/adventure_evaluation/<int:adventure_id>/:")
-    # print(json.dumps(answer, indent=2))
-    # print("------------------------------------------------------------------------------------------------")
-    # return jsonify(answer), 200
+
     return jsonify(adventure_session_data), 200
 
 @play.route("/api/learning_journey/", methods=["GET"])

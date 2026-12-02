@@ -267,7 +267,7 @@ class AdventureDataManager:
             Adventure.adventure_id == adventure_id)
         adventure = db.session.execute(stmt).scalars().one()
         an_adventure = adventure.serialize()
-        an_adventure["scenes"] = AdventureDataManager.get_all_scenes(adventure_id)
+        an_adventure["scenes"], reason = AdventureDataManager.get_all_scenes(adventure_id)
         return an_adventure
 
 
@@ -514,7 +514,7 @@ class AdventureDataManager:
         # check if the student has already reserved this adventure
         if not AdventureDataManager.student_adventure_exists(adventure_id, student_id):
             return False, "Adventure not yet reserved for this student"
-        student_adventure, reason = AdventureDataManager.get_student_adventure(adventure_id, student_id)
+        student_adventure, reason = AdventureDataManager.get_student_adventure(adventure_id, student_id, False)
         if not student_adventure:
             return False, f"Adventure reserved for this student, but was not found in the database. Reason : {reason}"
         if not isinstance(student_adventure, dict):
@@ -563,11 +563,11 @@ class AdventureDataManager:
         :param student_id:
         :return: bool
         """
-        scenes = AdventureDataManager.get_all_scenes(adventure_id)
+        scenes, reason = AdventureDataManager.get_all_scenes(adventure_id)
         # The scenes are already ordered by the scene_order_nr
 
         if scenes is None or len(scenes) == 0:
-            return None, "No scenes found"
+            return None, f"No scenes found. Reason {reason}"
 
         # check if the student has already been reserved this adventure
         if not AdventureDataManager.student_adventure_exists(adventure_id, student_id):
@@ -601,7 +601,7 @@ class AdventureDataManager:
         # check if the student has already reserved this adventure
         if not AdventureDataManager.student_adventure_exists(adventure_id, student_id):
             return False
-        student_adventure, reason = AdventureDataManager.get_student_adventure(adventure_id, student_id)
+        student_adventure, reason = AdventureDataManager.get_student_adventure(adventure_id, student_id, False)
         if student_adventure is None:
             return False
 
@@ -633,11 +633,11 @@ class AdventureDataManager:
         :param scene_id:
         :return:
         """
-        scenes = AdventureDataManager.get_all_scenes(adventure_id)
+        scenes, reason = AdventureDataManager.get_all_scenes(adventure_id)
         # The scenes are already ordered by the scene_order_nr
 
         if scenes is None or len(scenes) == 0:
-            return False, "No scenes found"
+            return False, f"No scenes found. Reason: {reason}"
         number_of_scenes = len(scenes)
         for a_scene in scenes:
             if not isinstance(a_scene, dict):
@@ -703,7 +703,9 @@ class AdventureDataManager:
         student_adventure_d = student_adventure.serialize()
         student_d = student.serialize()
         adventure_d = adventure.serialize()
-        all_scenes = AdventureDataManager.get_all_scenes(adventure_id)
+        all_scenes, reason = AdventureDataManager.get_all_scenes(adventure_id)
+        if all_scenes is None or len(all_scenes) == 0:
+            return {}, f"No scenes found. Reason: {reason}"
         all_scenes_status = student_adventure_d.get("status_code","")
         if len(all_scenes) != len(all_scenes_status):
             return {}, f"Student adventure data retrieval failed: The number of scenes ({len(all_scenes)})do not match with the length of status {len(all_scenes_status)}"
@@ -798,7 +800,7 @@ class AdventureDataManager:
         if not AdventureDataManager.student_adventure_exists(adventure_id, student_id):
             return False, "Status not changed, student_adventure entry does not exist"
         try:
-            a_student_adventure, reason = AdventureDataManager.get_student_adventure(adventure_id, student_id)
+            a_student_adventure, reason = AdventureDataManager.get_student_adventure(adventure_id, student_id, False)
             if a_student_adventure is None:
                 return False, f"Status not changed, could not find the specific adventure for this student"
             if not isinstance(a_student_adventure, dict):
@@ -949,7 +951,7 @@ class AdventureDataManager:
 
 
     @staticmethod
-    def get_all_scenes(adventure_id:int)-> list[dict|None]:
+    def get_all_scenes(adventure_id:int)-> tuple[list[dict|None], str]:
         """
         get all scenes for the provided adventure_id
         :param adventure_id:
@@ -961,10 +963,10 @@ class AdventureDataManager:
                 Scene.adventure_id == adventure_id).order_by(Scene.scene_order_nr)
             scenes = db.session.execute(stmt).scalars().all()
             if len(scenes) < 1:
-                return []
-            return [scene.serialize() for scene in scenes]
+                return [], f"No scenes found for adventure with id {adventure_id}"
+            return [scene.serialize() for scene in scenes], "OK"
         except OperationalError:
-            return []
+            return [], "Operational error encountered"
 
 
     @staticmethod

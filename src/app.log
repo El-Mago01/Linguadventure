@@ -10590,3 +10590,23 @@
 02-Dec-26 00:07:37 - werkzeug - INFO - 127.0.0.1 - - [02/Dec/2026 00:07:37] "[36mGET /static/images/adventures/969a9fe472654f81aac636cf4013e726.jpg HTTP/1.1[0m" 304 -
 02-Dec-26 00:07:37 - werkzeug - INFO - 127.0.0.1 - - [02/Dec/2026 00:07:37] "[36mGET /static/images/adventures/fbe57d0bfb10499283e894c68bf4dd76.jpg HTTP/1.1[0m" 304 -
 02-Dec-26 00:07:37 - werkzeug - INFO - 127.0.0.1 - - [02/Dec/2026 00:07:37] "[36mGET /static/images/adventures/9ae23872387a499eaf7c6f0be02a3576.jpg HTTP/1.1[0m" 304 -
+02-Dec-26 09:25:27 - werkzeug - INFO -  * Detected change in '/home/mago/My_Code/AI_Engineering_Project/Linguadventure/src/play/routes.py', reloading
+02-Dec-26 09:25:29 - werkzeug - INFO -  * Restarting with stat
+02-Dec-26 09:25:32 - root - INFO - User with martin.gorren@gmail.com has been promoted to admin
+02-Dec-26 09:25:32 - werkzeug - WARNING -  * Debugger is active!
+02-Dec-26 09:25:32 - werkzeug - INFO -  * Debugger PIN: 532-088-388
+02-Dec-26 09:26:16 - werkzeug - INFO - 127.0.0.1 - - [02/Dec/2026 09:26:16] "[32mGET /adventure_evaluation/3 HTTP/1.1[0m" 308 -
+02-Dec-26 09:26:16 - werkzeug - INFO - 127.0.0.1 - - [02/Dec/2026 09:26:16] "GET /adventure_evaluation/3/ HTTP/1.1" 200 -
+02-Dec-26 09:26:16 - werkzeug - INFO - 127.0.0.1 - - [02/Dec/2026 09:26:16] "[32mGET /api/adventure_evaluation/3 HTTP/1.1[0m" 308 -
+02-Dec-26 09:26:21 - werkzeug - INFO - 127.0.0.1 - - [02/Dec/2026 09:26:21] "GET /api/adventure_evaluation/3/ HTTP/1.1" 200 -
+02-Dec-26 09:26:21 - werkzeug - INFO - 127.0.0.1 - - [02/Dec/2026 09:26:21] "[36mGET /static/images/adventures/969a9fe472654f81aac636cf4013e726.jpg HTTP/1.1[0m" 304 -
+02-Dec-26 10:51:52 - werkzeug - INFO -  * Detected change in '/home/mago/My_Code/AI_Engineering_Project/Linguadventure/src/play/session_audio.py', reloading
+02-Dec-26 10:51:54 - werkzeug - INFO -  * Restarting with stat
+02-Dec-26 10:51:56 - root - INFO - User with martin.gorren@gmail.com has been promoted to admin
+02-Dec-26 10:51:56 - werkzeug - WARNING -  * Debugger is active!
+02-Dec-26 10:51:56 - werkzeug - INFO -  * Debugger PIN: 532-088-388
+02-Dec-26 11:19:24 - werkzeug - INFO -  * Detected change in '/home/mago/My_Code/AI_Engineering_Project/Linguadventure/src/play/session.py', reloading
+02-Dec-26 11:19:26 - werkzeug - INFO -  * Restarting with stat
+02-Dec-26 11:19:28 - root - INFO - User with martin.gorren@gmail.com has been promoted to admin
+02-Dec-26 11:19:28 - werkzeug - WARNING -  * Debugger is active!
+02-Dec-26 11:19:28 - werkzeug - INFO -  * Debugger PIN: 532-088-388

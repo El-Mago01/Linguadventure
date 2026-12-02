@@ -1,7 +1,22 @@
 import io
 import json
+from uuid import uuid4
+
+import pytest
 
 from app import create_app
+
+
+def test_non_testing_app_configures_the_audio_comparison_service(tmp_path):
+    app = create_app(
+        {
+            "TESTING": False,
+            "RECORDINGS_ROOT": tmp_path,
+            "TRANSCRIBER": lambda _path, _locale: "literal transcript",
+        }
+    )
+
+    assert callable(app.config["TURN_COMPARATOR"])
 
 
 def test_browser_transcript_round_trips_and_persists_exactly_when_provider_fails(tmp_path):
@@ -97,6 +112,130 @@ def test_successful_turn_returns_provider_result_and_browser_diagnostics(tmp_pat
     assert payload["recording"] == "38790aed-0876-48d9-987c-09fa91218485/turn-2.webm"
 
 
+def test_turn_runs_and_persists_the_audio_architecture_comparison(tmp_path):
+    received = {}
+    legacy_transcriber_calls = []
+    comparison = {
+        "status": "ok",
+        "transcripts": {
+            "dedicated": {"status": "ok", "text": "The book on the table is"},
+            "audio_native_diagnostic": {
+                "status": "ok",
+                "text": "The book is on the table",
+            },
+        },
+        "pipelines": {
+            "chained": {
+                "status": "ok",
+                "persona_text": "What about the book?",
+                "persona_audio": "turn-3-chained.wav",
+            },
+            "native": {
+                "status": "ok",
+                "persona_text": "What is on the table?",
+                "persona_audio": "turn-3-native.wav",
+            },
+        },
+    }
+
+    def compare(audio_path, locale, persona_prompt, artifact_directory, artifact_prefix):
+        received.update(
+            audio_path=audio_path,
+            locale=locale,
+            persona_prompt=persona_prompt,
+            artifact_directory=artifact_directory,
+            artifact_prefix=artifact_prefix,
+        )
+        return comparison
+
+    def legacy_transcriber(_path, _locale):
+        legacy_transcriber_calls.append(True)
+        raise AssertionError("The route must not transcribe before running the comparator")
+
+    app = create_app(
+        {
+            "TESTING": True,
+            "RECORDINGS_ROOT": tmp_path,
+            "TRANSCRIBER": legacy_transcriber,
+            "TURN_COMPARATOR": compare,
+        }
+    )
+    session_id = "a0bb45cf-73e1-4efb-8e98-8f342990443b"
+
+    response = app.test_client().post(
+        "/api/turns",
+        data={
+            "session_id": session_id,
+            "turn_id": "turn-3",
+            "language": "en-US",
+            "test_case_id": "incomplete_phrase",
+            "manual_reference": "The book on the table is",
+            "browser_transcript": "The book on the table is",
+            "browser_alternatives": "[]",
+            "browser_confidence": "0.9",
+            "audio": (io.BytesIO(b"recorded audio"), "speech.webm", "audio/webm"),
+        },
+        content_type="multipart/form-data",
+    )
+
+    assert response.status_code == 201
+    payload = response.get_json()
+    assert payload["comparison"] == comparison
+    assert payload["provider"]["status"] == "ok"
+    assert payload["provider"]["transcript"] == "The book on the table is"
+    assert legacy_transcriber_calls == []
+    assert payload["manual_reference"] == "The book on the table is"
+    assert payload["test_case_id"] == "incomplete_phrase"
+    assert received["audio_path"].read_bytes() == b"recorded audio"
+    assert received["locale"] == "en-US"
+    assert received["persona_prompt"] == "Hello! You're back. What happened to your backpack?"
+    assert received["artifact_directory"] == tmp_path / session_id
+    assert received["artifact_prefix"] == "turn-3"
+
+    with (tmp_path / session_id / "turn-3.json").open(encoding="utf-8") as file:
+        metadata = json.load(file)
+    assert metadata["comparison"] == comparison
+    assert metadata["manual_reference"] == "The book on the table is"
+
+
+def test_unexpected_comparator_failure_still_persists_the_turn_and_stt(tmp_path):
+    def fail_comparison(**_arguments):
+        raise RuntimeError("audio model client could not start")
+
+    app = create_app(
+        {
+            "TESTING": True,
+            "RECORDINGS_ROOT": tmp_path,
+            "TRANSCRIBER": lambda _path, _locale: "literal fallback",
+            "TURN_COMPARATOR": fail_comparison,
+        }
+    )
+    session_id = str(uuid4())
+
+    response = app.test_client().post(
+        "/api/turns",
+        data={
+            "session_id": session_id,
+            "turn_id": "turn-1",
+            "language": "en-US",
+            "test_case_id": "grammar_error",
+            "manual_reference": "I goed yesterday.",
+            "browser_transcript": "I went yesterday.",
+            "audio": (io.BytesIO(b"audio"), "speech.webm", "audio/webm"),
+        },
+        content_type="multipart/form-data",
+    )
+
+    assert response.status_code == 201
+    payload = response.get_json()
+    assert payload["provider"]["transcript"] == "literal fallback"
+    assert payload["comparison"] == {
+        "status": "error",
+        "message": "audio model client could not start",
+    }
+    assert (tmp_path / session_id / "turn-1.json").is_file()
+
+
 def test_turn_rejects_path_traversal_identifiers_without_writing_files(tmp_path):
     app = create_app({"TESTING": True, "RECORDINGS_ROOT": tmp_path})
 
@@ -117,6 +256,42 @@ def test_turn_rejects_path_traversal_identifiers_without_writing_files(tmp_path)
     assert list(tmp_path.iterdir()) == []
 
 
+@pytest.mark.parametrize(
+    "locale",
+    ["pl-PL", "pt-PT", "pt-BR", "it-IT", "en-US", "nl-NL", "es-ES", "de-DE"],
+)
+def test_turn_accepts_each_supported_locale_and_passes_it_to_transcription(tmp_path, locale):
+    received_locales = []
+
+    def transcribe(_audio_path, received_locale):
+        received_locales.append(received_locale)
+        return "literal transcript"
+
+    app = create_app(
+        {
+            "TESTING": True,
+            "RECORDINGS_ROOT": tmp_path,
+            "TRANSCRIBER": transcribe,
+        }
+    )
+
+    response = app.test_client().post(
+        "/api/turns",
+        data={
+            "session_id": str(uuid4()),
+            "turn_id": "turn-1",
+            "language": locale,
+            "browser_transcript": "spoken words",
+            "audio": (io.BytesIO(b"audio"), "speech.webm", "audio/webm"),
+        },
+        content_type="multipart/form-data",
+    )
+
+    assert response.status_code == 201
+    assert received_locales == [locale]
+    assert response.get_json()["language"] == locale
+
+
 def test_turn_rejects_unsupported_language_before_persisting(tmp_path):
     app = create_app({"TESTING": True, "RECORDINGS_ROOT": tmp_path})
 
@@ -125,7 +300,7 @@ def test_turn_rejects_unsupported_language_before_persisting(tmp_path):
         data={
             "session_id": "d419f35a-c5ed-4a1a-a54f-b7e8b439e48d",
             "turn_id": "turn-1",
-            "language": "de-DE",
+            "language": "fr-FR",
             "browser_transcript": "hallo",
             "audio": (io.BytesIO(b"audio"), "speech.webm", "audio/webm"),
         },
@@ -134,6 +309,37 @@ def test_turn_rejects_unsupported_language_before_persisting(tmp_path):
 
     assert response.status_code == 400
     assert response.get_json() == {"error": "Unsupported language"}
+    assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.parametrize(
+    ("test_case_id", "manual_reference", "expected_error"),
+    [
+        ("not-a-case", "spoken words", "Unsupported test_case_id"),
+        ("grammar_error", "   ", "Manual reference is required"),
+    ],
+)
+def test_comparison_turn_rejects_invalid_experiment_inputs_before_persisting(
+    tmp_path, test_case_id, manual_reference, expected_error
+):
+    app = create_app({"TESTING": True, "RECORDINGS_ROOT": tmp_path})
+
+    response = app.test_client().post(
+        "/api/turns",
+        data={
+            "session_id": str(uuid4()),
+            "turn_id": "turn-1",
+            "language": "en-US",
+            "test_case_id": test_case_id,
+            "manual_reference": manual_reference,
+            "browser_transcript": "spoken words",
+            "audio": (io.BytesIO(b"audio"), "speech.webm", "audio/webm"),
+        },
+        content_type="multipart/form-data",
+    )
+
+    assert response.status_code == 400
+    assert response.get_json() == {"error": expected_error}
     assert list(tmp_path.iterdir()) == []
 
 

@@ -1,10 +1,20 @@
-import { utf8Sha256, wordErrorStats } from './metrics.mjs';
+import {
+    aggregateByLanguage,
+    blindedBranchOrder,
+    buildEvaluationPayload,
+    utf8Sha256,
+    wordErrorStats,
+} from './metrics.mjs';
 
 const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 
 const elements = {
     supportBadge: document.querySelector('#support-badge'),
     language: document.querySelector('#language'),
+    testCase: document.querySelector('#test-case'),
+    testCaseReference: document.querySelector('#test-case-reference'),
+    manualReference: document.querySelector('#manual-reference'),
+    languageCatalog: document.querySelector('#language-catalog'),
     recordButton: document.querySelector('#record-button'),
     recordLabel: document.querySelector('#record-label'),
     recordHelp: document.querySelector('#record-help'),
@@ -23,14 +33,21 @@ const elements = {
     turnCount: document.querySelector('#turn-count'),
     deleteSession: document.querySelector('#delete-session'),
     characterPrompt: document.querySelector('#character-prompt'),
+    summaryBody: document.querySelector('#summary-body'),
+    exportJson: document.querySelector('#export-json'),
+    exportCsv: document.querySelector('#export-csv'),
 };
 
-const prompts = [
-    '“Olá! Você voltou. O que aconteceu com a sua mochila?”',
-    '“Onde você viu a mochila pela última vez?”',
-    '“Você lembra quem estava perto da sua mesa?”',
-    '“Como era a mochila? Tinha alguma coisa especial nela?”',
-];
+const languageCatalog = JSON.parse(elements.languageCatalog.textContent);
+
+function updateLanguagePrompts() {
+    const language = languageCatalog[elements.language.value];
+    if (!language) return;
+    elements.characterPrompt.textContent = `“${language.persona_prompt}”`;
+    const reference = language.test_cases[elements.testCase.value] || '';
+    elements.testCaseReference.textContent = reference;
+    elements.manualReference.value = reference;
+}
 
 const restoredSessionId = sessionStorage.getItem('literal-stt-session');
 let sessionId = restoredSessionId || crypto.randomUUID();
@@ -44,6 +61,7 @@ let recognition = null;
 let isRecording = false;
 let recordedAt = null;
 let recordedLanguage = null;
+let recordedTestCase = null;
 let recordedBlob = null;
 let timerStartedAt = 0;
 let timerInterval = null;
@@ -52,6 +70,7 @@ let browserAlternatives = [];
 let browserConfidence = 0;
 let recognitionError = null;
 const audioObjectUrls = [];
+const savedResults = [];
 
 sessionStorage.setItem('literal-stt-session', sessionId);
 sessionStorage.setItem('literal-stt-next-turn', String(turnNumber));
@@ -130,6 +149,7 @@ function resetCapture() {
     elements.captureActions.classList.remove('flex');
     elements.recordButton.disabled = false;
     elements.language.disabled = false;
+    elements.testCase.disabled = false;
     hideStatus();
 }
 
@@ -225,7 +245,6 @@ async function startRecording() {
             elements.captureActions.classList.remove('hidden');
             elements.captureActions.classList.add('flex');
             elements.recordButton.disabled = true;
-            elements.language.disabled = false;
             if (browserTranscript) {
                 elements.finalTranscript.textContent = browserTranscript;
             } else {
@@ -235,6 +254,7 @@ async function startRecording() {
 
         recordedAt = new Date().toISOString();
         recordedLanguage = elements.language.value;
+        recordedTestCase = elements.testCase.value;
         isRecording = true;
         mediaRecorder.start(250);
         startBrowserRecognition();
@@ -242,6 +262,7 @@ async function startRecording() {
         updateTimer();
         timerInterval = window.setInterval(updateTimer, 250);
         elements.language.disabled = true;
+        elements.testCase.disabled = true;
         elements.recordButton.classList.add('is-recording');
         elements.recordButton.setAttribute('aria-label', 'Stop recording');
         elements.recordLabel.textContent = 'Listening… tap to stop';
@@ -286,6 +307,112 @@ async function parseResponse(response) {
     return payload;
 }
 
+function artifactUrl(turnId, filename) {
+    return `/api/sessions/${encodeURIComponent(sessionId)}/artifacts/${encodeURIComponent(filename)}`;
+}
+
+function mean(values) {
+    return values.reduce((sum, value) => sum + Number(value), 0) / values.length;
+}
+
+function renderSummary() {
+    const rows = aggregateByLanguage(savedResults);
+    elements.summaryBody.replaceChildren(...rows.map((row) => {
+        const tableRow = document.createElement('tr');
+        tableRow.className = 'border-t border-white/5';
+        const format = (value, suffix = '') => value === null ? '—' : `${value}${suffix}`;
+        [
+            row.language,
+            row.turns,
+            format(row.browser_wer, '%'),
+            format(row.dedicated_wer, '%'),
+            format(row.diagnostic_wer, '%'),
+            format(row.chained_rating),
+            format(row.native_rating),
+        ].forEach((value) => {
+            const cell = document.createElement('td');
+            cell.className = 'p-2';
+            cell.textContent = value;
+            tableRow.append(cell);
+        });
+        return tableRow;
+    }));
+}
+
+function configureComparison(card, payload, resultRecord) {
+    if (!payload.comparison?.pipelines) return;
+    const panel = card.querySelector('.comparison-panel');
+    panel.classList.remove('hidden');
+    const branchOrder = blindedBranchOrder();
+    const chainedPipeline = payload.comparison.pipelines.chained;
+    if (chainedPipeline.status === 'ok' && chainedPipeline.persona_audio_transcript) {
+        resultRecord.metrics.tts_fidelity_wer = wordErrorStats(
+            chainedPipeline.persona_text,
+            chainedPipeline.persona_audio_transcript,
+        ).wer;
+    }
+    for (const label of ['A', 'B']) {
+        const architecture = branchOrder[label];
+        const pipeline = payload.comparison.pipelines[architecture];
+        const branch = card.querySelector(`.branch-${label}`);
+        if (pipeline.status === 'ok') {
+            branch.querySelector('.branch-audio').src = artifactUrl(payload.turn_id, pipeline.persona_audio);
+            branch.querySelector('.branch-text').textContent = pipeline.persona_text || '[No text reply]';
+            branch.querySelector('.branch-latency').textContent = `${pipeline.latency_ms?.total ?? 0} ms total`;
+        } else {
+            branch.querySelector('.branch-text').textContent = `[Unavailable: ${pipeline.message || 'pipeline failed'}]`;
+            branch.querySelectorAll('select').forEach((select) => { select.disabled = true; });
+        }
+    }
+
+    panel.querySelector('.save-evaluation').addEventListener('click', async () => {
+        const ratings = {};
+        for (const label of ['A', 'B']) {
+            ratings[label] = {};
+            card.querySelectorAll(`.branch-${label} select`).forEach((select) => {
+                ratings[label][select.dataset.dimension] = select.value;
+            });
+        }
+        if (Object.values(ratings).some((branch) => Object.values(branch).some((value) => !value))) {
+            panel.querySelector('.evaluation-status').textContent = 'Choose all six ratings first.';
+            return;
+        }
+        const evaluation = buildEvaluationPayload(
+            branchOrder,
+            ratings,
+            {
+                browser: panel.querySelector('.normalization-browser').checked,
+                dedicated: panel.querySelector('.normalization-dedicated').checked,
+                audio_native_diagnostic: panel.querySelector('.normalization-diagnostic').checked,
+            },
+            panel.querySelector('.evaluation-notes').value,
+        );
+        const button = panel.querySelector('.save-evaluation');
+        button.disabled = true;
+        try {
+            const response = await fetch(
+                `/api/sessions/${encodeURIComponent(sessionId)}/turns/${encodeURIComponent(payload.turn_id)}/evaluation`,
+                { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(evaluation) },
+            );
+            await parseResponse(response);
+            const reveal = panel.querySelector('.architecture-reveal');
+            const ttsFidelity = resultRecord.metrics.tts_fidelity_wer;
+            reveal.textContent = `A: ${branchOrder.A} · B: ${branchOrder.B}${ttsFidelity === undefined ? '' : ` · chained TTS WER: ${ttsFidelity}%`}`;
+            reveal.classList.remove('hidden');
+            panel.querySelector('.evaluation-status').textContent = 'Ratings saved.';
+            resultRecord.evaluation = evaluation;
+            resultRecord.architecture_ratings = {};
+            for (const label of ['A', 'B']) {
+                resultRecord.architecture_ratings[branchOrder[label]] = mean(Object.values(evaluation.ratings[label]));
+            }
+            renderSummary();
+        } catch (error) {
+            button.disabled = false;
+            panel.querySelector('.evaluation-status').textContent = `Could not save: ${error.message}`;
+        }
+    });
+}
+
 function addResultCard(payload, audioBlob, localChecksum) {
     const card = elements.resultTemplate.content.firstElementChild.cloneNode(true);
     card.querySelector('.turn-number').textContent = String(turnNumber);
@@ -310,20 +437,42 @@ function addResultCard(payload, audioBlob, localChecksum) {
         providerDetail.textContent = `${payload.provider.latency_ms} ms · ${payload.provider.message}`;
     }
 
+    const diagnostic = payload.comparison?.transcripts?.audio_native_diagnostic;
+    const diagnosticResult = card.querySelector('.diagnostic-result');
+    const diagnosticDetail = card.querySelector('.diagnostic-detail');
+    if (diagnostic?.status === 'ok') {
+        diagnosticResult.textContent = diagnostic.text || '[Empty diagnostic transcript]';
+        diagnosticDetail.textContent = `${diagnostic.latency_ms ?? 0} ms · audio model`;
+    } else {
+        diagnosticResult.textContent = '[Audio-model diagnostic unavailable]';
+        diagnosticDetail.textContent = diagnostic?.message || 'Comparison pipeline not configured';
+    }
+
     const reference = card.querySelector('.manual-reference');
     const metrics = card.querySelector('.metrics');
     const errorDetails = card.querySelector('.error-details');
     const browserWer = card.querySelector('.browser-wer');
     const providerWer = card.querySelector('.provider-wer');
+    const diagnosticWer = card.querySelector('.diagnostic-wer');
     const browserErrors = card.querySelector('.browser-errors');
     const providerErrors = card.querySelector('.provider-errors');
+    const diagnosticErrors = card.querySelector('.diagnostic-errors');
     const transportStatus = card.querySelector('.transport-status');
     const transportMatches = payload.browser_transcript === browserTranscript
         && payload.browser_utf8_sha256 === localChecksum;
     transportStatus.textContent = transportMatches ? 'Exact match' : 'Mismatch';
     transportStatus.classList.add(transportMatches ? 'text-teal-200' : 'text-red-200');
 
-    reference.addEventListener('input', () => {
+    const resultRecord = {
+        session_id: payload.session_id,
+        turn_id: payload.turn_id,
+        language: payload.language,
+        test_case_id: payload.test_case_id,
+        manual_reference: payload.manual_reference,
+        outputs: payload,
+        metrics: {},
+    };
+    const updateMetrics = () => {
         if (!reference.value) {
             metrics.classList.add('hidden');
             errorDetails.classList.add('hidden');
@@ -331,18 +480,34 @@ function addResultCard(payload, audioBlob, localChecksum) {
         }
         const browserStats = wordErrorStats(reference.value, payload.browser_transcript);
         browserWer.textContent = `${browserStats.wer}%`;
+        resultRecord.metrics.browser_wer = browserStats.wer;
         browserErrors.textContent = `Browser: ${browserStats.missing} missing · ${browserStats.added} added · ${browserStats.changed} changed`;
         if (payload.provider.status === 'ok') {
             const providerStats = wordErrorStats(reference.value, payload.provider.transcript);
             providerWer.textContent = `${providerStats.wer}%`;
+            resultRecord.metrics.dedicated_wer = providerStats.wer;
             providerErrors.textContent = `OpenAI: ${providerStats.missing} missing · ${providerStats.added} added · ${providerStats.changed} changed`;
         } else {
             providerWer.textContent = 'N/A';
             providerErrors.textContent = 'OpenAI: transcription unavailable';
         }
+        if (diagnostic?.status === 'ok') {
+            const diagnosticStats = wordErrorStats(reference.value, diagnostic.text);
+            diagnosticWer.textContent = `${diagnosticStats.wer}%`;
+            diagnosticErrors.textContent = `Audio: ${diagnosticStats.missing} missing · ${diagnosticStats.added} added · ${diagnosticStats.changed} changed`;
+            resultRecord.metrics.diagnostic_wer = diagnosticStats.wer;
+        } else {
+            diagnosticWer.textContent = 'N/A';
+            diagnosticErrors.textContent = 'Audio: diagnostic unavailable';
+        }
         metrics.classList.remove('hidden');
         errorDetails.classList.remove('hidden');
-    });
+    };
+    reference.value = payload.manual_reference || '';
+    updateMetrics();
+    savedResults.push(resultRecord);
+    configureComparison(card, payload, resultRecord);
+    renderSummary();
 
     elements.turnResults.prepend(card);
     elements.resultsSection.classList.remove('hidden');
@@ -350,6 +515,11 @@ function addResultCard(payload, audioBlob, localChecksum) {
 
 async function submitTurn() {
     if (!recordedBlob) return;
+    const manualReference = elements.manualReference.value.trim();
+    if (!manualReference) {
+        showStatus('Enter the literal words you spoke before running the comparison.', 'error');
+        return;
+    }
     elements.submitTurn.disabled = true;
     elements.discardTurn.disabled = true;
     showStatus('Saving audio and asking the backend to transcribe it…', 'info');
@@ -360,6 +530,8 @@ async function submitTurn() {
         form.append('session_id', sessionId);
         form.append('turn_id', `turn-${turnNumber}`);
         form.append('language', recordedLanguage);
+        form.append('test_case_id', recordedTestCase);
+        form.append('manual_reference', manualReference);
         form.append('browser_transcript', browserTranscript);
         form.append('browser_alternatives', JSON.stringify(browserAlternatives));
         form.append('browser_confidence', String(browserConfidence));
@@ -373,10 +545,10 @@ async function submitTurn() {
         turnNumber += 1;
         sessionStorage.setItem('literal-stt-next-turn', String(turnNumber));
         elements.turnCount.textContent = `${turnNumber - 1} ${turnNumber === 2 ? 'turn' : 'turns'}`;
-        elements.characterPrompt.textContent = prompts[(turnNumber - 1) % prompts.length];
+        updateLanguagePrompts();
         showStatus(
             payload.provider.status === 'ok'
-                ? 'Turn saved. Replay the audio and add a manual reference below.'
+                ? 'Turn saved. Rate Reply A and Reply B before revealing their architectures.'
                 : 'Turn and audio saved. OpenAI transcription failed; check the API key or provider message below.',
             payload.provider.status === 'ok' ? 'success' : 'error',
         );
@@ -384,6 +556,8 @@ async function submitTurn() {
         elements.captureActions.classList.add('hidden');
         elements.captureActions.classList.remove('flex');
         elements.recordButton.disabled = false;
+        elements.language.disabled = false;
+        elements.testCase.disabled = false;
         elements.finalTranscript.textContent = 'Waiting for speech…';
         elements.interimTranscript.textContent = 'Listening…';
         elements.provisionalTranscriptRow.classList.add('hidden');
@@ -393,6 +567,26 @@ async function submitTurn() {
         elements.submitTurn.disabled = false;
         elements.discardTurn.disabled = false;
     }
+}
+
+function downloadExport(format) {
+    const aggregates = aggregateByLanguage(savedResults);
+    let body;
+    let type;
+    if (format === 'json') {
+        body = JSON.stringify({ results: savedResults, aggregates }, null, 2);
+        type = 'application/json';
+    } else {
+        const keys = ['language', 'turns', 'browser_wer', 'dedicated_wer', 'diagnostic_wer', 'chained_rating', 'native_rating'];
+        body = [keys.join(','), ...aggregates.map((row) => keys.map((key) => row[key] ?? '').join(','))].join('\n');
+        type = 'text/csv';
+    }
+    const url = URL.createObjectURL(new Blob([body], { type }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `literal-stt-results.${format}`;
+    link.click();
+    URL.revokeObjectURL(url);
 }
 
 async function deleteCurrentSession() {
@@ -405,6 +599,8 @@ async function deleteCurrentSession() {
         if (response.status !== 404) await parseResponse(response);
 
         audioObjectUrls.splice(0).forEach((url) => URL.revokeObjectURL(url));
+        savedResults.splice(0);
+        renderSummary();
         elements.turnResults.replaceChildren();
         elements.resultsSection.classList.add('hidden');
         sessionId = crypto.randomUUID();
@@ -413,7 +609,7 @@ async function deleteCurrentSession() {
         elements.sessionShortId.textContent = sessionId.slice(0, 8);
         turnNumber = 1;
         elements.turnCount.textContent = '0 turns';
-        elements.characterPrompt.textContent = prompts[0];
+        updateLanguagePrompts();
         resetCapture();
         showStatus('The saved session was deleted. A new empty session is ready.', 'success');
     } catch (error) {
@@ -430,9 +626,14 @@ elements.recordButton.addEventListener('click', () => {
 elements.submitTurn.addEventListener('click', submitTurn);
 elements.discardTurn.addEventListener('click', resetCapture);
 elements.deleteSession.addEventListener('click', deleteCurrentSession);
+elements.language.addEventListener('change', updateLanguagePrompts);
+elements.testCase.addEventListener('change', updateLanguagePrompts);
+elements.exportJson.addEventListener('click', () => downloadExport('json'));
+elements.exportCsv.addEventListener('click', () => downloadExport('csv'));
 window.addEventListener('beforeunload', () => {
     if (mediaStream) mediaStream.getTracks().forEach((track) => track.stop());
     audioObjectUrls.forEach((url) => URL.revokeObjectURL(url));
 });
 
 updateSupportBadge();
+updateLanguagePrompts();

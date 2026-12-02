@@ -1,0 +1,2 @@
+
+MODEL = "gpt-audio-mini"

@@ -29,8 +29,10 @@ TRACE_PROJECT = "LinguAdventure"
 api_key = os.environ.get("OPENAI_API_KEY")
 MAX_CYCLE = 15
 
-llm=init_chat_model(model="gpt-4.1-mini", temperature=0.4)
+# llm=init_chat_model(model="gpt-4o-mini", temperature=0.4)
+# llm=init_chat_model(model="gpt-4.1-mini", temperature=0.4)
 
+llm=init_chat_model(model="gpt-5-mini", temperature=0.3)
 REQUIRED = [
     "LANGFUSE_PUBLIC_KEY",
     "LANGFUSE_SECRET_KEY",
@@ -563,7 +565,7 @@ graph_builder.add_conditional_edges(
         False: END
     }
 )
-graph_builder.add_edge("session_evaluator", END)
+graph_builder.add_edge("adventure_evaluator", END)
 # To ensure that different users can make use of the graph, the state needs to be stored, e.g.
 # when the Student is typing a response to a question from the persona. the graph is then
 # constructed with this reserved memory space that can be accessed later using the thread_id

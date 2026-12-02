@@ -8,6 +8,51 @@ export function normalizeWords(text) {
         .filter(Boolean);
 }
 
+export function blindedBranchOrder(random = Math.random) {
+    return random() < 0.5
+        ? { A: 'chained', B: 'native' }
+        : { A: 'native', B: 'chained' };
+}
+
+export function buildEvaluationPayload(branchOrder, ratings, normalizationFlags, notes = '') {
+    const numericRatings = Object.fromEntries(
+        Object.entries(ratings).map(([branch, dimensions]) => [
+            branch,
+            Object.fromEntries(
+                Object.entries(dimensions).map(([dimension, rating]) => [dimension, Number(rating)]),
+            ),
+        ]),
+    );
+    return {
+        branch_order: branchOrder,
+        ratings: numericRatings,
+        normalization_flags: { ...normalizationFlags },
+        notes,
+    };
+}
+
+export function aggregateByLanguage(results) {
+    const groups = new Map();
+    for (const result of results) {
+        if (!groups.has(result.language)) groups.set(result.language, []);
+        groups.get(result.language).push(result);
+    }
+    const average = (values) => {
+        const present = values.filter(Number.isFinite);
+        if (present.length === 0) return null;
+        return Number((present.reduce((sum, value) => sum + value, 0) / present.length).toFixed(1));
+    };
+    return Array.from(groups, ([language, entries]) => ({
+        language,
+        turns: entries.length,
+        browser_wer: average(entries.map((entry) => entry.metrics?.browser_wer)),
+        dedicated_wer: average(entries.map((entry) => entry.metrics?.dedicated_wer)),
+        diagnostic_wer: average(entries.map((entry) => entry.metrics?.diagnostic_wer)),
+        chained_rating: average(entries.map((entry) => entry.architecture_ratings?.chained)),
+        native_rating: average(entries.map((entry) => entry.architecture_ratings?.native)),
+    })).sort((left, right) => left.language.localeCompare(right.language));
+}
+
 export function wordErrorRate(reference, hypothesis) {
     return wordErrorStats(reference, hypothesis).wer;
 }

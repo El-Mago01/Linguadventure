@@ -32,6 +32,7 @@ class FakeElement {
         this.disabled = false;
         this.listeners = new Map();
         this.textContent = '';
+        this.value = '';
     }
 
     addEventListener(type, listener) {
@@ -42,6 +43,10 @@ class FakeElement {
 
     async click() {
         await this.listeners.get('click')?.();
+    }
+
+    async change() {
+        await this.listeners.get('change')?.();
     }
 }
 
@@ -54,6 +59,18 @@ async function loadApp() {
     };
     elementFor('#final-transcript');
     elementFor('#provisional-transcript-row');
+    elementFor('#language').value = 'pt-PT';
+    elementFor('#test-case').value = 'grammar_error';
+    elementFor('#language-catalog').textContent = JSON.stringify({
+        'pt-PT': {
+            persona_prompt: 'Olá! Voltaste.',
+            test_cases: { grammar_error: 'Eu foi ao café ontem.' },
+        },
+        'de-DE': {
+            persona_prompt: 'Hallo! Du bist zurück.',
+            test_cases: { grammar_error: 'Ich gehen gestern ins Café.' },
+        },
+    });
 
     class FakeSpeechRecognition {
         static instances = [];
@@ -132,6 +149,22 @@ async function loadApp() {
 
     return { elements, FakeSpeechRecognition };
 }
+
+
+test('changing locale updates the persona and stress-case prompts from the catalog', async () => {
+    const { elements } = await loadApp();
+
+    assert.equal(elements.get('#character-prompt').textContent, '“Olá! Voltaste.”');
+    assert.equal(elements.get('#test-case-reference').textContent, 'Eu foi ao café ontem.');
+    assert.equal(elements.get('#manual-reference').value, 'Eu foi ao café ontem.');
+
+    elements.get('#language').value = 'de-DE';
+    await elements.get('#language').change();
+
+    assert.equal(elements.get('#character-prompt').textContent, '“Hallo! Du bist zurück.”');
+    assert.equal(elements.get('#test-case-reference').textContent, 'Ich gehen gestern ins Café.');
+    assert.equal(elements.get('#manual-reference').value, 'Ich gehen gestern ins Café.');
+});
 
 
 test('a recording session requests continuous browser recognition', async () => {

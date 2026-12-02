@@ -7,12 +7,13 @@ of these requests by using the partners models and movie_data_fetcher.
 """
 
 import logging
-from sqlalchemy.exc import IntegrityError, OperationalError
-from src.models import db, Adventure, Student, Student_Adventure, login_manager, Persona, Scene, Session
-from src.errors import StudentStorageError, AdventureStorageError
+from src.models import Adventure, Student, Student_Adventure, Persona, Session, db, login_manager
+#Note, seems both db and login_manager are not used. However, they are forwarded to app.py. Do not remove!
 from src.site_landing.data_manager import StudentDataManager
 from src.adventures.data_manager import AdventureDataManager, PersonaDataManager
 from src.play.data_manager import SessionDataManager
+from typing import Any
+
 
 logging.basicConfig(
     filename="app.log",
@@ -123,7 +124,8 @@ class DataManager:
 
 
     @staticmethod
-    def reserve_adventure(adventure_id:int, student_id:int) -> tuple[list[Student_Adventure] | None, str]:
+    def reserve_adventure(adventure_id:int, student_id:int) -> tuple[None, str] | tuple[
+        list[dict[Any, Any] | Student_Adventure], str] | tuple[list[dict[Any, Any]], str]:
         return  AdventureDataManager.reserve_adventure(adventure_id, student_id)
 
 
@@ -143,8 +145,8 @@ class DataManager:
 
 
     @staticmethod
-    def get_student_adventure(adventure_id: int, student_id: int, sorting_command:dict|None=None) -> list[dict] | None:
-        return AdventureDataManager.get_student_adventure(adventure_id, student_id)
+    def get_student_adventure(adventure_id: int, student_id: int, db_obj:bool=False) -> tuple[dict|Student_Adventure|None, str]:
+        return AdventureDataManager.get_student_adventure(adventure_id, student_id, db_obj)
 
     @staticmethod
     def complete_and_unlock_scene(adventure_id: int, current_scene_id: int, student_id: int) -> tuple[bool|None, str]:
@@ -176,7 +178,7 @@ class DataManager:
         return AdventureDataManager.get_number_of_scenes(adventure_id)
 
     @staticmethod
-    def get_all_scenes(adventure_id:int)-> list[dict|None]:
+    def get_all_scenes(adventure_id:int)-> tuple[list[dict|None], str]:
         return AdventureDataManager.get_all_scenes(adventure_id)
 
     @staticmethod
@@ -210,7 +212,7 @@ class DataManager:
     # =============================================================================================
 
     @staticmethod
-    def get_session_data_by_id(session_id: int) -> dict|None:
+    def get_session_data_by_id(session_id: int) -> tuple[dict|None, str]:
         return SessionDataManager.get_session_data_by_id(session_id)
 
 

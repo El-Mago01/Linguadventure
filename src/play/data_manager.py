@@ -1,27 +1,24 @@
 """
-This module contains the handling of adventure and Student data which is modeled in model-module
+This module contains the handling of adventure and Student data which is modeled in the model-module.
 It creates an abstraction layer for the app-module by providing an interface tailored for
-the storage of the data or fetching of adventure related data externally by adventure_data_fetcher-module
+the storage of the data or fetching of adventure related data externally by adventure_data_fetcher-module.
 The service requests will come from the app-module. The data_manager takes of the fulfillment
 of these requests by using the partners models and adventure_data_fetcher.
 """
 
 import logging
 
-from sqlalchemy.exc import IntegrityError, OperationalError
+from sqlalchemy.exc import OperationalError, SQLAlchemyError
 
-from src.errors import AdventureStorageError
 from src.adventures.data_manager import AdventureDataManager
 from src.site_landing.data_manager import StudentDataManager
 from sqlalchemy import and_
-from langchain_core.messages import SystemMessage, HumanMessage, AIMessage
 
-from src.models import db, Adventure, Student, Student_Adventure, Persona, Scene, Session, Message
+from src.models import db, Session, Message
 from src.play.state import State
-from flask_login import  login_required, current_user
-from support_functions import calculate_progress_percent, field_check
 
-from wrapup.routes import session_evaluation
+from support_functions import field_check
+
 
 
 # =========================================================================
@@ -54,23 +51,26 @@ class SessionDataManager:
     # =========================================================================
 
     @staticmethod
-    def get_session_data_by_id(session_id:int) -> dict|None:
+    def get_session_data_by_id(session_id:int) -> tuple[dict|None, str]:
         """
          returns a session object with the provided session_id or none if the session_id is not found.
          :param session_id:
          :return:
          """
-        if not isinstance(session_id, int):
-            return None
+
         if not SessionDataManager.session_exists(session_id):
-            return None
+            return None, f"Session with id : {session_id} does not exist!"
         stmt = db.select(Session).where(
             Session.session_id == session_id)
 
         session = db.session.execute(stmt).scalars().one()
         a_session = session.serialize()
-        a_session["messages"] = MessageDataManager.get_all_messages(session_id)
-        return a_session
+        messages, result = MessageDataManager.get_all_messages(session_id)
+        if result != "OK":
+            a_session["messages"] = []
+        else:
+            a_session["messages"] = messages
+        return a_session, result
 
 
     @staticmethod
@@ -81,8 +81,7 @@ class SessionDataManager:
 
         :return: boolean -> True if the session exists, False otherwise
         """
-        if not isinstance(session_id, int):
-            return False
+
         stmt = db.select(Session).where(Session.session_id == session_id)
         existing_session = db.session.execute(stmt).scalars().all()
 
@@ -96,8 +95,8 @@ class SessionDataManager:
         """
         Stores the session received data and per message in the session data the following data is stored:
         - human message
-        - the ai answer
-        - the ai correction
+        - the AI answer
+        - the AI correction
         :param adventure_id:
         :param scene_id:
         :param student_id:
@@ -176,8 +175,8 @@ class SessionDataManager:
             )
             db.session.add(new_session)
             db.session.flush()
-        except Exception as e:
-            return None, "Could not store session data, session evaluation object could not be stored"
+        except SQLAlchemyError as e:
+            return None, f"Could not store session data, session evaluation object could not be stored. Reason: {e}"
 
         session_id=new_session.session_id
         stored_message = MessageDataManager.store_message_data(session_id, student_message, persona_message, correction)
@@ -200,11 +199,12 @@ class SessionDataManager:
         :param student_id:
         :return:
         """
-        adventure_sessions_data = {}
-        adventure_sessions_data["scenes"] = []
-        all_scenes = AdventureDataManager.get_all_scenes(adventure_id)
+        adventure_sessions_data = {
+            "scenes": []
+        }
+        all_scenes, reason = AdventureDataManager.get_all_scenes(adventure_id)
         if not all_scenes:
-            return None, "No scenes found for this adventure"
+            return None, f"No scenes found for this adventure. Reason: {reason}"
         for scene in all_scenes:
             if not scene:
                 return None, "No scene found for this adventure"
@@ -226,9 +226,9 @@ class SessionDataManager:
             if not "session_id" in last_session:
                 return None, "Session data is missing a session_id!"
             scene_data = scene_data | last_session
-            message_data = SessionDataManager.get_session_data_by_id(last_session["session_id"])
+            message_data, reason = SessionDataManager.get_session_data_by_id(last_session["session_id"])
             if message_data is None:
-                return None, f"No messages are found for this session {last_session['session_id']}"
+                return None, f"No messages are found for this session {last_session['session_id']}. Reason: {reason}"
             if not "messages" in message_data:
                 return None, "No message data found for this session"
             data_messages = message_data["messages"]
@@ -238,13 +238,14 @@ class SessionDataManager:
             for message in data_messages:
                 if not "student_message" in message or not "persona_message" in message:
                     return None, "Required message fields are not available in message data"
-                new_message = {}
-                new_message["student_message"] = message["student_message"]
-                new_message["persona_message"] = message["persona_message"]
-                new_message["correction"] = message["correction"]
-                new_message["source"] = message["source"]
-                new_message["audio_link"] = message["audio_link"]
-                new_message["audio_content"] = message["audio_content"]
+                new_message = {
+                    "student_message": message["student_message"],
+                    "persona_message": message["persona_message"],
+                    "correction": message["correction"],
+                    "source": message["source"],
+                    "audio_link": message["audio_link"],
+                    "audio_content": message["audio_content"]
+                }
                 scene_data["messages"].append(new_message)
             adventure_sessions_data["scenes"].append(scene_data)
 
@@ -260,7 +261,7 @@ class SessionDataManager:
             - setting
             - description,
             - objectives
-            - story_outline, etc
+            - story_outline, etc.
         2. The data that belongs to the running of an adventure and underling scenes. This is the
         session data. Session data is available for the individual scenes and for the total adventure
         evaluation.
@@ -368,8 +369,7 @@ class SessionDataManager:
 
          :return: boolean -> True if the session exists, False otherwise
          """
-        if not isinstance(scene_id, int):
-            return False
+
         stmt = (db.select(Session)
                 # .join(Scene, Scene.scene_id == Session.scene_id)
                 .where(and_(Session.adventure_id == adventure_id,
@@ -389,13 +389,13 @@ class SessionDataManager:
         Derive the number of scenes that exists for a specific adventure.
         :param adventure_id:
         :param scene_id:
+        :param student_id:
         :return:
        @staticmethod
     def get_all_adventure_session_data_of_student(adventure_id: int, scene_id: int) -> list[dict] | None:
         return SessionDataManager.get_all_adventure_session_data_of_student(adventure_id, scene_id)   """
 
-        if not isinstance(adventure_id, int):
-            return -1
+
 
         if not AdventureDataManager.adventure_exists(adventure_id):
             return -1
@@ -428,8 +428,7 @@ class MessageDataManager:
 
         :return: boolean -> True if the session exists, False otherwise
         """
-        if not isinstance(message_id, int):
-            return False
+
         stmt = db.select(Message).where(Message.message_id == message_id)
         existing_message = db.session.execute(stmt).scalars().all()
 
@@ -440,11 +439,21 @@ class MessageDataManager:
 
     @staticmethod
     def store_message_data(session_id:int, student_message:list[str], persona_message:list[str], correction:list[str]):
+        """
+        Store the messages exchanged between the student and the persona, together with the correction of the student message
+        in the Messages table
+        :param session_id:
+        :param student_message:
+        :param persona_message:
+        :param correction:
+        :return:
+        """
         if len(student_message) == 0:
             return None
         if len(student_message) != len(persona_message) or len(student_message) != len(correction):
             return None
         message_sequence_nr = 0
+        message = None
         for index in range(0, len(student_message)):
             message = Message(
                 session_id = session_id,
@@ -462,18 +471,16 @@ class MessageDataManager:
         return message
 
     @staticmethod
-    def get_all_messages(session_id:int)-> list[dict|None]:
-        if not isinstance(session_id, int):
-            return []
+    def get_all_messages(session_id:int)-> tuple[list[dict|None], str]:
         try:
             stmt = db.select(Message).where(
                 Message.session_id == session_id)
             messages = db.session.execute(stmt).scalars().all()
             if len(messages) < 1:
-                return []
-            return [message.serialize() for message in messages]
+                return [], "OK"
+            return [message.serialize() for message in messages], "OK"
         except OperationalError as e:
-            return []
+            return [], f"An operation error occurred while fetching messages. Reason: {e}"
 
 # ========================================================================
 # ------------------------------------------------------------------------

@@ -62,7 +62,7 @@
         <section class="mt-8 grid gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(19rem,0.7fr)]">
             <div class="overflow-hidden rounded-3xl border border-white/10 bg-white/[0.055] shadow-2xl shadow-black/20 backdrop-blur">
                 <div class="border-b border-white/10 p-5 sm:p-7">
-                    <div class="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+                    <div class="grid gap-5 sm:grid-cols-2 sm:items-end">
                         <div>
                             <p class="text-xs font-bold uppercase tracking-[0.2em] text-teal-300">Café conversation</p>
                             <h2 class="mt-2 text-2xl font-black text-white">Lost in Lisbon</h2>
@@ -70,9 +70,19 @@
                         <label class="text-sm font-semibold text-slate-300">
                             Recognition language
                             <select id="language" class="mt-2 block w-full rounded-xl border border-white/10 bg-slate-900 px-4 py-3 text-white outline-none focus:border-teal-400 focus:ring-2 focus:ring-teal-400/20">
-                                <option value="pt-PT">Portuguese (Portugal)</option>
-                                <option value="pt-BR">Portuguese (Brazil)</option>
-                                <option value="en-US">English (United States)</option>
+                                {% for locale, language in languages.items() %}
+                                <option value="{{ locale }}">{{ language.label }}</option>
+                                {% endfor %}
+                            </select>
+                        </label>
+                        <label class="text-sm font-semibold text-slate-300">
+                            Stress case
+                            <select id="test-case" class="mt-2 block w-full rounded-xl border border-white/10 bg-slate-900 px-4 py-3 text-white outline-none focus:border-teal-400 focus:ring-2 focus:ring-teal-400/20">
+                                <option value="grammar_error">Grammar error</option>
+                                <option value="fillers_repetition">Fillers and repetition</option>
+                                <option value="self_correction">False start and self-correction</option>
+                                <option value="incomplete_phrase">Incomplete phrase</option>
+                                <option value="details_code_switch">Names, numbers, and code-switching</option>
                             </select>
                         </label>
                     </div>
@@ -85,6 +95,12 @@
                             <p class="text-xs font-bold uppercase tracking-[0.16em] text-teal-300">Miguel</p>
                             <p id="character-prompt" class="mt-2 text-lg leading-7 text-white">“Olá! Você voltou. O que aconteceu com a sua mochila?”</p>
                         </div>
+                    </div>
+
+                    <div class="mt-5 rounded-2xl border border-indigo-300/15 bg-indigo-300/5 p-4">
+                        <p class="text-xs font-bold uppercase tracking-[0.16em] text-indigo-200">Phrase to test</p>
+                        <p id="test-case-reference" class="mt-2 text-lg text-white"></p>
+                        <p class="mt-2 text-xs leading-5 text-slate-500">Speak this naturally, including its deliberate mistakes. Confirm what you actually said before comparing results.</p>
                     </div>
 
                     <div class="mt-8 rounded-3xl border border-dashed border-white/15 bg-slate-950/50 p-5 sm:p-7">
@@ -113,8 +129,14 @@
                         </div>
                     </div>
 
+                    <label class="mt-6 block text-sm font-bold text-slate-200" for="manual-reference">
+                        Manual reference: what you will actually say
+                        <textarea id="manual-reference" required class="mt-3 min-h-20 w-full resize-y rounded-xl border border-white/10 bg-slate-900 px-4 py-3 text-white outline-none focus:border-teal-400 focus:ring-2 focus:ring-teal-400/20"></textarea>
+                        <span class="mt-2 block text-xs font-normal leading-5 text-slate-500">Correct this after speaking if your wording differed. It is saved before any model result is shown.</span>
+                    </label>
+
                     <div id="capture-actions" class="mt-6 hidden flex-col gap-3 sm:flex-row">
-                        <button id="submit-turn" type="button" class="flex-1 rounded-xl bg-teal-400 px-5 py-3.5 font-bold text-slate-950 transition hover:bg-teal-300 disabled:cursor-wait disabled:opacity-50">Compare both transcripts</button>
+                        <button id="submit-turn" type="button" class="flex-1 rounded-xl bg-teal-400 px-5 py-3.5 font-bold text-slate-950 transition hover:bg-teal-300 disabled:cursor-wait disabled:opacity-50">Run blinded A/B comparison</button>
                         <button id="discard-turn" type="button" class="rounded-xl border border-white/10 px-5 py-3.5 font-semibold text-slate-300 transition hover:bg-white/5 hover:text-white">Discard recording</button>
                     </div>
                     <div id="status-message" class="mt-4 hidden rounded-xl p-4 text-sm" role="status" aria-live="polite"></div>
@@ -158,6 +180,24 @@
                 <p class="max-w-xl text-sm leading-6 text-slate-500">Enter a manual reference after replaying the audio. Metrics ignore case and punctuation but preserve repeated and missing words.</p>
             </div>
             <div id="turn-results" class="mt-6 space-y-6"></div>
+            <div class="mt-8 rounded-3xl border border-white/10 bg-white/[0.055] p-5 sm:p-7">
+                <div class="flex flex-wrap items-center justify-between gap-4">
+                    <div>
+                        <p class="text-xs font-bold uppercase tracking-[0.2em] text-teal-300">Session summary</p>
+                        <h3 class="mt-2 text-xl font-black text-white">Aggregates by language</h3>
+                    </div>
+                    <div class="flex gap-2">
+                        <button id="export-json" type="button" class="rounded-xl border border-white/10 px-4 py-2 text-sm font-bold text-slate-200">Export JSON</button>
+                        <button id="export-csv" type="button" class="rounded-xl border border-white/10 px-4 py-2 text-sm font-bold text-slate-200">Export CSV</button>
+                    </div>
+                </div>
+                <div class="mt-5 overflow-x-auto">
+                    <table class="w-full text-left text-sm">
+                        <thead class="text-xs uppercase tracking-wide text-slate-500"><tr><th class="p-2">Language</th><th class="p-2">Turns</th><th class="p-2">Browser WER</th><th class="p-2">Dedicated WER</th><th class="p-2">Audio diagnostic WER</th><th class="p-2">Chained rating</th><th class="p-2">Native rating</th></tr></thead>
+                        <tbody id="summary-body" class="text-slate-300"></tbody>
+                    </table>
+                </div>
+            </div>
         </section>
     </main>
 
@@ -173,7 +213,7 @@
                 </div>
                 <audio class="turn-audio h-10 max-w-full" controls></audio>
             </div>
-            <div class="mt-6 grid gap-4 lg:grid-cols-2">
+            <div class="mt-6 grid gap-4 lg:grid-cols-3">
                 <div class="rounded-2xl border border-indigo-300/15 bg-indigo-300/[0.045] p-5">
                     <p class="text-xs font-bold uppercase tracking-[0.18em] text-indigo-200">Browser SpeechRecognition</p>
                     <p class="browser-result mt-3 min-h-14 whitespace-pre-wrap text-lg leading-7 text-white"></p>
@@ -184,18 +224,57 @@
                     <p class="provider-result mt-3 min-h-14 whitespace-pre-wrap text-lg leading-7 text-white"></p>
                     <p class="provider-detail mt-4 font-mono text-xs text-slate-500"></p>
                 </div>
+                <div class="rounded-2xl border border-amber-300/15 bg-amber-300/[0.045] p-5">
+                    <p class="text-xs font-bold uppercase tracking-[0.18em] text-amber-200">Audio-model diagnostic</p>
+                    <p class="diagnostic-result mt-3 min-h-14 whitespace-pre-wrap text-lg leading-7 text-white"></p>
+                    <p class="diagnostic-detail mt-4 font-mono text-xs text-slate-500"></p>
+                </div>
+            </div>
+            <div class="comparison-panel mt-5 hidden rounded-2xl border border-purple-300/15 bg-purple-300/[0.035] p-5">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div><p class="text-xs font-bold uppercase tracking-[0.18em] text-purple-200">Blinded architecture comparison</p><p class="mt-2 text-sm text-slate-400">Rate both replies before revealing which path produced each one.</p></div>
+                    <p class="architecture-reveal hidden rounded-full bg-purple-300/10 px-3 py-1 text-xs font-bold text-purple-100"></p>
+                </div>
+                <div class="mt-5 grid gap-4 lg:grid-cols-2">
+                    {% for branch in ['A', 'B'] %}
+                    <section class="branch-{{ branch }} rounded-xl bg-slate-950/60 p-4">
+                        <p class="font-black text-white">Reply {{ branch }}</p>
+                        <audio class="branch-audio mt-3 h-10 w-full" controls></audio>
+                        <p class="branch-text mt-3 min-h-14 whitespace-pre-wrap text-sm leading-6 text-slate-300"></p>
+                        <p class="branch-latency mt-2 font-mono text-xs text-slate-600"></p>
+                        <div class="mt-4 grid grid-cols-3 gap-2">
+                            {% for dimension, label in [('relevance', 'Relevant'), ('persona_consistency', 'Persona'), ('voice_naturalness', 'Voice')] %}
+                            <label class="text-xs text-slate-400">{{ label }}
+                                <select data-dimension="{{ dimension }}" class="mt-1 w-full rounded-lg border border-white/10 bg-slate-900 p-2 text-white">
+                                    <option value="">–</option>{% for rating in range(1, 6) %}<option value="{{ rating }}">{{ rating }}</option>{% endfor %}
+                                </select>
+                            </label>
+                            {% endfor %}
+                        </div>
+                    </section>
+                    {% endfor %}
+                </div>
+                <div class="mt-5 grid gap-3 text-sm text-slate-300 sm:grid-cols-3">
+                    <label><input class="normalization-browser mr-2" type="checkbox">Browser normalized grammar</label>
+                    <label><input class="normalization-dedicated mr-2" type="checkbox">Dedicated STT normalized grammar</label>
+                    <label><input class="normalization-diagnostic mr-2" type="checkbox">Audio diagnostic normalized grammar</label>
+                </div>
+                <textarea class="evaluation-notes mt-4 min-h-16 w-full rounded-xl border border-white/10 bg-slate-900 p-3 text-sm text-white" placeholder="Optional blinded notes…"></textarea>
+                <div class="mt-4 flex flex-wrap items-center gap-3"><button type="button" class="save-evaluation rounded-xl bg-purple-300 px-4 py-2 font-bold text-slate-950">Save ratings and reveal</button><span class="evaluation-status text-sm text-slate-400"></span></div>
             </div>
             <div class="mt-5 rounded-2xl bg-slate-950/60 p-5">
-                <label class="text-sm font-bold text-slate-200">Manual reference: what was actually said?</label>
-                <textarea class="manual-reference mt-3 min-h-24 w-full resize-y rounded-xl border border-white/10 bg-slate-900 px-4 py-3 text-white outline-none placeholder:text-slate-600 focus:border-teal-400 focus:ring-2 focus:ring-teal-400/20" placeholder="Replay the audio, then type the literal wording here…"></textarea>
-                <div class="metrics mt-4 hidden grid gap-3 sm:grid-cols-3">
+                <label class="text-sm font-bold text-slate-200">Confirmed manual reference</label>
+                <textarea readonly class="manual-reference mt-3 min-h-20 w-full resize-y rounded-xl border border-white/10 bg-slate-900 px-4 py-3 text-white"></textarea>
+                <div class="metrics mt-4 hidden grid gap-3 sm:grid-cols-4">
                     <div class="rounded-xl bg-white/5 p-3"><p class="text-xs text-slate-500">Browser WER</p><p class="browser-wer mt-1 text-xl font-black text-white"></p></div>
                     <div class="rounded-xl bg-white/5 p-3"><p class="text-xs text-slate-500">OpenAI WER</p><p class="provider-wer mt-1 text-xl font-black text-white"></p></div>
+                    <div class="rounded-xl bg-white/5 p-3"><p class="text-xs text-slate-500">Audio diagnostic WER</p><p class="diagnostic-wer mt-1 text-xl font-black text-white"></p></div>
                     <div class="rounded-xl bg-white/5 p-3"><p class="text-xs text-slate-500">Transport</p><p class="transport-status mt-1 text-sm font-bold text-white"></p></div>
                 </div>
-                <div class="error-details mt-3 hidden grid gap-2 text-xs text-slate-400 sm:grid-cols-2">
+                <div class="error-details mt-3 hidden grid gap-2 text-xs text-slate-400 sm:grid-cols-3">
                     <p class="browser-errors rounded-lg bg-white/[0.035] px-3 py-2"></p>
                     <p class="provider-errors rounded-lg bg-white/[0.035] px-3 py-2"></p>
+                    <p class="diagnostic-errors rounded-lg bg-white/[0.035] px-3 py-2"></p>
                 </div>
             </div>
         </article>
@@ -205,6 +284,7 @@
         Local LinguAdventure experiment · Raw audio remains the source of truth
     </footer>
 
+    <script id="language-catalog" type="application/json">{{ languages|tojson }}</script>
     <script type="module" src="{{ url_for('static', filename='app.js') }}"></script>
 </body>
 </html>
