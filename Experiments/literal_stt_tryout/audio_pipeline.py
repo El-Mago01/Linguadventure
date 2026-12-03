@@ -6,6 +6,8 @@ from openai import OpenAI
 
 from languages import get_language
 
+MODEL = "gpt-transcribe"
+# MODEL = "gpt-audio-1.5"
 
 class AudioTurnComparator:
     def __init__(self, transcriber, client=None, converter=None, config=None):
@@ -58,7 +60,7 @@ class AudioTurnComparator:
             result["transcripts"]["dedicated"] = {
                 "status": "ok",
                 "text": transcript,
-                "model": "gpt-transcribe",
+                "model": MODEL,
                 "latency_ms": stt_latency,
             }
         except Exception as error:
@@ -67,7 +69,7 @@ class AudioTurnComparator:
             result["transcripts"]["dedicated"] = {
                 "status": "error",
                 "message": str(error),
-                "model": "gpt-transcribe",
+                "model": MODEL,
                 "latency_ms": stt_latency,
             }
 

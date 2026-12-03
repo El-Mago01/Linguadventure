@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Play Scene · LinguAdventure</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+</head>
+<body class="min-h-screen bg-slate-950 text-slate-100">
+    <header class="border-b border-white/10 bg-slate-950/90">
+        <div class="mx-auto flex max-w-7xl items-center justify-between gap-3 px-5 py-4">
+            <a href="#" id="home-link" class="text-xl font-bold">Lingu<span class="text-teal-400">Adventure</span></a>
+            <div class="flex items-center gap-2">
+                <span id="scene-position" class="hidden text-sm text-slate-400 sm:inline"></span>
+                <a id="scenes-link" href="#" class="rounded-xl border border-white/20 px-3 py-2 text-sm hover:bg-white/10">← Scenes</a>
+                <button id="pause-button" type="button" class="rounded-xl border border-white/20 px-4 py-2 text-sm font-semibold hover:bg-white/10">⏸ Pause</button>
+            </div>
+        </div>
+    </header>
+
+    <main class="mx-auto max-w-7xl px-5 py-7">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div role="alert"
+                         class="mb-4 rounded-xl border px-4 py-3 text-sm
+                         {% if category in ['error', 'danger'] %}
+                             border-rose-400/40 bg-rose-500/10 text-rose-200
+                         {% else %}
+                             border-teal-400/40 bg-teal-500/10 text-teal-200
+                         {% endif %}">
+                        {{ message }}
+                    </div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+        <div id="notification" role="status" aria-live="polite" class="hidden mb-5 rounded-xl border px-4 py-3 text-sm">
+        </div>
+        <div id="loading" class="rounded-2xl border border-white/10 bg-white/5 p-8 text-slate-300">Loading your scene…
+        </div>
+        <div id="error-state" class="hidden rounded-2xl border border-rose-500/30 bg-rose-500/10 p-6">
+            <h2 class="text-xl font-semibold">Couldn't load this scene</h2>
+            <p id="error-message" class="mt-2 text-sm text-rose-200"></p>
+            <button id="retry-button" type="button" class="mt-4 rounded-xl bg-teal-400 px-4 py-2 font-semibold text-slate-950">Try again</button>
+        </div>
+
+        <div id="player" class="hidden">
+            <div class="mb-6">
+                <p id="adventure-title" class="text-sm font-semibold uppercase tracking-widest text-teal-400"></p>
+                <h1 id="scene-title" class="mt-1 text-3xl font-bold tracking-tight md:text-4xl"></h1>
+                <p id="scene-location" class="mt-2 text-sm text-slate-400"></p>
+            </div>
+
+            <!-- Preparation is a natural entry to the story, not a separate page. -->
+            <section id="preparation" class="grid gap-6 lg:grid-cols-3">
+                <div class="rounded-2xl border border-white/10 bg-white/5 p-6 lg:col-span-2">
+                    <p class="text-xs font-semibold uppercase tracking-widest text-teal-400">Your story begins</p>
+                    <p id="scene-intro" class="mt-4 text-lg leading-relaxed text-slate-200"></p>
+                    <div class="mt-6 rounded-xl bg-slate-900 p-5">
+                        <h2 class="font-semibold">Your mission</h2>
+                        <p id="scene-goal" class="mt-2 text-slate-300"></p>
+                    </div>
+                    <button id="enter-scene" type="button" class="mt-7 rounded-xl bg-teal-400 px-6 py-3 font-bold text-slate-950 hover:bg-teal-300">Start conversation →</button>
+                </div>
+                <aside class="space-y-4">
+                    <div class="rounded-2xl border border-white/10 bg-white/5 p-5">
+                        <h2 class="font-semibold">📖 Vocabulary to practice</h2>
+                        <div id="prep-vocabulary" class="mt-3 space-y-2 text-sm text-slate-300">
+                        </div>
+                    </div>
+                    <div class="rounded-2xl border border-white/10 bg-white/5 p-5">
+                        <h2 class="font-semibold">💡 Grammar tips</h2>
+                        <div id="prep-grammar" class="mt-3 space-y-2 text-sm text-slate-300">
+                        </div>
+                    </div>
+                </aside>
+            </section>
+
+            <!-- The same scene becomes a conversational experience. -->
+            <section id="conversation" class="hidden grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+                <div class="space-y-5">
+                    <div class="overflow-hidden rounded-2xl border border-white/10 bg-white/5">
+                        <div class="relative flex min-h-64 items-center justify-center bg-gradient-to-br from-slate-800 to-teal-950 sm:min-h-80">
+                            <img id="persona-image" class="hidden h-72 w-full object-cover sm:h-96" alt="Portrait of the person you are speaking with">
+                            <div id="persona-placeholder" class="text-center text-slate-400">
+                                <div class="text-6xl">👤
+                                </div>
+                                <p class="mt-3 text-sm">Your conversation partner</p>
+                            </div>
+                            <div class="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-slate-950/95 to-transparent p-5 pt-12">
+                                <p id="persona-name" class="text-xl font-semibold"></p>
+                                <p id="persona-role" class="text-sm text-slate-300"></p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="rounded-2xl border border-white/10 bg-white/5 p-5">
+                        <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+                            <h2 class="font-semibold">Conversation <span id="attempt-label" class="ml-2 text-xs font-normal text-slate-400"></span></h2>
+                            <label class="flex items-center gap-2 text-xs text-slate-300">
+                                <input id="auto-audio" type="checkbox" checked class="accent-teal-400"> Play persona audio automatically
+                            </label>
+                        </div>
+                        <div id="transcript" aria-live="polite" aria-relevant="additions" class="max-h-[460px] min-h-48 space-y-4 overflow-y-auto pr-1">
+                        </div>
+                        <div id="busy-indicator" class="mt-3 hidden text-sm text-teal-300">Your conversation partner is responding…
+                        </div>
+                        <p id="closed-note" class="mt-4 hidden border-t border-white/10 pt-4 text-sm text-teal-300">✓ Conversation completed. You can review all messages and corrections above.</p>
+                        <form id="message-form" class="mt-5 space-y-3 border-t border-white/10 pt-4">
+                            <label for="message-input" class="block text-sm font-medium">Your response</label>
+                            <textarea id="message-input" rows="3" class="w-full rounded-xl border border-white/20 bg-slate-900 px-4 py-3 text-white outline-none focus:border-teal-400" placeholder="Speak or type what you want to say…">
+                            </textarea>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <button id="speak-button" type="button" class="rounded-xl border border-teal-400/40 px-4 py-2.5 font-semibold text-teal-300 hover:bg-teal-400/10">🎙 Speak</button>
+                                <button id="stop-speak-button" type="button" class="hidden rounded-xl border border-rose-400/40 px-4 py-2.5 font-semibold text-rose-300">■ Stop</button>
+                                <button id="send-button" type="submit" class="rounded-xl bg-teal-400 px-5 py-2.5 font-bold text-slate-950 hover:bg-teal-300">Send message →</button>
+                                <span id="speech-status" role="status" class="text-xs text-slate-400"></span>
+                            </div>
+                        </form>
+                    </div>
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <span id="scene-progress" class="text-sm text-slate-400">Conversation in progress</span>
+                        <span class="text-xs text-slate-500">Leaving before completion means restarting this scene.</span>
+                    </div>
+                    <section id="reflection" class="hidden rounded-2xl border border-teal-400/30 bg-white/5 p-6" aria-live="polite">
+                        <p class="text-xs font-semibold uppercase tracking-widest text-teal-400">Your scene feedback</p>
+                        <h2 class="mt-2 text-2xl font-bold">Scene completed!</h2>
+                        <p id="feedback-message" class="mt-3 text-slate-300"></p>
+                        <div class="mt-5 grid gap-3 sm:grid-cols-3">
+                            <div class="rounded-xl bg-slate-900 p-4"><p class="text-xs text-slate-400">Story goal</p><p id="goal-status" class="mt-1 font-semibold text-teal-300">Achieved</p></div>
+                            <div class="rounded-xl bg-slate-900 p-4"><p class="text-xs text-slate-400">Estimated scene level</p><p id="estimated-level" class="mt-1 text-2xl font-bold">—</p><p class="text-xs text-slate-500">Provisional CEFR estimate</p></div>
+                            <div class="rounded-xl bg-slate-900 p-4"><p id="unlock-label" class="text-xs text-slate-400">Next scene</p><p id="unlock-status" class="mt-1 font-semibold text-teal-300">—</p></div>
+                        </div>
+                        <div class="mt-6 grid gap-5 sm:grid-cols-2">
+                            <div><h3 class="font-semibold text-teal-300">✓ Words successfully used</h3><div id="words-used" class="mt-2 space-y-2 text-sm text-slate-300"></div><p class="mt-2 text-xs text-slate-500">Observed use, not proof of mastery.</p></div>
+                            <div><h3 class="font-semibold text-teal-300">✓ Phrases that went well</h3><div id="phrases-well" class="mt-2 space-y-2 text-sm text-slate-300"></div></div>
+                            <div><h3 class="font-semibold text-amber-300">↗ Words & phrases to improve</h3><div id="phrases-improve" class="mt-2 space-y-2 text-sm text-slate-300"></div></div>
+                            <div><h3 class="font-semibold text-sky-300">📖 Grammar tips</h3><div id="grammar-tips" class="mt-2 space-y-2 text-sm text-slate-300"></div></div>
+                        </div>
+                        <div class="mt-6 rounded-xl border border-white/10 bg-slate-900 p-4"><h3 class="font-semibold">🎯 What to practice next</h3><p id="practice-next" class="mt-2 text-sm text-slate-300"></p></div>
+                        <div class="mt-6 flex flex-wrap gap-3">
+                            <button id="next-scene-button" type="button" class="hidden rounded-xl bg-teal-400 px-5 py-3 font-semibold text-slate-950">Continue to next scene →</button>
+                             <a id="adventure-evaluation-button" href="#" class="hidden rounded-xl bg-teal-400 px-5 py-3 font-semibold text-slate-950 hover:bg-teal-300">📊 View Adventure Evaluation →</a>
+                            <button id="retake-button" type="button" class="rounded-xl border border-white/20 px-5 py-3 font-semibold hover:bg-white/10">↻ Retake scene</button>
+                            <button id="review-button" type="button" class="rounded-xl border border-white/20 px-5 py-3 font-semibold hover:bg-white/10">Review conversation ↑</button>
+                            <a id="reflection-home" href="#" class="rounded-xl border border-white/20 px-5 py-3 font-semibold">Return to Learning Journey</a>
+                        </div>
+                    </section>
+                </div>
+                <aside class="lg:sticky lg:top-5 lg:self-start">
+                    <div class="rounded-2xl border border-white/10 bg-white/5 p-5">
+                        <button id="tips-toggle" type="button" aria-expanded="true" class="flex w-full items-center justify-between text-left font-semibold">
+                            <span>📚 Learning assistance</span>
+                            <span id="tips-arrow">⌃</span></button>
+                        <div id="tips-content" class="mt-4">
+                            <div class="mb-4 flex gap-2">
+                                <button id="vocab-tab" type="button" class="rounded-lg bg-teal-400 px-3 py-2 text-sm font-semibold text-slate-950">Vocabulary</button>
+                                <button id="grammar-tab" type="button" class="rounded-lg bg-slate-800 px-3 py-2 text-sm text-slate-300">Grammar</button>
+                            </div>
+                            <div id="vocab-panel" class="space-y-2 text-sm text-slate-300">
+                            </div>
+                            <div id="grammar-panel" class="hidden space-y-2 text-sm text-slate-300">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mt-4 rounded-2xl border border-white/10 bg-white/5 p-5">
+                        <h2 class="font-semibold">Your mission</h2>
+                        <p id="live-goal" class="mt-2 text-sm leading-relaxed text-slate-300"></p>
+                    </div>
+                </aside>
+            </section>
+        </div>
+    </main>
+
+    <dialog id="leave-dialog" class="m-auto w-[min(92vw,440px)] rounded-2xl border border-white/10 bg-slate-900 p-6 text-white backdrop:bg-black/70">
+        <h2 class="text-xl font-bold">Leave this scene?</h2>
+        <p class="mt-3 text-sm leading-relaxed text-slate-300">Unfinished conversation progress will be lost. You will start this scene from the beginning next time.</p>
+        <div class="mt-6 flex justify-end gap-2">
+            <button id="stay-button" type="button" class="rounded-xl border border-white/20 px-4 py-2">Stay here</button>
+            <button id="leave-button" type="button" class="rounded-xl bg-rose-400 px-4 py-2 font-semibold text-slate-950">Leave scene</button>
+        </div>
+    </dialog>
+    <div id="paused-overlay" class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-950/95 p-6">
+        <div class="w-full max-w-md rounded-2xl border border-white/15 bg-slate-900 p-8 text-center shadow-2xl">
+            <p class="text-5xl">⏸</p><h2 class="mt-4 text-2xl font-bold">Scene paused</h2>
+            <p class="mt-3 text-sm text-slate-300">Your conversation stays here while this page remains open. Leaving means starting again.</p>
+            <button id="resume-button" class="mt-6 w-full rounded-xl bg-teal-400 px-5 py-3 font-bold text-slate-950">▶ Resume conversation</button>
+            <button id="paused-leave-button" class="mt-3 w-full rounded-xl border border-white/20 px-5 py-3">Leave scene</button>
+        </div>
+    </div>
+
+<script>
+(() => {
+    'use strict';
+    // Flask HTML route: GET /play_scene/<adventure_id>/<scene_id>
+    // JSON API: GET /api/play_scene/<adventure_id>/<scene_id>
+    // JSON API: PUT /api/play_scene/<adventure_id>/<scene_id> for text turns
+    // Proposed API contract (backend implementation required):
+    // GET /api/play_scene/<adventure_id>/<scene_id> includes latest completed attempt if no active attempt.
+    // POST /api/play_scene/<adventure_id>/<scene_id>/attempts creates a NEW attempt.
+    // PUT /api/play_scene/<adventure_id>/<scene_id> processes a turn and may complete the attempt.
+    // No separate /complete endpoint. Completion and feedback are persisted server-side.
+     // adventure_completed: true means the last scene is complete and the combined evaluation is stored.
+    const $ = (id) => document.getElementById(id);
+    const match = window.location.pathname.match(/^\/play_scene\/(\d+)\/(\d+)\/?$/);
+    const adventureId = match?.[1] ?? null;
+    const sceneId = match?.[2] ?? null;
+    const chatInput = document.getElementById("message-input");
+    const API_URL = adventureId && sceneId ? `/api/play_scene/${adventureId}/${sceneId}` : null;
+    // Change this if your Student Home uses a different page URL.
+    const HOME_URL = '/student_home';
+    const SCENES_URL = adventureId ? `/start_adventure/${encodeURIComponent(adventureId)}` : HOME_URL;
+    $('scenes-link').href = SCENES_URL;
+    $('home-link').href = HOME_URL;
+    $('reflection-home').href = HOME_URL;
+
+    let context = null;
+    let busy = false;
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    let speechLanguage = navigator.language;
+    let recognition = null;
+    let activeAudio = null;
+    let finished = false;
+    let attemptId = null;
+    let nextSceneId = null;
+    let paused = false;
+    // Unfinished attempts are deliberately not restored across page visits.
+
+    function notify(message, error = false) {
+        const el = $('notification');
+        el.textContent = message;
+        el.className = `mb-5 rounded-xl border px-4 py-3 text-sm ${error ? 'border-rose-400/40 bg-rose-500/10 text-rose-200' : 'border-teal-400/40 bg-teal-500/10 text-teal-200'}`;
+    }
+    function safeText(value, fallback = '') {
+        return value == null || value === '' ? fallback : String(value);
+    }
+    function lines(value) {
+        if (Array.isArray(value)) return value.map((x) => typeof x === 'string' ? x : safeText(x?.text ?? x?.term ?? JSON.stringify(x))).filter(Boolean);
+        return safeText(value).split(/\n|,/).map((s) => s.trim()).filter(Boolean);
+    }
+    function fillLines(element, value, empty) {
+        element.replaceChildren();
+        const items = lines(value);
+        if (!items.length) items.push(empty);
+        items.forEach((line) => {
+            const p = document.createElement('p');
+            p.className = 'rounded-lg bg-slate-900/70 px-3 py-2';
+            p.textContent = line;
+            element.appendChild(p);
+        });
+    }
+    function stopAudio() {
+        if (activeAudio) { activeAudio.pause(); activeAudio = null; }
+    }
+    function playAudio(url) {
+        if (paused) return;
+        if (!url) { notify('No audio was provided for this message.', true); return; }
+        stopAudio();
+        activeAudio = new Audio(url);
+        activeAudio.play().catch(() => notify('Audio playback was blocked. Use the replay button to try again.', true));
+    }
+    function appendTurn(turn, fallbackRole = 'persona', autoPlay = false) {
+        if (!turn) return;
+        const role = safeText(turn.role ?? turn.speaker ?? fallbackRole).toLowerCase();
+        const student = ['student', 'user', 'learner'].includes(role);
+        const text = safeText(turn.text ?? turn.content ?? turn.transcript);
+        const audioUrl = turn.audio_url ?? turn.tts_url ?? null;
+        if (!text && !audioUrl) return;
+        const row = document.createElement('div');
+        row.className = `flex ${student ? 'justify-end' : 'justify-start'}`;
+        const bubble = document.createElement('div');
+        bubble.className = `max-w-[90%] rounded-2xl px-4 py-3 ${student ? 'bg-teal-400/15 border border-teal-400/25' : 'bg-slate-800 border border-white/10'}`;
+        const who = document.createElement('p');
+        who.className = 'mb-1 text-xs font-semibold text-teal-300';
+        who.textContent = student ? 'You' : safeText(context?.persona?.name ?? context?.persona_name, 'Conversation partner');
+        const content = document.createElement('p');
+        content.className = 'whitespace-pre-wrap text-sm leading-relaxed';
+        content.textContent = text || '(Audio message)';
+        bubble.append(who, content);
+        const correction = safeText(turn.correction);
+        if (student && correction && correction !== text) {
+            const correctionLine = document.createElement('p');
+            correctionLine.className =
+                'mt-2 border-t border-teal-400/20 pt-2 ' +
+                'text-xs italic text-teal-200/80';
+            correctionLine.textContent = `-> ${correction}`;
+            bubble.appendChild(correctionLine);
+        }
+        if (audioUrl) {
+            const replay = document.createElement('button');
+            replay.type = 'button';
+            replay.className = 'mt-2 text-xs font-semibold text-teal-300 hover:text-teal-200';
+            replay.textContent = '🔊 Replay audio';
+            replay.addEventListener('click', () => playAudio(audioUrl));
+            bubble.appendChild(replay);
+        }
+        row.appendChild(bubble);
+        $('transcript').appendChild(row);
+        $('transcript').scrollTop = $('transcript').scrollHeight;
+        if (!student && autoPlay && $('auto-audio').checked && audioUrl) playAudio(audioUrl);
+    }
+    function setBusy(value) {
+        busy = value;
+        $('busy-indicator').classList.toggle('hidden', !value);
+        updateSpeechControls();
+        $('retake-button').disabled = value;
+        for (const id of ['send-button', 'speak-button', 'retake-button']) {
+            $(id).classList.toggle('opacity-50', value);
+        }
+    }
+    function setTab(name) {
+        const vocabulary = name === 'vocabulary';
+        $('vocab-panel').classList.toggle('hidden', !vocabulary);
+        $('grammar-panel').classList.toggle('hidden', vocabulary);
+        for (const [id, selected] of [['vocab-tab', vocabulary], ['grammar-tab', !vocabulary]]) {
+            $(id).className = selected ? 'rounded-lg bg-teal-400 px-3 py-2 text-sm font-semibold text-slate-950' : 'rounded-lg bg-slate-800 px-3 py-2 text-sm text-slate-300';
+        }
+    }
+    function showConversation() {
+        $('preparation').classList.add('hidden');
+        $('conversation').classList.remove('hidden');
+        $('reflection').classList.add('hidden');
+
+        // Start at the top of the conversation
+        // $('conversation').scrollIntoView({
+        //     behavior: 'smooth',
+        //     block: 'start'
+        // });
+        $('persona-image').scrollIntoView({
+            behavior: 'smooth',
+            block: 'start'
+        });
+    }
+    function showReflection(feedback, nextId, unlocked = false, adventureCompleted = false) {
+        finished = true;
+        nextSceneId = nextId ?? null;
+        stopAudio();
+        $('preparation').classList.add('hidden');
+        $('conversation').classList.remove('hidden');
+        $('message-form').classList.add('hidden');
+        $('closed-note').classList.remove('hidden');
+        $('scene-progress').textContent = '✓ Completed · Read-only';
+        $('reflection').classList.remove('hidden');
+        $('feedback-message').textContent = safeText(feedback?.summary ?? feedback?.message, 'You completed this scene.');
+        $('goal-status').textContent = feedback?.goal_achieved === false ? 'Not yet' : '✓ Achieved';
+        const level = safeText(feedback?.estimated_CEFR_level ?? feedback?.cefr_level, 'Not estimated');
+        $('estimated-level').textContent = /^(A1|A2|B1|B2|C1|C2)$/.test(level) ? level : 'Not estimated';
+        $('unlock-label').textContent = adventureCompleted ? 'Adventure status' : 'Next scene';
+         $('unlock-status').textContent = adventureCompleted ? '🏆 Adventure complete!' : nextId && unlocked ? '🔓 Unlocked' : nextId ? 'Not yet unlocked' : 'Final scene';
+         const adventureEvaluationButton = $('adventure-evaluation-button');
+         adventureEvaluationButton.classList.toggle('hidden', !adventureCompleted);
+         adventureEvaluationButton.href = adventureId ? `/adventure_evaluation/${encodeURIComponent(adventureId)}` : '#';
+        console.debug("[LinguAdventure] Scene completion UI", {nextId, unlocked, finished});
+        fillLines($('words-used'), feedback?.words_used, 'Not available yet.');
+        fillLines($('phrases-well'), feedback?.phrases_well, 'Not available yet.');
+        fillLines($('phrases-improve'), feedback?.phrases_to_improve, 'Not available yet.');
+        fillLines($('grammar-tips'), feedback?.grammar_tips, 'Not available yet.');
+        $('practice-next').textContent = safeText(feedback?.practice_next, 'Review your corrections before your next scene.');
+        const next = $('next-scene-button');
+        next.classList.toggle('hidden', adventureCompleted || !(nextId && unlocked));
+        next.onclick = () => {
+            if (!nextSceneId) return;
+            const target = `/play_scene/${encodeURIComponent(adventureId)}/${encodeURIComponent(nextSceneId)}`;
+            console.debug('[LinguAdventure] Navigating to next scene:', target);
+            window.location.href = target;
+        };
+        $('reflection').scrollIntoView({behavior:'smooth', block:'start'});
+    }
+
+    function resetForAttempt(id) {
+        attemptId = id;
+        finished = false;
+        nextSceneId = null;
+        stopAudio();
+        cancelSpeech();
+        $('transcript').replaceChildren();
+        $('message-input').value = '';
+        $('message-form').classList.remove('hidden');
+        $('closed-note').classList.add('hidden');
+        $('reflection').classList.add('hidden');
+        $('scene-progress').textContent = 'Conversation in progress';
+        $('attempt-label').textContent = id != null ? `· Attempt ${id}` : '';
+        $('conversation').classList.remove('hidden');
+        $('preparation').classList.add('hidden');
+    }
+
+    async function startNewAttempt() {
+        if (busy || paused) return;
+        if (!window.confirm('Start a new attempt? Your completed attempt remains saved, but this page will show a fresh conversation.')) return;
+        setBusy(true);
+        try {
+            const response = await fetch(`${API_URL}/attempts`, {method:'POST', headers:{'Accept':'application/json'}});
+            if (!response.ok) throw new Error(`HTTP ${response.status}: ${(await response.text()).slice(0,180)}`);
+            const result = await response.json();
+            if (result.attempt_id == null) throw new Error('Backend did not return attempt_id.');
+            resetForAttempt(result.attempt_id);
+            if (result.persona_turn) appendTurn(result.persona_turn, 'persona', true);
+            $('conversation').scrollIntoView({behavior:'smooth',block:'start'});
+        } catch (error) { notify(`Could not start a new attempt: ${error.message}`, true); }
+        finally { setBusy(false); }
+    }
+
+    async function loadScene() {
+        $('loading').classList.remove('hidden');
+        $('error-state').classList.add('hidden');
+        $('player').classList.add('hidden');
+        try {
+            if (!API_URL) throw new Error('Expected a page URL such as /play_scene/2/3.');
+            const response = await fetch(API_URL, {headers: {'Accept': 'application/json'}});
+            if (!response.ok) throw new Error(`HTTP ${response.status}: ${(await response.text()).slice(0, 180)}`);
+            const data = await response.json();
+            context = data.scene ?? data;
+            speechLanguage = getSpeechLanguage(
+                context.language_code ?? data.adventure?.language_code ?? data.language_code ??
+                context.language ?? data.adventure?.language ?? data.language
+            );
+            const persona = data.persona ?? context.persona ?? {};
+            context.persona = persona;
+            $('adventure-title').textContent = safeText(data.adventure?.title ?? data.adventure_title, 'Your adventure');
+            $('scene-title').textContent = safeText(context.title, 'Your next scene');
+            $('scene-location').textContent = safeText(context.location);
+            $('scene-position').textContent = context.scene_order_nr != null ? `Scene ${context.scene_order_nr}` : '';
+            $('scene-intro').textContent = safeText(context.intro ?? context.situation, 'A new encounter awaits you.');
+            $('scene-goal').textContent = safeText(context.goal, 'Speak with the person you meet and discover what happens next.');
+            $('live-goal').textContent = $('scene-goal').textContent;
+            fillLines($('prep-vocabulary'), context.vocabulary, 'No vocabulary tips for this scene.');
+            fillLines($('vocab-panel'), context.vocabulary, 'No vocabulary tips for this scene.');
+            fillLines($('prep-grammar'), context.grammar, 'No grammar tips for this scene.');
+            fillLines($('grammar-panel'), context.grammar, 'No grammar tips for this scene.');
+            $('persona-name').textContent = safeText(persona.name ?? data.persona_name, 'Your conversation partner');
+            $('persona-role').textContent = safeText(persona.role ?? persona.description, '');
+            const portrait = persona.image_url ?? persona.portrait_url ?? persona.image_path ?? null;
+            $('persona-image').classList.toggle('hidden', !portrait);
+            $('persona-placeholder').classList.toggle('hidden', !!portrait);
+            if (portrait) $('persona-image').src = portrait;
+            $('transcript').replaceChildren();
+            attemptId = data.attempt_id ?? null;
+            $('attempt-label').textContent = data.attempt_number != null ? `· Attempt ${data.attempt_number}` : '';
+            const turns = Array.isArray(data.turns) ? data.turns : [];
+            turns.forEach((turn) => appendTurn(turn, turn.role, false));
+            $('message-input').value = '';
+            $('loading').classList.add('hidden');
+            $('player').classList.remove('hidden');
+            if (data.can_play === false) throw new Error('This scene is locked. Complete the preceding scene first.');
+            console.debug('[LinguAdventure] Loaded scene:', {can_play: data.can_play, scene_completed: data.scene_completed, adventure_completed: data.adventure_completed, next_scene_id: data.next_scene_id, next_scene_unlocked: data.next_scene_unlocked});
+            if (data.scene_completed === true) showReflection(data.feedback, data.next_scene_id, data.next_scene_unlocked === true, data.adventure_completed === true);
+            else if (data.attempt_id != null) showConversation();
+        } catch (error) {
+            $('loading').classList.add('hidden');
+            $('error-state').classList.remove('hidden');
+            $('error-message').textContent = error.message;
+        }
+    }
+    async function sendTurn(payload) {
+        if (busy || finished || paused || recognition) return;
+        setBusy(true);
+        try {
+            const response = await fetch(API_URL, {
+                method: 'PUT', headers: {'Content-Type': 'application/json', 'Accept': 'application/json'}, body: JSON.stringify(payload)
+            });
+            if (!response.ok) throw new Error(`HTTP ${response.status}: ${(await response.text()).slice(0, 180)}`);
+            const result = await response.json();
+            console.debug('[LinguAdventure] Turn response:', {scene_completed: result.scene_completed, adventure_completed: result.adventure_completed, next_scene_id: result.next_scene_id, next_scene_unlocked: result.next_scene_unlocked});
+            if (result.student_turn) appendTurn(result.student_turn, 'student');
+            else appendTurn({role: 'student', text: payload.message}, 'student');
+            if (result.persona_turn) appendTurn(result.persona_turn, 'persona', true);
+            else if (result.persona_message || result.response) appendTurn({role: 'persona', text: result.persona_message ?? result.response, audio_url: result.audio_url}, 'persona', true);
+            $('message-input').value = '';
+            if (SpeechRecognition) $('speech-status').textContent = '';
+            if (result.scene_completed === true) {
+                showReflection(result.feedback, result.next_scene_id, result.next_scene_unlocked === true, result.adventure_completed === true);
+            }
+        } catch (error) {
+            notify(`Could not send your message: ${error.message}`, true);
+        } finally {
+            setBusy(false);
+        }
+    }
+    function getSpeechLanguage(language) {
+        const locales = {
+            portuguese: 'pt-PT', italian: 'it-IT', german: 'de-DE',
+            english: 'en', spanish: 'es-ES', french: 'fr-FR', dutch: 'nl-NL'
+        };
+        const value = typeof language === 'string' ? language.trim() : '';
+        const locale = locales[value.toLowerCase()] ?? value;
+        return /^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/i.test(locale)
+            ? locale : navigator.language;
+    }
+
+    function updateSpeechControls() {
+        $('speak-button').disabled = busy || !!recognition || !SpeechRecognition;
+        $('stop-speak-button').classList.toggle('hidden', !recognition);
+        $('stop-speak-button').disabled = !recognition;
+        $('send-button').disabled = busy || !!recognition;
+    }
+
+    function cancelSpeech() {
+        const current = recognition;
+        recognition = null;
+        if (current) current.abort();
+        if (SpeechRecognition) $('speech-status').textContent = '';
+        updateSpeechControls();
+    }
+
+    function startSpeech() {
+        if (!SpeechRecognition || busy || finished || paused || recognition) return;
+        const current = new SpeechRecognition();
+        current.lang = speechLanguage;
+        current.continuous = false;
+        current.interimResults = false;
+        const status = $('speech-status');
+        const input = $('message-input');
+        recognition = current;
+        status.textContent = 'Listening…';
+        updateSpeechControls();
+
+        current.onresult = (event) => {
+            if (recognition !== current) return;
+            const text = Array.from(event.results)
+                .filter((result) => result.isFinal)
+                .map((result) => result[0].transcript.trim())
+                .filter(Boolean)
+                .join(' ');
+            if (!text) return;
+            input.value = [input.value.trimEnd(), text].filter(Boolean).join(' ');
+            status.textContent = 'Check or edit the text, then send your message.';
+        };
+        current.onerror = (event) => {
+            if (recognition !== current) return;
+            const messages = {
+                'not-allowed': 'Microphone access was denied.',
+                'audio-capture': 'The browser could not access a microphone.',
+                'no-speech': 'No speech detected. Click Speak to try again.',
+                'network': 'The speech recognition service could not be reached.',
+                'language-not-supported': 'Speech recognition is unavailable for this language.'
+            };
+            status.textContent = messages[event.error] ?? 'Speech recognition failed. You can try again or type your message.';
+        };
+        current.onend = () => {
+            if (recognition !== current) return;
+            recognition = null;
+            updateSpeechControls();
+            if (status.textContent === 'Listening…' || status.textContent === 'Finishing…') {
+                status.textContent = 'No speech detected. Click Speak to try again.';
+            }
+        };
+
+        try {
+            current.start();
+        } catch {
+            recognition = null;
+            updateSpeechControls();
+            status.textContent = 'Could not start speech recognition. You can type your message.';
+        }
+    }
+
+    $('retry-button').addEventListener('click', loadScene);
+    $('enter-scene').addEventListener('click', showConversation);
+    $('tips-toggle').addEventListener('click', () => {
+        const open = $('tips-content').classList.contains('hidden');
+        $('tips-content').classList.toggle('hidden', !open);
+        $('tips-toggle').setAttribute('aria-expanded', String(open));
+        $('tips-arrow').textContent = open ? '⌃' : '⌄';
+    });
+    $('vocab-tab').addEventListener('click', () => setTab('vocabulary'));
+    $('grammar-tab').addEventListener('click', () => setTab('grammar'));
+
+    chatInput.addEventListener("keydown", function(event) {
+    if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+        event.preventDefault();
+        document.getElementById("message-form").requestSubmit();
+    }
+    });
+    $('message-form').addEventListener('submit', (event) => {
+        event.preventDefault();
+        const text = $('message-input').value.trim();
+        if (text) sendTurn({message: text});
+    });
+    $('speak-button').addEventListener('click', startSpeech);
+    $('stop-speak-button').addEventListener('click', () => {
+        if (!recognition) return;
+        $('stop-speak-button').disabled = true;
+        $('speech-status').textContent = 'Finishing…';
+        recognition.stop();
+    });
+    if (!SpeechRecognition) {
+        $('speak-button').hidden = true;
+        $('speech-status').textContent = 'Speech input is unavailable in this browser.';
+    }
+    updateSpeechControls();
+    function openLeaveDialog() {
+        if (busy) { notify('Please wait for the current response before leaving.', true); return; }
+        if (recognition) cancelSpeech();
+        $('leave-dialog').showModal();
+    }
+    function resumeScene() {
+        paused = false;
+        $('paused-overlay').classList.add('hidden');
+        $('paused-overlay').classList.remove('flex');
+        $('pause-button').textContent = '⏸ Pause';
+    }
+    $('pause-button').addEventListener('click', () => {
+        if (busy || finished) return;
+        if (recognition) cancelSpeech();
+        stopAudio();
+        paused = true;
+        $('paused-overlay').classList.remove('hidden');
+        $('paused-overlay').classList.add('flex');
+        $('pause-button').textContent = '▶ Resume';
+    });
+    $('resume-button').addEventListener('click', resumeScene);
+    $('paused-leave-button').addEventListener('click', openLeaveDialog);
+    $('scenes-link').addEventListener('click', (event) => {
+        if (finished) return;
+        event.preventDefault();
+        openLeaveDialog();
+    });
+    $('home-link').addEventListener('click', (event) => {
+        if (finished) return;
+        event.preventDefault();
+        openLeaveDialog();
+    });
+    $('stay-button').addEventListener('click', () => $('leave-dialog').close());
+    $('leave-button').addEventListener('click', () => { window.location.href = SCENES_URL; });
+    $('retake-button').addEventListener('click', startNewAttempt);
+    $('review-button').addEventListener('click', () => $('transcript').scrollIntoView({behavior:'smooth',block:'start'}));
+    window.addEventListener('pagehide', () => {
+        stopAudio();
+        if (recognition) cancelSpeech();
+    });
+    loadScene();
+})();
+</script>
+</body>
+</html>

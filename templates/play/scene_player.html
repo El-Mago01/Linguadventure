@@ -111,19 +111,10 @@
                             <textarea id="message-input" rows="3" class="w-full rounded-xl border border-white/20 bg-slate-900 px-4 py-3 text-white outline-none focus:border-teal-400" placeholder="Speak or type what you want to say…">
                             </textarea>
                             <div class="flex flex-wrap items-center gap-2">
-                                <button id="record-button" type="button" class="rounded-xl border border-teal-400/40 px-4 py-2.5 font-semibold text-teal-300 hover:bg-teal-400/10">🎙 Record</button>
-                                <button id="stop-record-button" type="button" class="hidden rounded-xl border border-rose-400/40 px-4 py-2.5 font-semibold text-rose-300">■ Stop</button>
+                                <button id="speak-button" type="button" class="rounded-xl border border-teal-400/40 px-4 py-2.5 font-semibold text-teal-300 hover:bg-teal-400/10">🎙 Speak</button>
+                                <button id="stop-speak-button" type="button" class="hidden rounded-xl border border-rose-400/40 px-4 py-2.5 font-semibold text-rose-300">■ Stop</button>
                                 <button id="send-button" type="submit" class="rounded-xl bg-teal-400 px-5 py-2.5 font-bold text-slate-950 hover:bg-teal-300">Send message →</button>
-                                <span id="recording-status" role="status" class="text-xs text-slate-400"></span>
-                            </div>
-                            <div id="recording-review" class="hidden rounded-xl border border-white/10 bg-slate-900 p-3">
-                                <p class="mb-2 text-xs text-slate-400">Review your recording before sending</p>
-                                <audio id="recorded-audio" controls class="w-full"></audio>
-                                <div class="mt-3 flex flex-wrap gap-2">
-                                    <button id="send-recording" type="button" class="rounded-lg bg-teal-400 px-4 py-2 text-sm font-semibold text-slate-950">Send voice message</button>
-                                    <button id="discard-recording" type="button" class="rounded-lg border border-white/20 px-4 py-2 text-sm">Discard</button>
-                                </div>
-                                <p class="mt-2 text-xs text-slate-500">The backend will transcribe the recording; the recognized words will appear in the transcript. Voice and text use the same conversation.</p>
+                                <span id="speech-status" role="status" class="text-xs text-slate-400"></span>
                             </div>
                         </form>
                     </div>
@@ -203,7 +194,7 @@
     'use strict';
     // Flask HTML route: GET /play_scene/<adventure_id>/<scene_id>
     // JSON API: GET /api/play_scene/<adventure_id>/<scene_id>
-    // JSON API: PUT /api/play_scene/<adventure_id>/<scene_id> for text or voice turns
+    // JSON API: PUT /api/play_scene/<adventure_id>/<scene_id> for text turns
     // Proposed API contract (backend implementation required):
     // GET /api/play_scene/<adventure_id>/<scene_id> includes latest completed attempt if no active attempt.
     // POST /api/play_scene/<adventure_id>/<scene_id>/attempts creates a NEW attempt.
@@ -225,11 +216,9 @@
 
     let context = null;
     let busy = false;
-    let recorder = null;
-    let mediaStream = null;
-    let chunks = [];
-    let recordedBlob = null;
-    let recordingUrl = null;
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    let speechLanguage = navigator.language;
+    let recognition = null;
     let activeAudio = null;
     let finished = false;
     let attemptId = null;
@@ -313,11 +302,9 @@
     function setBusy(value) {
         busy = value;
         $('busy-indicator').classList.toggle('hidden', !value);
-        $('send-button').disabled = value;
-        $('record-button').disabled = value;
-        $('send-recording').disabled = value;
+        updateSpeechControls();
         $('retake-button').disabled = value;
-        for (const id of ['send-button', 'record-button', 'send-recording', 'retake-button']) {
+        for (const id of ['send-button', 'speak-button', 'retake-button']) {
             $(id).classList.toggle('opacity-50', value);
         }
     }
@@ -385,7 +372,7 @@
         finished = false;
         nextSceneId = null;
         stopAudio();
-        clearRecording();
+        cancelSpeech();
         $('transcript').replaceChildren();
         $('message-input').value = '';
         $('message-form').classList.remove('hidden');
@@ -423,6 +410,10 @@
             if (!response.ok) throw new Error(`HTTP ${response.status}: ${(await response.text()).slice(0, 180)}`);
             const data = await response.json();
             context = data.scene ?? data;
+            speechLanguage = getSpeechLanguage(
+                context.language_code ?? data.adventure?.language_code ?? data.language_code ??
+                context.language ?? data.adventure?.language ?? data.language
+            );
             const persona = data.persona ?? context.persona ?? {};
             context.persona = persona;
             $('adventure-title').textContent = safeText(data.adventure?.title ?? data.adventure_title, 'Your adventure');
@@ -460,22 +451,22 @@
             $('error-message').textContent = error.message;
         }
     }
-    async function sendTurn(payload, voice = false) {
-        if (busy || finished || paused) return;
+    async function sendTurn(payload) {
+        if (busy || finished || paused || recognition) return;
         setBusy(true);
         try {
-            const response = await fetch(API_URL, voice ? {method: 'PUT', body: payload} : {
+            const response = await fetch(API_URL, {
                 method: 'PUT', headers: {'Content-Type': 'application/json', 'Accept': 'application/json'}, body: JSON.stringify(payload)
             });
             if (!response.ok) throw new Error(`HTTP ${response.status}: ${(await response.text()).slice(0, 180)}`);
             const result = await response.json();
             console.debug('[LinguAdventure] Turn response:', {scene_completed: result.scene_completed, adventure_completed: result.adventure_completed, next_scene_id: result.next_scene_id, next_scene_unlocked: result.next_scene_unlocked});
             if (result.student_turn) appendTurn(result.student_turn, 'student');
-            else if (!voice) appendTurn({role: 'student', text: payload.message}, 'student');
+            else appendTurn({role: 'student', text: payload.message}, 'student');
             if (result.persona_turn) appendTurn(result.persona_turn, 'persona', true);
             else if (result.persona_message || result.response) appendTurn({role: 'persona', text: result.persona_message ?? result.response, audio_url: result.audio_url}, 'persona', true);
-            if (!voice) { $('message-input').value = ''; }
-            else clearRecording();
+            $('message-input').value = '';
+            if (SpeechRecognition) $('speech-status').textContent = '';
             if (result.scene_completed === true) {
                 showReflection(result.feedback, result.next_scene_id, result.next_scene_unlocked === true, result.adventure_completed === true);
             }
@@ -485,52 +476,84 @@
             setBusy(false);
         }
     }
-    function stopRecording() {
-        if (recorder?.state === 'recording') recorder.stop();
+    function getSpeechLanguage(language) {
+        const locales = {
+            portuguese: 'pt-PT', italian: 'it-IT', german: 'de-DE',
+            english: 'en', spanish: 'es-ES', french: 'fr-FR', dutch: 'nl-NL'
+        };
+        const value = typeof language === 'string' ? language.trim() : '';
+        const locale = locales[value.toLowerCase()] ?? value;
+        return /^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/i.test(locale)
+            ? locale : navigator.language;
     }
-    function clearRecording() {
-        recordedBlob = null;
-        if (recordingUrl) URL.revokeObjectURL(recordingUrl);
-        recordingUrl = null;
-        $('recorded-audio').removeAttribute('src');
-        $('recording-review').classList.add('hidden');
+
+    function updateSpeechControls() {
+        $('speak-button').disabled = busy || !!recognition || !SpeechRecognition;
+        $('stop-speak-button').classList.toggle('hidden', !recognition);
+        $('stop-speak-button').disabled = !recognition;
+        $('send-button').disabled = busy || !!recognition;
     }
-    async function startRecording() {
-        if (busy || paused || recorder?.state === 'recording') return;
-        if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
-            notify('Microphone recording is not supported by this browser.', true);
-            return;
-        }
-        try {
-            clearRecording();
-            mediaStream = await navigator.mediaDevices.getUserMedia({audio: true});
-            const mimeType = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/webm'].find((type) => MediaRecorder.isTypeSupported(type));
-            recorder = new MediaRecorder(mediaStream, mimeType ? {mimeType} : undefined);
-            chunks = [];
-            recorder.ondataavailable = (event) => { if (event.data.size) chunks.push(event.data); };
-            recorder.onstop = () => {
-                recordedBlob = new Blob(chunks, {type: recorder.mimeType || 'audio/webm'});
-                mediaStream?.getTracks().forEach((track) => track.stop());
-                mediaStream = null;
-                $('record-button').classList.remove('hidden');
-                $('stop-record-button').classList.add('hidden');
-                $('recording-status').textContent = '';
-                if (recordedBlob.size) {
-                    recordingUrl = URL.createObjectURL(recordedBlob);
-                    $('recorded-audio').src = recordingUrl;
-                    $('recording-review').classList.remove('hidden');
-                }
+
+    function cancelSpeech() {
+        const current = recognition;
+        recognition = null;
+        if (current) current.abort();
+        if (SpeechRecognition) $('speech-status').textContent = '';
+        updateSpeechControls();
+    }
+
+    function startSpeech() {
+        if (!SpeechRecognition || busy || finished || paused || recognition) return;
+        const current = new SpeechRecognition();
+        current.lang = speechLanguage;
+        current.continuous = false;
+        current.interimResults = false;
+        const status = $('speech-status');
+        const input = $('message-input');
+        recognition = current;
+        status.textContent = 'Listening…';
+        updateSpeechControls();
+
+        current.onresult = (event) => {
+            if (recognition !== current) return;
+            const text = Array.from(event.results)
+                .filter((result) => result.isFinal)
+                .map((result) => result[0].transcript.trim())
+                .filter(Boolean)
+                .join(' ');
+            if (!text) return;
+            input.value = [input.value.trimEnd(), text].filter(Boolean).join(' ');
+            status.textContent = 'Check or edit the text, then send your message.';
+        };
+        current.onerror = (event) => {
+            if (recognition !== current) return;
+            const messages = {
+                'not-allowed': 'Microphone access was denied.',
+                'audio-capture': 'The browser could not access a microphone.',
+                'no-speech': 'No speech detected. Click Speak to try again.',
+                'network': 'The speech recognition service could not be reached.',
+                'language-not-supported': 'Speech recognition is unavailable for this language.'
             };
-            recorder.start();
-            $('record-button').classList.add('hidden');
-            $('stop-record-button').classList.remove('hidden');
-            $('recording-status').textContent = '● Recording…';
-        } catch (error) {
-            mediaStream?.getTracks().forEach((track) => track.stop());
-            mediaStream = null;
-            notify(`Microphone unavailable: ${error.message}`, true);
+            status.textContent = messages[event.error] ?? 'Speech recognition failed. You can try again or type your message.';
+        };
+        current.onend = () => {
+            if (recognition !== current) return;
+            recognition = null;
+            updateSpeechControls();
+            if (status.textContent === 'Listening…' || status.textContent === 'Finishing…') {
+                status.textContent = 'No speech detected. Click Speak to try again.';
+            }
+        };
+
+        try {
+            current.start();
+        } catch {
+            recognition = null;
+            updateSpeechControls();
+            status.textContent = 'Could not start speech recognition. You can type your message.';
         }
     }
+
     $('retry-button').addEventListener('click', loadScene);
     $('enter-scene').addEventListener('click', showConversation);
     $('tips-toggle').addEventListener('click', () => {
@@ -553,18 +576,21 @@
         const text = $('message-input').value.trim();
         if (text) sendTurn({message: text});
     });
-    $('record-button').addEventListener('click', startRecording);
-    $('stop-record-button').addEventListener('click', stopRecording);
-    $('discard-recording').addEventListener('click', clearRecording);
-    $('send-recording').addEventListener('click', () => {
-        if (!recordedBlob) return;
-        const data = new FormData();
-
-        data.append('audio', recordedBlob, recordedBlob.type.includes('mp4') ? 'speech.mp4' : 'speech.webm');
-        sendTurn(data, true);
+    $('speak-button').addEventListener('click', startSpeech);
+    $('stop-speak-button').addEventListener('click', () => {
+        if (!recognition) return;
+        $('stop-speak-button').disabled = true;
+        $('speech-status').textContent = 'Finishing…';
+        recognition.stop();
     });
+    if (!SpeechRecognition) {
+        $('speak-button').hidden = true;
+        $('speech-status').textContent = 'Speech input is unavailable in this browser.';
+    }
+    updateSpeechControls();
     function openLeaveDialog() {
         if (busy) { notify('Please wait for the current response before leaving.', true); return; }
+        if (recognition) cancelSpeech();
         $('leave-dialog').showModal();
     }
     function resumeScene() {
@@ -575,7 +601,7 @@
     }
     $('pause-button').addEventListener('click', () => {
         if (busy || finished) return;
-        if (recorder?.state === 'recording') stopRecording();
+        if (recognition) cancelSpeech();
         stopAudio();
         paused = true;
         $('paused-overlay').classList.remove('hidden');
@@ -600,8 +626,7 @@
     $('review-button').addEventListener('click', () => $('transcript').scrollIntoView({behavior:'smooth',block:'start'}));
     window.addEventListener('pagehide', () => {
         stopAudio();
-        mediaStream?.getTracks().forEach((track) => track.stop());
-        if (recordingUrl) URL.revokeObjectURL(recordingUrl);
+        if (recognition) cancelSpeech();
     });
     loadScene();
 })();

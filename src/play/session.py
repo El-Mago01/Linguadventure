@@ -29,10 +29,10 @@ TRACE_PROJECT = "LinguAdventure"
 api_key = os.environ.get("OPENAI_API_KEY")
 MAX_CYCLE = 15
 
-# llm=init_chat_model(model="gpt-4o-mini", temperature=0.4)
+llm=init_chat_model(model="gpt-4o-mini", temperature=0.4)
 # llm=init_chat_model(model="gpt-4.1-mini", temperature=0.4)
 
-llm=init_chat_model(model="gpt-5-mini", temperature=0.3)
+# llm=init_chat_model(model="gpt-5-mini", temperature=0.3)
 REQUIRED = [
     "LANGFUSE_PUBLIC_KEY",
     "LANGFUSE_SECRET_KEY",

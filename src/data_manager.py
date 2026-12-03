@@ -8,6 +8,7 @@ of these requests by using the partners models and movie_data_fetcher.
 
 import logging
 from src.models import Adventure, Student, Student_Adventure, Persona, Session, db, login_manager
+from src.errors import StudentStorageError, AdventureStorageError
 #Note, seems both db and login_manager are not used. However, they are forwarded to app.py. Do not remove!
 from src.site_landing.data_manager import StudentDataManager
 from src.adventures.data_manager import AdventureDataManager, PersonaDataManager

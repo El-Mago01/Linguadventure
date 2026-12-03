@@ -2,6 +2,8 @@ from openai import OpenAI
 
 from languages import get_language
 
+MODEL = "gpt-transcribe"
+# MODEL = "gpt-audio-1.5"
 
 class OpenAITranscriber:
     def __init__(self, client=None):
@@ -16,7 +18,7 @@ class OpenAITranscriber:
         with audio_path.open("rb") as audio_file:
             result = client.audio.transcriptions.create(
                 file=audio_file,
-                model="gpt-transcribe",
+                model=MODEL,
                 languages=[language_config["iso_code"]],
                 prompt=language_config["literal_prompt"],
                 response_format="json",

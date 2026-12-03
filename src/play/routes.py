@@ -25,11 +25,19 @@ play = Blueprint("play", __name__)
 @play.route("/api/all_adventures", methods=["GET"])
 @login_required
 def all_adventures():
+    """
+    Fetch all the adventures
+    :return:
+    """
+    print("GET /api/all_adventures")
     if not current_user.is_active:
         return jsonify({"id": -1,
                         "message": "User not active."
                         }), 404
     all_the_adventures = dm.get_all_adventures()
+    print("====================================================================")
+    print("Answer to the api call for /api/play_scene/<int:adventure_id>/<int:scene_id>:")
+    print(json.dumps(all_the_adventures, indent=4))
     return jsonify(all_the_adventures)
 
 
@@ -54,6 +62,7 @@ def all_student_adventures():
     }
     :return:
     """
+    print("GET /api/student_adventures")
     if not current_user.is_active:
 
         return jsonify({"id": -1,
@@ -104,7 +113,9 @@ def all_student_adventures():
                             "message": f"Mandatory fields for displaying the adventure not found: {message}"
                             }), 404
         all_adventures_for_student.append(student_adventure_session_evaluation)
-    print(f"These are the student_adventures: {json.dumps(student_adventures, indent=2)}")
+    print("====================================================================")
+    print("Answer to the api call for /api/play_scene/<int:adventure_id>/<int:scene_id>:")
+    print(f"These are the student_adventures: {json.dumps(student_adventures, indent=4)}")
     return jsonify(all_adventures_for_student)
 
 
@@ -130,6 +141,8 @@ def start_adventure(adventure_id:int):
     4. set the values for fields "completed" and "unlocked. These fields are used for the FE to determine which
        scenes are available for the student.
     """
+    print("GET: /start_adventure/<int:adventure_id>")
+
     if not current_user.is_active:
         flash("Can't roll the adventure. Student is not active", "login_error")
         return redirect(url_for("site_landing.login"))
@@ -139,8 +152,9 @@ def start_adventure(adventure_id:int):
         flash(f"Can not reserve the adventure for this student. {reason}", "error")
         return redirect(url_for("site_landing.student_home"))
 
-    if not isinstance(this_student_adventure, dict):
+    if not isinstance(this_student_adventure, list):
         flash(f"Can not reserve the adventure for this student. Reason: wrong type received: {type(this_student_adventure)}")
+        return redirect(url_for("site_landing.student_home"))
 
     student_adventure_data, result = dm.get_full_student_adventure_data(adventure_id, current_user.student_id)
 
@@ -148,9 +162,11 @@ def start_adventure(adventure_id:int):
     if student_adventure_data is None or len(student_adventure_data) < 1:
         flash(f"Can not retrieve the adventure status for this student. {result}", "error")
         return redirect(url_for("site_landing.student_home"))
+
     if "scenes" not in student_adventure_data:
         flash(f"Can not retrieve the scenes status for this student. {result}", "error")
         return redirect(url_for("site_landing.student_home"))
+
     scenes = student_adventure_data["scenes"]
     for index in range(len(scenes)):
         scene_id = scenes[index].get("scene_id",-1)
@@ -179,6 +195,7 @@ def play_scene(adventure_id: int, scene_id: int):
     :param scene_id:
     :return:
     """
+    print("GET /play_scene/<int:adventure_id>/<int:scene_id>")
     if not current_user.is_active:
         flash("You need to be logged in to play a scene.", "error")
         return redirect(url_for("site_landing.login"))
@@ -232,11 +249,12 @@ def scene_execution(adventure_id:int, scene_id:int):
       }
     }
     """
+    print("GET: /api/play_scene/<int:adventure_id>/<int:scene_id>/")
+
     if not current_user.is_active:
         return jsonify({
             "message": "You need to be logged in to play a scene"
         }), 403
-
     print(f"adventure_id: {adventure_id}, type: {type(adventure_id)} scene_id: {scene_id}, type: {type(scene_id)}")
     adventure_info, result = dm.get_full_student_adventure_data(adventure_id, current_user.student_id)
     if adventure_info is None or len(adventure_info) < 1:
@@ -267,9 +285,14 @@ def scene_execution(adventure_id:int, scene_id:int):
         },
         "scene": this_scene,
         "can_play": can_play,
-        "persona": this_scene.get("persona", None)
+        "persona": this_scene.get("persona", None),
+        "language": adventure_info["language"]
     }
+    print("====================================================================")
+    print("Answer to the api call for /api/play_scene/<int:adventure_id>/<int:scene_id>:")
+    print(json.dumps(scene_info, indent=4))
     return jsonify(scene_info), 200
+
 
 def check_fields_in_state(state: State)-> tuple[bool, str]:
     """
@@ -277,7 +300,6 @@ def check_fields_in_state(state: State)-> tuple[bool, str]:
     :param state:
     :return:
     """
-
     if not "messages" in state:
         return False, "Could not derive messages information."
     if not isinstance(state["messages"], list):
@@ -324,7 +346,8 @@ def receive_chat(adventure_id:int, scene_id:int):
       "scene_finished": false
     }
     """
-    print("received_chat new message")
+    print("PUT: /api/play_scene/<int:adventure_id>/<int:scene_id>")
+
     if not current_user.is_active:
         return jsonify({
             "message": "You need to be logged in to play a scene."
@@ -452,11 +475,20 @@ def receive_chat(adventure_id:int, scene_id:int):
 
     print("====================================================================")
     print("Answer to the api call for /api/play_scene/adventure_id/scene_id:")
-    print(answer)
+    print(json.dumps(answer, indent=4))
     return jsonify(answer), 200
 
 @play.route("/adventure_evaluation/<int:adventure_id>/", methods=["GET"])
 def adventure_evaluation(adventure_id):
+    """
+    Enables the data collection to establish the view of the full adventure evaluation after the last
+    scene was completed successfully and the goal was achieved
+
+    :param adventure_id:
+    :return:
+    """
+    print("GET: /adventure_evaluation/<int:adventure_id>/")
+
     if not current_user.is_authenticated or not current_user.is_active:
         flash("Can't evaluate the adventure. Student is not active or authenticated", "login_error")
         return redirect(url_for('login'))
@@ -467,6 +499,12 @@ def adventure_evaluation(adventure_id):
 
 
 def split_field(field) -> list[str] | list[Any] | Response:
+    """
+    The field from the DB's can contain ';' to split strings, e.g. the phrases that the student placed
+    in the messages. This function split these string into parts and are returned as a list.
+    :param field:
+    :return:
+    """
     if isinstance(field, str):
         return field.split(';')
     if field is None:
@@ -484,6 +522,8 @@ def get_adventure_session_data(adventure_id):
     :param adventure_id:
     :return:
     """
+    print("GET: /api/adventure_evaluation/<int:adventure_id>/")
+
     if not current_user.is_authenticated or not current_user.is_active:
         return jsonify({
             "message": "Can't load the adventure data. Student is not active or authenticated"
@@ -524,11 +564,24 @@ def get_adventure_session_data(adventure_id):
     #     },
     #     "scenes": scenes,
     # }
-
+    print("====================================================================")
+    print("Answer to the api call for /api/adventure_evaluation/<int:adventure_id>/:")
+    print(adventure_session_data)
     return jsonify(adventure_session_data), 200
+
 
 @play.route("/api/learning_journey/", methods=["GET"])
 def learning_journey():
+    """
+    Calls for the data that enables an overview of all the adventures a user made. Here the student can find
+    answers to questions like:
+    What were the learning points of the various adventures accomplished?,
+    What do I need to do to get a higher score?
+    etc.
+    :return:
+    """
+    print("GET: /api/learning_journey/")
+
     if not current_user.is_authenticated or not current_user.is_active:
         return jsonify({"message" : "User not authenticated or active"})
 
@@ -549,8 +602,9 @@ def learning_journey():
     learning_journey_data, reason = fetch_learning_journey_data(adventures_data)
     if not learning_journey_data:
         return jsonify({"message": f"Could not fetch learning journey data. Reason {reason}"}), 500
-
-
+    print("====================================================================")
+    print("Answer to the api call for /api/learning_journey/:")
+    print(json.dumps(learning_journey_data, indent=2), 200)
     return jsonify(learning_journey_data), 200
     # A possible repl
     # fixed_reply = {
