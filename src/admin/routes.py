@@ -293,6 +293,8 @@ def create_persona():
         persona_data = request.get_json()
 
         persona, result = dm.create_persona(persona_data)
+        if persona is None:
+            return jsonify({"message": result}), 400
 
         return jsonify({
             "id": persona.persona_id,

@@ -1,7 +1,34 @@
 import base64
 from pathlib import Path
+from urllib.parse import urlparse
 from uuid import uuid4
 from flask import current_app, url_for
+
+
+def delete_saved_image(image_url: str, used_for: str = "Personas") -> None:
+    """Delete an application-managed image without accepting arbitrary paths."""
+
+    if not image_url:
+        return
+    location = "adventures" if used_for == "Adventures" else "personas"
+    static_url_path = (current_app.static_url_path or "/static").rstrip("/")
+    expected_prefix = f"{static_url_path}/images/{location}/"
+    image_path = urlparse(image_url).path
+    if not image_path.startswith(expected_prefix):
+        raise ValueError("Image is not stored in the managed image folder")
+
+    filename = image_path.removeprefix(expected_prefix)
+    if not filename or Path(filename).name != filename:
+        raise ValueError("Image path is invalid")
+
+    static_root = current_app.static_folder
+    if static_root is None:
+        raise RuntimeError("This Flask app has no static folder configured")
+    image_folder = (Path(static_root).resolve() / "images" / location).resolve()
+    file_path = (image_folder / filename).resolve()
+    if file_path.parent != image_folder:
+        raise ValueError("Image path leaves the managed image folder")
+    file_path.unlink(missing_ok=True)
 
 def save_as_image(image_data: str, used_for:str="Personas" ) -> str:
     """

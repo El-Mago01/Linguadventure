@@ -284,6 +284,14 @@ def scene_execution(adventure_id:int, scene_id:int):
             "message": f"Can not retrieve the scene information for this adventure. {result}"
         }), 403
     can_play = this_scene.get("can_play", False)
+    persona = dict(this_scene.get("persona") or {})
+    first_name = str(persona.get("first_name") or "").strip()
+    last_name = str(persona.get("last_name") or "").strip()
+    if first_name and last_name:
+        persona["name"] = f"{first_name} ({last_name})"
+    else:
+        persona["name"] = first_name or last_name
+    this_scene = {**this_scene, "persona": persona}
     scene_info = {
         "adventure" : {
             "adventure_id" : adventure_id,
@@ -291,7 +299,7 @@ def scene_execution(adventure_id:int, scene_id:int):
         },
         "scene": this_scene,
         "can_play": can_play,
-        "persona": this_scene.get("persona", None),
+        "persona": persona,
         "language": adventure_info["language"]
     }
     print("====================================================================")

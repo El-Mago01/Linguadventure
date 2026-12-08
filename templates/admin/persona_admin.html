@@ -68,20 +68,24 @@
                     <div id="personaEditor" class="hidden grid md:grid-cols-2 gap-5">
                         <div>
                             <label for="personaFirstName">First name *</label>
-                            <input class="field" id="personaFirstName" maxlength="120">
+                            <input class="field" id="personaFirstName" maxlength="100" required>
                         </div>
                         <div>
                             <label for="personaLastName">Last name *</label>
-                            <input class="field" id="personaLastName" maxlength="120">
+                            <input class="field" id="personaLastName" maxlength="100" required>
                         </div>
                         <div>
-                            <label for="personaAge">Age</label>
-                            <input class="field" id="personaAge" type="number" min="4" max="130">
+                            <label for="personaNationality">Nationality</label>
+                            <input class="field" id="personaNationality" maxlength="100">
+                        </div>
+                        <div>
+                            <label for="personaAge">Age *</label>
+                            <input class="field" id="personaAge" type="number" min="4" max="130" required>
                         </div>
                         <div>
                             <label for="personaGender"
                                    class="mb-2 block text-sm font-medium text-slate-300">
-                                Gender
+                                Gender *
                             </label>
 
                             <select
@@ -89,7 +93,7 @@
                                 class="w-full rounded-xl border border-white/10 bg-slate-900 px-4 py-3
                                        text-white outline-none transition
                                        focus:border-teal-400 focus:ring-2 focus:ring-teal-400/20">
-                                <option value="">— Not specified —</option>
+                                <option value="">— Select gender —</option>
                                 <option value="female">Female</option>
                                 <option value="male">Male</option>
                                 <option value="non_binary">Non-binary</option>
@@ -97,18 +101,18 @@
                             </select>
                         </div>
                         <div class="md:col-span-2">
-                            <label for="personaRole">Role</label>
-                            <input class="field" id="personaRole" placeholder="e.g. Café employee">
+                            <label for="personaRole">Role *</label>
+                            <input class="field" id="personaRole" placeholder="e.g. Café employee" required>
                         </div>
                         <div class="md:col-span-2">
-                            <label for="personaDescription">Character description</label>
-                            <textarea class="field" id="personaDescription" rows="5" placeholder="Personality, appearance, speaking style, background...">
+                            <label for="personaDescription">Character description *</label>
+                            <textarea class="field" id="personaDescription" rows="5" maxlength="400" required placeholder="Personality, appearance, speaking style, background...">
                             </textarea>
                         </div>
                         <div class="md:col-span-2">
                             <label for="personaPhoto">Photo</label>
-                            <input class="field" id="personaPhoto" type="file" accept="image/*">
-                            <p class="hint">Choose an image under 1 MB. The backend must support the photo field for it to persist.</p>
+                            <input class="field" id="personaPhoto" type="file" accept="image/jpeg,.jpg,.jpeg">
+                            <p class="hint">Choose a JPEG image under 1 MB.</p>
                             <img id="personaPreview" alt="Persona portrait" class="hidden mt-3 h-36 w-36 rounded-xl object-cover border border-slate-600">
                             <div>
                                 <button type="button" id="removePhotoBtn" class="btn btn-ghost mt-3 text-sm">Remove photo
@@ -136,6 +140,7 @@
         const fields = {
             personaFirstName: 'first_name',
             personaLastName: 'last_name',
+            personaNationality: 'nationality',
             personaAge: 'age',
             personaGender: 'gender',
             personaRole: 'role',
@@ -184,9 +189,9 @@
                 button.setAttribute('aria-current', String(active));
                 button.disabled = busy;
 
-                if (p.photo) {
+                if (p.image_url) {
                     const img = document.createElement('img');
-                    img.src = p.photo;
+                    img.src = p.image_url;
                     img.alt = '';
                     img.className = 'w-12 h-12 object-cover rounded-lg';
                     button.append(img);
@@ -225,11 +230,12 @@
                     el(id).value = p[key] ?? '';
                     el(id).disabled = busy;
                 }
-                el('personaPreview').classList.toggle('hidden', !p.photo);
-                if (p.photo) el('personaPreview').src = p.photo;
+                el('personaPreview').classList.toggle('hidden', !p.image_url);
+                if (p.image_url) el('personaPreview').src = p.image_url;
+                else el('personaPreview').removeAttribute('src');
                 el('personaPhoto').value = '';
                 el('personaPhoto').disabled = busy;
-                el('removePhotoBtn').disabled = busy || !p.photo;
+                el('removePhotoBtn').disabled = busy || !p.image_url;
             }
             el('savePersonaBtn').disabled = busy || !p;
             el('savePersonaBtn').classList.toggle('opacity-50', busy || !p);
@@ -258,8 +264,8 @@
             if (busy) return;
             capture();
             newPersona = {
-                first_name: '', last_name: '', age: '', gender: '',
-                role: '', description: '', photo: ''
+                first_name: '', last_name: '', nationality: '', age: '',
+                gender: '', role: '', description: '', image_url: ''
             };
             selectedId = null;
             render();
@@ -286,15 +292,17 @@
             const p = selectedPersona();
             const file = event.target.files?.[0];
             if (!p || !file) return;
-            if (!file.type.startsWith('image/') || file.size > 1024 * 1024) {
-                alert('Choose an image smaller than 1 MB.');
+            if (file.type !== 'image/jpeg' || file.size > 1024 * 1024) {
+                alert('Choose a JPEG image smaller than 1 MB.');
                 event.target.value = '';
                 return;
             }
             capture();
             const reader = new FileReader();
             reader.onload = () => {
-                p.photo = reader.result;
+                p.image_url = reader.result;
+                p._image_changed = true;
+                p._remove_image = false;
                 render();
             };
             reader.readAsDataURL(file);
@@ -304,7 +312,9 @@
             const p = selectedPersona();
             if (!p) return;
             capture();
-            p.photo = '';
+            p.image_url = '';
+            p._image_changed = true;
+            p._remove_image = true;
             render();
         });
 
@@ -313,21 +323,50 @@
             capture();
             const p = selectedPersona();
             if (!p) return;
-            if (!String(p.first_name ?? '').trim() || !String(p.last_name ?? '').trim()) {
-                el('status').textContent = 'Please enter a first and last name.';
+            const requiredTextFields = [
+                ['first_name', 'first name'],
+                ['last_name', 'last name'],
+                ['gender', 'gender'],
+                ['role', 'role'],
+                ['description', 'character description'],
+            ];
+            const missing = requiredTextFields.find(
+                ([field]) => !String(p[field] ?? '').trim()
+            );
+            const age = Number(p.age);
+            if (missing || !Number.isInteger(age) || age < 4 || age > 130) {
+                el('status').textContent = missing
+                    ? `Please enter the persona's ${missing[1]}.`
+                    : 'Please enter an age between 4 and 130.';
                 return;
             }
 
             const creating = !!newPersona;
             const url = creating ? API_CREATE : API_ITEM(p.persona_id);
-            console.log('Saving persona:', p, url);
+            const payload = {
+                first_name: String(p.first_name).trim(),
+                last_name: String(p.last_name).trim(),
+                nationality: String(p.nationality ?? '').trim(),
+                age,
+                gender: String(p.gender).trim(),
+                role: String(p.role).trim(),
+                description: String(p.description).trim(),
+            };
+            if (creating && p.image_url) {
+                payload.image_url = p.image_url;
+            } else if (!creating && p._remove_image) {
+                payload.remove_image = true;
+            } else if (!creating && p._image_changed && p.image_url) {
+                payload.image_url = p.image_url;
+            }
+            console.log('Saving persona:', payload, url);
             busy = true;
             render();
             try {
                 const response = await fetch(url, {
                     method: creating ? 'POST' : 'PUT',
                     headers: {'Content-Type': 'application/json'},
-                    body: JSON.stringify(p)
+                    body: JSON.stringify(payload)
                 });
                 if (!response.ok) {
                     throw new Error(`HTTP ${response.status} (${creating ? 'POST' : 'PUT'})`);
@@ -407,21 +446,27 @@
                 return;
             }
 
-            // Existing API requires first_name and last_name. Other missing fields are empty.
             const normalized = imported.map(p => ({
                 first_name: p.first_name ?? '',
                 last_name: p.last_name ?? '',
+                nationality: p.nationality ?? '',
                 age: p.age ?? '',
                 gender: p.gender ?? '',
                 role: p.role ?? '',
                 description: p.description ?? '',
-                photo: p.photo ?? ''
+                image_url: p.image_url ?? p.photo ?? ''
             }));
             const invalid = normalized.findIndex(p =>
-                !String(p.first_name).trim() || !String(p.last_name).trim()
+                !String(p.first_name).trim() ||
+                !String(p.last_name).trim() ||
+                !String(p.gender).trim() ||
+                !String(p.role).trim() ||
+                !String(p.description).trim() ||
+                !Number.isInteger(Number(p.age)) ||
+                Number(p.age) < 4 || Number(p.age) > 130
             );
             if (invalid !== -1) {
-                el('status').textContent = `Import cancelled: persona ${invalid + 1} has no first or last name (required by the current API).`;
+                el('status').textContent = `Import cancelled: persona ${invalid + 1} is missing required fields or has an invalid age.`;
                 return;
             }
             if (!confirm(`Import ${normalized.length} persona(s) as new SQLite records? Existing personas will not be replaced. Importing the same file twice creates duplicates.`)) return;
@@ -462,7 +507,18 @@
 
         el('exportBtn').addEventListener('click', () => {
             capture();
-            const blob = new Blob([JSON.stringify(personas, null, 4)],
+            const exportedPersonas = personas.map(p => ({
+                persona_id: p.persona_id,
+                first_name: p.first_name,
+                last_name: p.last_name,
+                nationality: p.nationality ?? '',
+                age: p.age,
+                gender: p.gender,
+                role: p.role,
+                description: p.description,
+                image_url: p.image_url ?? '',
+            }));
+            const blob = new Blob([JSON.stringify(exportedPersonas, null, 4)],
                 {type: 'application/json'});
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');

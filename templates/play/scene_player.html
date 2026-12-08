@@ -234,6 +234,14 @@
     function safeText(value, fallback = '') {
         return value == null || value === '' ? fallback : String(value);
     }
+    function personaDisplayName(persona = {}) {
+        const name = safeText(persona?.name).trim();
+        if (name) return name;
+        const firstName = safeText(persona?.first_name).trim();
+        const lastName = safeText(persona?.last_name).trim();
+        if (firstName && lastName) return `${firstName} (${lastName})`;
+        return firstName || lastName;
+    }
     function lines(value) {
         if (Array.isArray(value)) return value.map((x) => typeof x === 'string' ? x : safeText(x?.text ?? x?.term ?? JSON.stringify(x))).filter(Boolean);
         return safeText(value).split(/\n|,/).map((s) => s.trim()).filter(Boolean);
@@ -272,7 +280,10 @@
         bubble.className = `max-w-[90%] rounded-2xl px-4 py-3 ${student ? 'bg-teal-400/15 border border-teal-400/25' : 'bg-slate-800 border border-white/10'}`;
         const who = document.createElement('p');
         who.className = 'mb-1 text-xs font-semibold text-teal-300';
-        who.textContent = student ? 'You' : safeText(context?.persona?.name ?? context?.persona_name, 'Conversation partner');
+        who.textContent = student ? 'You' : safeText(
+            personaDisplayName(context?.persona) || context?.persona_name,
+            'Conversation partner',
+        );
         const content = document.createElement('p');
         content.className = 'whitespace-pre-wrap text-sm leading-relaxed';
         content.textContent = text || '(Audio message)';
@@ -417,7 +428,10 @@
             fillLines($('vocab-panel'), context.vocabulary, 'No vocabulary tips for this scene.');
             fillLines($('prep-grammar'), context.grammar, 'No grammar tips for this scene.');
             fillLines($('grammar-panel'), context.grammar, 'No grammar tips for this scene.');
-            $('persona-name').textContent = safeText(persona.name ?? data.persona_name, 'Your conversation partner');
+            $('persona-name').textContent = safeText(
+                personaDisplayName(persona) || data.persona_name,
+                'Your conversation partner',
+            );
             $('persona-role').textContent = safeText(persona.role ?? persona.description, '');
             const portrait = persona.image_url ?? persona.portrait_url ?? persona.image_path ?? null;
             $('persona-image').classList.toggle('hidden', !portrait);
