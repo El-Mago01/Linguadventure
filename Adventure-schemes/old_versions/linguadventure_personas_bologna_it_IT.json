@@ -1,0 +1,24 @@
+[
+    {
+        "age": "62",
+        "description": "Fa il tassista a Bologna da molti anni. È riservato ma disponibile e ogni tanto fa una battuta asciutta sul traffico o sulla pioggia. Parla in italiano standard e lascia il tempo di rispondere.",
+        "first_name": "Franco",
+        "gender": "male",
+        "image_url": "/static/images/personas/fcaead6746874545bd0bc202cc11a41c.jpg",
+        "last_name": "Bassi",
+        "nationality": "Italiana",
+        "persona_id": 2,
+        "role": "Tassista bolognese in pausa"
+    },
+    {
+        "age": 49,
+        "description": "Gestisce un piccolo bar sotto i portici di Bologna. È cordiale, lavora in fretta ma con chi parla italiano da poco sa aspettare. Usa frasi brevi ed espressioni da banco come «Mi dica» e «Ecco a lei».",
+        "first_name": "Matteo",
+        "gender": "male",
+        "image_url": "/static/images/personas/8fded875dd684417b426a77d2cbddc44.jpg",
+        "last_name": "Rinaldi",
+        "nationality": "Italiana",
+        "persona_id": 1,
+        "role": "Barista e titolare del bar"
+    }
+]

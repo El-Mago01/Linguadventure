@@ -1,0 +1,7 @@
+language,turns,browser_wer,local_whisper_wer,audio_model_wer,browser_transcript_chain_rating,local_whisper_chain_rating,audio_transcript_chain_rating,direct_native_rating,browser_transcript_chain_latency,local_whisper_chain_latency,audio_transcript_chain_latency,direct_native_latency,browser_transcript_chain_observed_latency,local_whisper_chain_observed_latency,audio_transcript_chain_observed_latency,direct_native_observed_latency,browser_transcript_chain_completed_after,local_whisper_chain_completed_after,audio_transcript_chain_completed_after,direct_native_completed_after,server_processing_latency,browser_round_trip_latency
+en-US,4,12.5,17.5,21.7,4.8,4.9,4.6,4.8,2936,4165.5,3885,2314.5,2936,4165.5,3885,2314.5,7121.5,11176,7396,6379,13084,13089
+es-ES,4,5,12.5,145,4.5,4.5,3.5,4.9,3045.5,4785,4700.5,2923.5,3045.5,4785,4700.5,2923.5,6379,10908.5,13962,2955,15356,15364
+it-IT,4,8.3,16.6,8.3,4.9,4.8,4.8,4.5,3162,4012.5,4633.5,2072.5,3162,4012.5,4633.5,2072.5,7955,11909,8103,7677,13804.5,13810
+nl-NL,4,6.3,12.5,6.3,4.7,4.6,4.5,4.9,2491,5033.5,4049,2708,2491,5033.5,4049,2708,5276,10391.5,12244,5594,14130,14137.5
+pt-BR,4,16.7,8.3,87.5,4.4,4.8,4.6,4.4,3095,4255,4276.5,2337.5,3095,4255,4276.5,2337.5,12092,6269,8961,11638,14197.5,14203
+pt-PT,4,12.5,6.3,131.3,4.8,4.9,3.6,4.5,3079,4597.5,4387.5,2595,3079,4614,4387.5,2595,5044.5,7183,11392,12152,13912.5,13918

@@ -10941,3 +10941,1173 @@
 03-Dec-26 11:15:18 - root - INFO - User with martin.gorren@gmail.com has been promoted to admin
 03-Dec-26 11:15:18 - werkzeug - WARNING -  * Debugger is active!
 03-Dec-26 11:15:18 - werkzeug - INFO -  * Debugger PIN: 532-088-388
+04-Dec-26 20:17:55 - root - INFO - User with martin.gorren@gmail.com has been promoted to admin
+04-Dec-26 20:17:55 - werkzeug - INFO - [31m[1mWARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.[0m
+ * Running on all addresses (0.0.0.0)
+ * Running on http://127.0.0.1:5000
+ * Running on http://192.168.1.203:5000
+04-Dec-26 20:17:55 - werkzeug - INFO - [33mPress CTRL+C to quit[0m
+04-Dec-26 20:17:55 - werkzeug - INFO -  * Restarting with stat
+04-Dec-26 20:17:56 - root - INFO - User with martin.gorren@gmail.com has been promoted to admin
+04-Dec-26 20:17:56 - werkzeug - WARNING -  * Debugger is active!
+04-Dec-26 20:17:56 - werkzeug - INFO -  * Debugger PIN: 106-009-895
+04-Dec-26 20:18:10 - werkzeug - INFO - 127.0.0.1 - - [04/Dec/2026 20:18:10] "GET / HTTP/1.1" 200 -
+04-Dec-26 20:18:15 - werkzeug - INFO - 127.0.0.1 - - [04/Dec/2026 20:18:15] "POST /login HTTP/1.1" 200 -
+04-Dec-26 20:18:15 - werkzeug - INFO - 127.0.0.1 - - [04/Dec/2026 20:18:15] "[32mGET /api/learning_journey HTTP/1.1[0m" 308 -
+04-Dec-26 20:18:15 - werkzeug - INFO - 127.0.0.1 - - [04/Dec/2026 20:18:15] "GET /api/all_adventures HTTP/1.1" 200 -
+04-Dec-26 20:18:15 - werkzeug - INFO - 127.0.0.1 - - [04/Dec/2026 20:18:15] "GET /api/student_adventures HTTP/1.1" 200 -
+04-Dec-26 20:18:15 - werkzeug - INFO - 127.0.0.1 - - [04/Dec/2026 20:18:15] "GET /api/learning_journey/ HTTP/1.1" 200 -
+04-Dec-26 20:18:16 - werkzeug - INFO - 127.0.0.1 - - [04/Dec/2026 20:18:16] "GET /static/images/adventures/969a9fe472654f81aac636cf4013e726.jpg HTTP/1.1" 200 -
+04-Dec-26 20:18:16 - werkzeug - INFO - 127.0.0.1 - - [04/Dec/2026 20:18:16] "GET /static/images/adventures/fbe57d0bfb10499283e894c68bf4dd76.jpg HTTP/1.1" 200 -
+04-Dec-26 20:18:16 - werkzeug - INFO - 127.0.0.1 - - [04/Dec/2026 20:18:16] "GET /static/images/adventures/9ae23872387a499eaf7c6f0be02a3576.jpg HTTP/1.1" 200 -
+04-Dec-26 20:18:42 - werkzeug - INFO - 127.0.0.1 - - [04/Dec/2026 20:18:42] "GET /start_adventure/1 HTTP/1.1" 200 -
+04-Dec-26 20:18:42 - werkzeug - INFO - 127.0.0.1 - - [04/Dec/2026 20:18:42] "[36mGET /static/images/adventures/9ae23872387a499eaf7c6f0be02a3576.jpg HTTP/1.1[0m" 304 -
+04-Dec-26 20:18:46 - werkzeug - INFO - 127.0.0.1 - - [04/Dec/2026 20:18:46] "GET /play_scene/1/1 HTTP/1.1" 200 -
+04-Dec-26 20:18:46 - werkzeug - INFO - 127.0.0.1 - - [04/Dec/2026 20:18:46] "GET /api/play_scene/1/1 HTTP/1.1" 200 -
+04-Dec-26 20:18:46 - werkzeug - INFO - 127.0.0.1 - - [04/Dec/2026 20:18:46] "[36mGET /static/images/personas/65a6b9cd023d49668577b202dd2a5128.jpg HTTP/1.1[0m" 304 -
+04-Dec-26 20:19:01 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+04-Dec-26 20:19:02 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+04-Dec-26 20:19:04 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+04-Dec-26 20:19:04 - werkzeug - INFO - 127.0.0.1 - - [04/Dec/2026 20:19:04] "PUT /api/play_scene/1/1 HTTP/1.1" 200 -
+04-Dec-26 20:19:57 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+04-Dec-26 20:19:58 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+04-Dec-26 20:20:00 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+04-Dec-26 20:20:00 - werkzeug - INFO - 127.0.0.1 - - [04/Dec/2026 20:20:00] "PUT /api/play_scene/1/1 HTTP/1.1" 200 -
+04-Dec-26 20:53:18 - root - INFO - User with martin.gorren@gmail.com has been promoted to admin
+04-Dec-26 20:53:18 - werkzeug - INFO - [31m[1mWARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.[0m
+ * Running on all addresses (0.0.0.0)
+ * Running on http://127.0.0.1:5000
+ * Running on http://192.168.1.203:5000
+04-Dec-26 20:53:18 - werkzeug - INFO - [33mPress CTRL+C to quit[0m
+04-Dec-26 20:53:18 - werkzeug - INFO -  * Restarting with stat
+04-Dec-26 20:53:19 - root - INFO - User with martin.gorren@gmail.com has been promoted to admin
+04-Dec-26 20:53:19 - werkzeug - WARNING -  * Debugger is active!
+04-Dec-26 20:53:19 - werkzeug - INFO -  * Debugger PIN: 106-009-895
+04-Dec-26 23:13:02 - root - INFO - User with martin.gorren@gmail.com has been promoted to admin
+04-Dec-26 23:13:02 - werkzeug - INFO - [31m[1mWARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.[0m
+ * Running on all addresses (0.0.0.0)
+ * Running on http://127.0.0.1:5000
+ * Running on http://192.168.1.203:5000
+04-Dec-26 23:13:02 - werkzeug - INFO - [33mPress CTRL+C to quit[0m
+04-Dec-26 23:13:02 - werkzeug - INFO -  * Restarting with stat
+04-Dec-26 23:13:03 - root - INFO - User with martin.gorren@gmail.com has been promoted to admin
+04-Dec-26 23:13:03 - werkzeug - WARNING -  * Debugger is active!
+04-Dec-26 23:13:03 - werkzeug - INFO -  * Debugger PIN: 106-009-895
+04-Dec-26 23:13:12 - werkzeug - INFO - 127.0.0.1 - - [04/Dec/2026 23:13:12] "GET / HTTP/1.1" 200 -
+04-Dec-26 23:15:11 - werkzeug - INFO - 127.0.0.1 - - [04/Dec/2026 23:15:11] "POST /login HTTP/1.1" 200 -
+04-Dec-26 23:15:11 - werkzeug - INFO - 127.0.0.1 - - [04/Dec/2026 23:15:11] "[32mGET /api/learning_journey HTTP/1.1[0m" 308 -
+04-Dec-26 23:15:11 - werkzeug - INFO - 127.0.0.1 - - [04/Dec/2026 23:15:11] "GET /api/all_adventures HTTP/1.1" 200 -
+04-Dec-26 23:15:11 - werkzeug - INFO - 127.0.0.1 - - [04/Dec/2026 23:15:11] "GET /api/learning_journey/ HTTP/1.1" 200 -
+04-Dec-26 23:15:11 - werkzeug - INFO - 127.0.0.1 - - [04/Dec/2026 23:15:11] "[35m[1mGET /api/student_adventures HTTP/1.1[0m" 500 -
+04-Dec-26 23:15:11 - werkzeug - INFO - 127.0.0.1 - - [04/Dec/2026 23:15:11] "[36mGET /static/images/adventures/fbe57d0bfb10499283e894c68bf4dd76.jpg HTTP/1.1[0m" 304 -
+04-Dec-26 23:15:11 - werkzeug - INFO - 127.0.0.1 - - [04/Dec/2026 23:15:11] "[36mGET /static/images/adventures/9ae23872387a499eaf7c6f0be02a3576.jpg HTTP/1.1[0m" 304 -
+04-Dec-26 23:15:11 - werkzeug - INFO - 127.0.0.1 - - [04/Dec/2026 23:15:11] "[36mGET /static/images/adventures/969a9fe472654f81aac636cf4013e726.jpg HTTP/1.1[0m" 304 -
+04-Dec-26 23:15:23 - werkzeug - INFO - 127.0.0.1 - - [04/Dec/2026 23:15:23] "GET /admin/adventure_admin/ HTTP/1.1" 200 -
+04-Dec-26 23:15:24 - werkzeug - INFO - 127.0.0.1 - - [04/Dec/2026 23:15:24] "GET /api/adventures HTTP/1.1" 200 -
+04-Dec-26 23:15:28 - werkzeug - INFO - 127.0.0.1 - - [04/Dec/2026 23:15:28] "GET /admin/personas/new HTTP/1.1" 200 -
+04-Dec-26 23:15:29 - werkzeug - INFO - 127.0.0.1 - - [04/Dec/2026 23:15:29] "GET /api/personas HTTP/1.1" 200 -
+04-Dec-26 23:15:46 - werkzeug - INFO - 127.0.0.1 - - [04/Dec/2026 23:15:46] "[35m[1mPOST /admin/personas/new HTTP/1.1[0m" 201 -
+04-Dec-26 23:15:46 - werkzeug - INFO - 127.0.0.1 - - [04/Dec/2026 23:15:46] "[35m[1mPOST /admin/personas/new HTTP/1.1[0m" 201 -
+04-Dec-26 23:15:46 - werkzeug - INFO - 127.0.0.1 - - [04/Dec/2026 23:15:46] "GET /api/personas HTTP/1.1" 200 -
+04-Dec-26 23:35:44 - werkzeug - INFO -  * Detected change in '/home/mago/My_Code/AI_Engineering_Project/Linguadventure/src/adventures/data_manager.py', reloading
+04-Dec-26 23:35:44 - werkzeug - INFO -  * Restarting with stat
+04-Dec-26 23:35:46 - root - INFO - User with martin.gorren@gmail.com has been promoted to admin
+04-Dec-26 23:35:46 - werkzeug - WARNING -  * Debugger is active!
+04-Dec-26 23:35:46 - werkzeug - INFO -  * Debugger PIN: 106-009-895
+04-Dec-26 23:52:22 - werkzeug - INFO - 127.0.0.1 - - [04/Dec/2026 23:52:22] "PUT /api/personas/8 HTTP/1.1" 200 -
+04-Dec-26 23:52:22 - werkzeug - INFO - 127.0.0.1 - - [04/Dec/2026 23:52:22] "GET /api/personas HTTP/1.1" 200 -
+04-Dec-26 23:52:54 - werkzeug - INFO - 127.0.0.1 - - [04/Dec/2026 23:52:54] "PUT /api/personas/7 HTTP/1.1" 200 -
+04-Dec-26 23:52:54 - werkzeug - INFO - 127.0.0.1 - - [04/Dec/2026 23:52:54] "GET /api/personas HTTP/1.1" 200 -
+04-Dec-26 23:52:56 - werkzeug - INFO - 127.0.0.1 - - [04/Dec/2026 23:52:56] "GET /admin/adventure_admin/ HTTP/1.1" 200 -
+04-Dec-26 23:52:56 - werkzeug - INFO - 127.0.0.1 - - [04/Dec/2026 23:52:56] "GET /api/adventures HTTP/1.1" 200 -
+04-Dec-26 23:52:58 - werkzeug - INFO - 127.0.0.1 - - [04/Dec/2026 23:52:58] "GET /admin/adventures/new HTTP/1.1" 200 -
+04-Dec-26 23:52:58 - werkzeug - INFO - 127.0.0.1 - - [04/Dec/2026 23:52:58] "GET /api/personas HTTP/1.1" 200 -
+04-Dec-26 23:52:58 - werkzeug - INFO - 127.0.0.1 - - [04/Dec/2026 23:52:58] "[33mGET /static/images/adventures/c0a2fd769c1842418df660d77650e23d.jpg HTTP/1.1[0m" 404 -
+04-Dec-26 23:53:23 - werkzeug - INFO - 127.0.0.1 - - [04/Dec/2026 23:53:23] "[32mPOST /api/adventures HTTP/1.1[0m" 308 -
+04-Dec-26 23:53:23 - werkzeug - INFO - 127.0.0.1 - - [04/Dec/2026 23:53:23] "[33mPOST /api/adventures/ HTTP/1.1[0m" 404 -
+04-Dec-26 23:53:44 - werkzeug - INFO - 127.0.0.1 - - [04/Dec/2026 23:53:44] "[32mPOST /api/adventures HTTP/1.1[0m" 308 -
+04-Dec-26 23:53:44 - werkzeug - INFO - 127.0.0.1 - - [04/Dec/2026 23:53:44] "[35m[1mPOST /api/adventures/ HTTP/1.1[0m" 201 -
+04-Dec-26 23:53:46 - werkzeug - INFO - 127.0.0.1 - - [04/Dec/2026 23:53:46] "GET /admin/adventure_admin/ HTTP/1.1" 200 -
+04-Dec-26 23:53:46 - werkzeug - INFO - 127.0.0.1 - - [04/Dec/2026 23:53:46] "GET /api/adventures HTTP/1.1" 200 -
+04-Dec-26 23:54:08 - werkzeug - INFO - 127.0.0.1 - - [04/Dec/2026 23:54:08] "GET /admin/adventures/3/edit HTTP/1.1" 200 -
+04-Dec-26 23:54:08 - werkzeug - INFO - 127.0.0.1 - - [04/Dec/2026 23:54:08] "GET /api/personas HTTP/1.1" 200 -
+04-Dec-26 23:54:08 - werkzeug - INFO - 127.0.0.1 - - [04/Dec/2026 23:54:08] "GET /api/adventures/3 HTTP/1.1" 200 -
+04-Dec-26 23:54:08 - werkzeug - INFO - 127.0.0.1 - - [04/Dec/2026 23:54:08] "[36mGET /static/images/adventures/969a9fe472654f81aac636cf4013e726.jpg HTTP/1.1[0m" 304 -
+04-Dec-26 23:54:42 - werkzeug - INFO - 127.0.0.1 - - [04/Dec/2026 23:54:42] "PUT /api/adventures/3 HTTP/1.1" 200 -
+04-Dec-26 23:54:44 - werkzeug - INFO - 127.0.0.1 - - [04/Dec/2026 23:54:44] "GET /admin/adventure_admin/ HTTP/1.1" 200 -
+04-Dec-26 23:54:44 - werkzeug - INFO - 127.0.0.1 - - [04/Dec/2026 23:54:44] "GET /api/adventures HTTP/1.1" 200 -
+04-Dec-26 23:54:59 - werkzeug - INFO - 127.0.0.1 - - [04/Dec/2026 23:54:59] "GET /student_home HTTP/1.1" 200 -
+04-Dec-26 23:54:59 - werkzeug - INFO - 127.0.0.1 - - [04/Dec/2026 23:54:59] "GET /api/all_adventures HTTP/1.1" 200 -
+04-Dec-26 23:54:59 - werkzeug - INFO - 127.0.0.1 - - [04/Dec/2026 23:54:59] "GET /api/learning_journey/ HTTP/1.1" 200 -
+04-Dec-26 23:54:59 - werkzeug - INFO - 127.0.0.1 - - [04/Dec/2026 23:54:59] "[35m[1mGET /api/student_adventures HTTP/1.1[0m" 500 -
+04-Dec-26 23:54:59 - werkzeug - INFO - 127.0.0.1 - - [04/Dec/2026 23:54:59] "[36mGET /static/images/adventures/fbe57d0bfb10499283e894c68bf4dd76.jpg HTTP/1.1[0m" 304 -
+04-Dec-26 23:54:59 - werkzeug - INFO - 127.0.0.1 - - [04/Dec/2026 23:54:59] "[36mGET /static/images/adventures/9ae23872387a499eaf7c6f0be02a3576.jpg HTTP/1.1[0m" 304 -
+04-Dec-26 23:54:59 - werkzeug - INFO - 127.0.0.1 - - [04/Dec/2026 23:54:59] "[36mGET /static/images/adventures/969a9fe472654f81aac636cf4013e726.jpg HTTP/1.1[0m" 304 -
+04-Dec-26 23:59:23 - root - INFO - User with martin.gorren@gmail.com has been promoted to admin
+04-Dec-26 23:59:23 - werkzeug - INFO - [31m[1mWARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.[0m
+ * Running on all addresses (0.0.0.0)
+ * Running on http://127.0.0.1:5000
+ * Running on http://192.168.1.203:5000
+04-Dec-26 23:59:23 - werkzeug - INFO - [33mPress CTRL+C to quit[0m
+04-Dec-26 23:59:23 - werkzeug - INFO -  * Restarting with stat
+04-Dec-26 23:59:25 - root - INFO - User with martin.gorren@gmail.com has been promoted to admin
+04-Dec-26 23:59:25 - werkzeug - WARNING -  * Debugger is active!
+04-Dec-26 23:59:25 - werkzeug - INFO -  * Debugger PIN: 106-009-895
+04-Dec-26 23:59:26 - werkzeug - INFO - 127.0.0.1 - - [04/Dec/2026 23:59:26] "GET /student_home HTTP/1.1" 200 -
+04-Dec-26 23:59:36 - werkzeug - INFO - 127.0.0.1 - - [04/Dec/2026 23:59:36] "GET /api/all_adventures HTTP/1.1" 200 -
+04-Dec-26 23:59:54 - werkzeug - INFO - 127.0.0.1 - - [04/Dec/2026 23:59:54] "[35m[1mGET /api/student_adventures HTTP/1.1[0m" 500 -
+04-Dec-26 23:59:54 - werkzeug - INFO - 127.0.0.1 - - [04/Dec/2026 23:59:54] "[36mGET /static/images/adventures/969a9fe472654f81aac636cf4013e726.jpg HTTP/1.1[0m" 304 -
+04-Dec-26 23:59:54 - werkzeug - INFO - 127.0.0.1 - - [04/Dec/2026 23:59:54] "[36mGET /static/images/adventures/9ae23872387a499eaf7c6f0be02a3576.jpg HTTP/1.1[0m" 304 -
+04-Dec-26 23:59:54 - werkzeug - INFO - 127.0.0.1 - - [04/Dec/2026 23:59:54] "[36mGET /static/images/adventures/fbe57d0bfb10499283e894c68bf4dd76.jpg HTTP/1.1[0m" 304 -
+04-Dec-26 23:59:54 - werkzeug - INFO - 127.0.0.1 - - [04/Dec/2026 23:59:54] "GET /api/learning_journey/ HTTP/1.1" 200 -
+05-Dec-26 00:01:40 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:01:40] "GET /student_home HTTP/1.1" 200 -
+05-Dec-26 00:01:47 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:01:47] "GET /api/all_adventures HTTP/1.1" 200 -
+05-Dec-26 00:02:25 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:02:25] "[35m[1mGET /api/student_adventures HTTP/1.1[0m" 500 -
+05-Dec-26 00:02:25 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:02:25] "[36mGET /static/images/adventures/fbe57d0bfb10499283e894c68bf4dd76.jpg HTTP/1.1[0m" 304 -
+05-Dec-26 00:02:25 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:02:25] "[36mGET /static/images/adventures/9ae23872387a499eaf7c6f0be02a3576.jpg HTTP/1.1[0m" 304 -
+05-Dec-26 00:02:25 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:02:25] "[36mGET /static/images/adventures/969a9fe472654f81aac636cf4013e726.jpg HTTP/1.1[0m" 304 -
+05-Dec-26 00:02:25 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:02:25] "GET /api/learning_journey/ HTTP/1.1" 200 -
+05-Dec-26 00:02:25 - werkzeug - INFO -  * Detected change in '/home/mago/My_Code/AI_Engineering_Project/Linguadventure/src/adventures/data_manager.py', reloading
+05-Dec-26 00:02:27 - werkzeug - INFO -  * Restarting with stat
+05-Dec-26 00:02:30 - root - INFO - User with martin.gorren@gmail.com has been promoted to admin
+05-Dec-26 00:02:30 - werkzeug - WARNING -  * Debugger is active!
+05-Dec-26 00:02:30 - werkzeug - INFO -  * Debugger PIN: 106-009-895
+05-Dec-26 00:02:57 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:02:57] "GET /student_home HTTP/1.1" 200 -
+05-Dec-26 00:03:02 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:03:02] "GET /api/learning_journey/ HTTP/1.1" 200 -
+05-Dec-26 00:03:02 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:03:02] "GET /api/all_adventures HTTP/1.1" 200 -
+05-Dec-26 00:03:32 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:03:32] "GET /api/student_adventures HTTP/1.1" 200 -
+05-Dec-26 00:03:32 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:03:32] "[36mGET /static/images/adventures/969a9fe472654f81aac636cf4013e726.jpg HTTP/1.1[0m" 304 -
+05-Dec-26 00:03:32 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:03:32] "[36mGET /static/images/adventures/fbe57d0bfb10499283e894c68bf4dd76.jpg HTTP/1.1[0m" 304 -
+05-Dec-26 00:03:32 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:03:32] "[36mGET /static/images/adventures/9ae23872387a499eaf7c6f0be02a3576.jpg HTTP/1.1[0m" 304 -
+05-Dec-26 00:04:10 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:04:10] "GET /student_home HTTP/1.1" 200 -
+05-Dec-26 00:04:18 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:04:18] "GET /api/all_adventures HTTP/1.1" 200 -
+05-Dec-26 00:04:18 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:04:18] "GET /api/learning_journey/ HTTP/1.1" 200 -
+05-Dec-26 00:09:22 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:09:22] "GET /api/student_adventures HTTP/1.1" 200 -
+05-Dec-26 00:09:22 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:09:22] "[36mGET /static/images/adventures/969a9fe472654f81aac636cf4013e726.jpg HTTP/1.1[0m" 304 -
+05-Dec-26 00:09:22 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:09:22] "[36mGET /static/images/adventures/9ae23872387a499eaf7c6f0be02a3576.jpg HTTP/1.1[0m" 304 -
+05-Dec-26 00:09:22 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:09:22] "[36mGET /static/images/adventures/fbe57d0bfb10499283e894c68bf4dd76.jpg HTTP/1.1[0m" 304 -
+05-Dec-26 00:13:53 - werkzeug - INFO -  * Detected change in '/home/mago/My_Code/AI_Engineering_Project/Linguadventure/src/play/routes.py', reloading
+05-Dec-26 00:13:56 - werkzeug - INFO -  * Restarting with stat
+05-Dec-26 00:13:58 - root - INFO - User with martin.gorren@gmail.com has been promoted to admin
+05-Dec-26 00:13:58 - werkzeug - WARNING -  * Debugger is active!
+05-Dec-26 00:13:58 - werkzeug - INFO -  * Debugger PIN: 106-009-895
+05-Dec-26 00:17:11 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:17:11] "GET /student_home HTTP/1.1" 200 -
+05-Dec-26 00:17:21 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:17:21] "[35m[1mGET /api/all_adventures HTTP/1.1[0m" 500 -
+05-Dec-26 00:17:47 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:17:47] "GET /api/student_adventures HTTP/1.1" 200 -
+05-Dec-26 00:17:47 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:17:47] "[36mGET /static/images/adventures/969a9fe472654f81aac636cf4013e726.jpg HTTP/1.1[0m" 304 -
+05-Dec-26 00:17:47 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:17:47] "GET /api/learning_journey/ HTTP/1.1" 200 -
+05-Dec-26 00:17:47 - werkzeug - INFO -  * Detected change in '/home/mago/My_Code/AI_Engineering_Project/Linguadventure/src/adventures/data_manager.py', reloading
+05-Dec-26 00:17:49 - werkzeug - INFO -  * Restarting with stat
+05-Dec-26 00:17:52 - root - INFO - User with martin.gorren@gmail.com has been promoted to admin
+05-Dec-26 00:17:52 - werkzeug - WARNING -  * Debugger is active!
+05-Dec-26 00:17:52 - werkzeug - INFO -  * Debugger PIN: 106-009-895
+05-Dec-26 00:18:02 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:18:02] "[35m[1mGET /admin/adventure_admin/ HTTP/1.1[0m" 500 -
+05-Dec-26 00:18:02 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:18:02] "GET /admin/adventure_admin/?__debugger__=yes&cmd=resource&f=style.css HTTP/1.1" 200 -
+05-Dec-26 00:18:02 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:18:02] "GET /admin/adventure_admin/?__debugger__=yes&cmd=resource&f=debugger.js HTTP/1.1" 200 -
+05-Dec-26 00:18:02 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:18:02] "GET /admin/adventure_admin/?__debugger__=yes&cmd=resource&f=console.png&s=y3L2JL3QrnDPbcYu7OpZ HTTP/1.1" 200 -
+05-Dec-26 00:18:02 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:18:02] "GET /admin/adventure_admin/?__debugger__=yes&cmd=resource&f=console.png HTTP/1.1" 200 -
+05-Dec-26 00:21:24 - werkzeug - INFO -  * Detected change in '/home/mago/My_Code/AI_Engineering_Project/Linguadventure/src/adventures/data_manager.py', reloading
+05-Dec-26 00:21:26 - werkzeug - INFO -  * Restarting with stat
+05-Dec-26 00:21:29 - root - INFO - User with martin.gorren@gmail.com has been promoted to admin
+05-Dec-26 00:21:29 - werkzeug - WARNING -  * Debugger is active!
+05-Dec-26 00:21:29 - werkzeug - INFO -  * Debugger PIN: 106-009-895
+05-Dec-26 00:21:29 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:21:29] "[35m[1mGET /admin/adventure_admin/ HTTP/1.1[0m" 500 -
+05-Dec-26 00:21:29 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:21:29] "[36mGET /admin/adventure_admin/?__debugger__=yes&cmd=resource&f=style.css HTTP/1.1[0m" 304 -
+05-Dec-26 00:21:29 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:21:29] "[36mGET /admin/adventure_admin/?__debugger__=yes&cmd=resource&f=debugger.js HTTP/1.1[0m" 304 -
+05-Dec-26 00:21:29 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:21:29] "GET /admin/adventure_admin/?__debugger__=yes&cmd=resource&f=console.png&s=hWZmL0ZR8gY0kO7VhGbF HTTP/1.1" 200 -
+05-Dec-26 00:22:01 - werkzeug - INFO -  * Detected change in '/home/mago/My_Code/AI_Engineering_Project/Linguadventure/src/adventures/data_manager.py', reloading
+05-Dec-26 00:22:03 - werkzeug - INFO -  * Restarting with stat
+05-Dec-26 00:22:05 - root - INFO - User with martin.gorren@gmail.com has been promoted to admin
+05-Dec-26 00:22:05 - werkzeug - WARNING -  * Debugger is active!
+05-Dec-26 00:22:05 - werkzeug - INFO -  * Debugger PIN: 106-009-895
+05-Dec-26 00:22:10 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:22:10] "[35m[1mGET /admin/adventure_admin/ HTTP/1.1[0m" 500 -
+05-Dec-26 00:22:10 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:22:10] "[36mGET /admin/adventure_admin/?__debugger__=yes&cmd=resource&f=style.css HTTP/1.1[0m" 304 -
+05-Dec-26 00:22:10 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:22:10] "[36mGET /admin/adventure_admin/?__debugger__=yes&cmd=resource&f=debugger.js HTTP/1.1[0m" 304 -
+05-Dec-26 00:22:10 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:22:10] "GET /admin/adventure_admin/?__debugger__=yes&cmd=resource&f=console.png&s=TeeF6bLTvsuLqMC3dhO7 HTTP/1.1" 200 -
+05-Dec-26 00:24:42 - werkzeug - INFO -  * Detected change in '/home/mago/My_Code/AI_Engineering_Project/Linguadventure/src/data_manager.py', reloading
+05-Dec-26 00:24:44 - werkzeug - INFO -  * Restarting with stat
+05-Dec-26 00:24:47 - root - INFO - User with martin.gorren@gmail.com has been promoted to admin
+05-Dec-26 00:24:47 - werkzeug - WARNING -  * Debugger is active!
+05-Dec-26 00:24:47 - werkzeug - INFO -  * Debugger PIN: 106-009-895
+05-Dec-26 00:24:49 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:24:49] "[36mGET /static/images/adventures/969a9fe472654f81aac636cf4013e726.jpg HTTP/1.1[0m" 304 -
+05-Dec-26 00:25:40 - root - INFO - User with martin.gorren@gmail.com has been promoted to admin
+05-Dec-26 00:25:40 - werkzeug - INFO - [31m[1mWARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.[0m
+ * Running on all addresses (0.0.0.0)
+ * Running on http://127.0.0.1:5000
+ * Running on http://192.168.1.203:5000
+05-Dec-26 00:25:40 - werkzeug - INFO - [33mPress CTRL+C to quit[0m
+05-Dec-26 00:25:40 - werkzeug - INFO -  * Restarting with stat
+05-Dec-26 00:25:41 - root - INFO - User with martin.gorren@gmail.com has been promoted to admin
+05-Dec-26 00:25:41 - werkzeug - WARNING -  * Debugger is active!
+05-Dec-26 00:25:41 - werkzeug - INFO -  * Debugger PIN: 106-009-895
+05-Dec-26 00:25:46 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:25:46] "[36mGET /static/images/adventures/969a9fe472654f81aac636cf4013e726.jpg HTTP/1.1[0m" 304 -
+05-Dec-26 00:25:49 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:25:49] "GET /admin/adventure_admin/ HTTP/1.1" 200 -
+05-Dec-26 00:25:49 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:25:49] "GET /api/adventures HTTP/1.1" 200 -
+05-Dec-26 00:26:09 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:26:09] "GET /admin/adventures/4/edit HTTP/1.1" 200 -
+05-Dec-26 00:26:09 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:26:09] "GET /api/personas HTTP/1.1" 200 -
+05-Dec-26 00:26:09 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:26:09] "GET /api/adventures/4 HTTP/1.1" 200 -
+05-Dec-26 00:26:09 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:26:09] "GET /static/images/adventures/82ab9cd107a2407ca28b7c16aec68a50.jpg HTTP/1.1" 200 -
+05-Dec-26 00:26:54 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:26:54] "[35m[1mPATCH /api/adventures/4 HTTP/1.1[0m" 201 -
+05-Dec-26 00:26:54 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:26:54] "GET /api/adventures HTTP/1.1" 200 -
+05-Dec-26 00:27:06 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:27:06] "GET /admin/adventures/3/edit HTTP/1.1" 200 -
+05-Dec-26 00:27:06 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:27:06] "GET /api/adventures/3 HTTP/1.1" 200 -
+05-Dec-26 00:27:06 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:27:06] "GET /api/personas HTTP/1.1" 200 -
+05-Dec-26 00:27:06 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:27:06] "[36mGET /static/images/adventures/969a9fe472654f81aac636cf4013e726.jpg HTTP/1.1[0m" 304 -
+05-Dec-26 00:27:14 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:27:14] "PUT /api/adventures/3 HTTP/1.1" 200 -
+05-Dec-26 00:27:16 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:27:16] "GET /admin/adventure_admin/ HTTP/1.1" 200 -
+05-Dec-26 00:27:16 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:27:16] "GET /api/adventures HTTP/1.1" 200 -
+05-Dec-26 00:27:22 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:27:22] "GET /student_home HTTP/1.1" 200 -
+05-Dec-26 00:27:22 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:27:22] "GET /api/student_adventures HTTP/1.1" 200 -
+05-Dec-26 00:27:22 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:27:22] "GET /api/all_adventures HTTP/1.1" 200 -
+05-Dec-26 00:27:22 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:27:22] "[36mGET /static/images/adventures/82ab9cd107a2407ca28b7c16aec68a50.jpg HTTP/1.1[0m" 304 -
+05-Dec-26 00:27:22 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:27:22] "GET /api/learning_journey/ HTTP/1.1" 200 -
+05-Dec-26 00:29:11 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:29:11] "GET /student_home HTTP/1.1" 200 -
+05-Dec-26 00:29:11 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:29:11] "GET /api/student_adventures HTTP/1.1" 200 -
+05-Dec-26 00:29:11 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:29:11] "[35m[1mGET /api/learning_journey/ HTTP/1.1[0m" 500 -
+05-Dec-26 00:29:11 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:29:11] "GET /api/all_adventures HTTP/1.1" 200 -
+05-Dec-26 00:29:11 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:29:11] "[36mGET /static/images/adventures/82ab9cd107a2407ca28b7c16aec68a50.jpg HTTP/1.1[0m" 304 -
+05-Dec-26 00:29:53 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:29:53] "[32mGET /start_adventure/4 HTTP/1.1[0m" 302 -
+05-Dec-26 00:29:53 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:29:53] "GET /student_home HTTP/1.1" 200 -
+05-Dec-26 00:29:53 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:29:53] "[32mGET /api/learning_journey HTTP/1.1[0m" 308 -
+05-Dec-26 00:29:53 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:29:53] "GET /api/student_adventures HTTP/1.1" 200 -
+05-Dec-26 00:29:53 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:29:53] "GET /api/all_adventures HTTP/1.1" 200 -
+05-Dec-26 00:29:53 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:29:53] "[35m[1mGET /api/learning_journey/ HTTP/1.1[0m" 500 -
+05-Dec-26 00:29:53 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:29:53] "[36mGET /static/images/adventures/82ab9cd107a2407ca28b7c16aec68a50.jpg HTTP/1.1[0m" 304 -
+05-Dec-26 00:31:31 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:31:31] "[32mGET /start_adventure/4 HTTP/1.1[0m" 302 -
+05-Dec-26 00:31:31 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:31:31] "GET /student_home HTTP/1.1" 200 -
+05-Dec-26 00:31:31 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:31:31] "[32mGET /api/learning_journey HTTP/1.1[0m" 308 -
+05-Dec-26 00:31:31 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:31:31] "GET /api/student_adventures HTTP/1.1" 200 -
+05-Dec-26 00:31:31 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:31:31] "GET /api/all_adventures HTTP/1.1" 200 -
+05-Dec-26 00:31:31 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:31:31] "[35m[1mGET /api/learning_journey/ HTTP/1.1[0m" 500 -
+05-Dec-26 00:31:31 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:31:31] "[36mGET /static/images/adventures/82ab9cd107a2407ca28b7c16aec68a50.jpg HTTP/1.1[0m" 304 -
+05-Dec-26 00:32:06 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:32:06] "[32mGET /start_adventure/4 HTTP/1.1[0m" 302 -
+05-Dec-26 00:32:06 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:32:06] "GET /student_home HTTP/1.1" 200 -
+05-Dec-26 00:32:06 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:32:06] "[32mGET /api/learning_journey HTTP/1.1[0m" 308 -
+05-Dec-26 00:32:06 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:32:06] "GET /api/student_adventures HTTP/1.1" 200 -
+05-Dec-26 00:32:06 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:32:06] "GET /api/all_adventures HTTP/1.1" 200 -
+05-Dec-26 00:32:06 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:32:06] "[35m[1mGET /api/learning_journey/ HTTP/1.1[0m" 500 -
+05-Dec-26 00:32:06 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:32:06] "[36mGET /static/images/adventures/82ab9cd107a2407ca28b7c16aec68a50.jpg HTTP/1.1[0m" 304 -
+05-Dec-26 00:32:29 - root - INFO - User with martin.gorren@gmail.com has been promoted to admin
+05-Dec-26 00:32:29 - werkzeug - INFO - [31m[1mWARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.[0m
+ * Running on all addresses (0.0.0.0)
+ * Running on http://127.0.0.1:5000
+ * Running on http://192.168.1.203:5000
+05-Dec-26 00:32:29 - werkzeug - INFO - [33mPress CTRL+C to quit[0m
+05-Dec-26 00:32:29 - werkzeug - INFO -  * Restarting with stat
+05-Dec-26 00:32:31 - root - INFO - User with martin.gorren@gmail.com has been promoted to admin
+05-Dec-26 00:32:31 - werkzeug - WARNING -  * Debugger is active!
+05-Dec-26 00:32:31 - werkzeug - INFO -  * Debugger PIN: 106-009-895
+05-Dec-26 00:34:24 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:34:24] "[32mGET /start_adventure/4 HTTP/1.1[0m" 302 -
+05-Dec-26 00:34:24 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:34:24] "GET /student_home HTTP/1.1" 200 -
+05-Dec-26 00:34:25 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:34:25] "[32mGET /api/learning_journey HTTP/1.1[0m" 308 -
+05-Dec-26 00:34:38 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:34:38] "GET /api/all_adventures HTTP/1.1" 200 -
+05-Dec-26 00:34:41 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:34:41] "GET /api/student_adventures HTTP/1.1" 200 -
+05-Dec-26 00:34:41 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:34:41] "[36mGET /static/images/adventures/82ab9cd107a2407ca28b7c16aec68a50.jpg HTTP/1.1[0m" 304 -
+05-Dec-26 00:34:41 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:34:41] "[35m[1mGET /api/learning_journey/ HTTP/1.1[0m" 500 -
+05-Dec-26 00:34:47 - werkzeug - INFO -  * Detected change in '/home/mago/My_Code/AI_Engineering_Project/Linguadventure/src/adventures/data_manager.py', reloading
+05-Dec-26 00:34:47 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:34:47] "[32mGET /start_adventure/4 HTTP/1.1[0m" 302 -
+05-Dec-26 00:34:47 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:34:47] "GET /student_home HTTP/1.1" 200 -
+05-Dec-26 00:34:49 - werkzeug - INFO -  * Restarting with stat
+05-Dec-26 00:34:51 - root - INFO - User with martin.gorren@gmail.com has been promoted to admin
+05-Dec-26 00:34:51 - werkzeug - WARNING -  * Debugger is active!
+05-Dec-26 00:34:51 - werkzeug - INFO -  * Debugger PIN: 106-009-895
+05-Dec-26 00:34:52 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:34:52] "[32mGET /api/learning_journey HTTP/1.1[0m" 308 -
+05-Dec-26 00:34:54 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:34:54] "GET /api/all_adventures HTTP/1.1" 200 -
+05-Dec-26 00:34:54 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:34:54] "[35m[1mGET /api/learning_journey/ HTTP/1.1[0m" 500 -
+05-Dec-26 00:35:00 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:35:00] "GET /api/student_adventures HTTP/1.1" 200 -
+05-Dec-26 00:35:00 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:35:00] "[36mGET /static/images/adventures/82ab9cd107a2407ca28b7c16aec68a50.jpg HTTP/1.1[0m" 304 -
+05-Dec-26 00:35:30 - root - INFO - User with martin.gorren@gmail.com has been promoted to admin
+05-Dec-26 00:35:30 - werkzeug - INFO - [31m[1mWARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.[0m
+ * Running on all addresses (0.0.0.0)
+ * Running on http://127.0.0.1:5000
+ * Running on http://192.168.1.203:5000
+05-Dec-26 00:35:30 - werkzeug - INFO - [33mPress CTRL+C to quit[0m
+05-Dec-26 00:35:30 - werkzeug - INFO -  * Restarting with stat
+05-Dec-26 00:35:32 - root - INFO - User with martin.gorren@gmail.com has been promoted to admin
+05-Dec-26 00:35:32 - werkzeug - WARNING -  * Debugger is active!
+05-Dec-26 00:35:32 - werkzeug - INFO -  * Debugger PIN: 106-009-895
+05-Dec-26 00:35:38 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:35:38] "GET / HTTP/1.1" 200 -
+05-Dec-26 00:35:43 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:35:43] "POST /login HTTP/1.1" 200 -
+05-Dec-26 00:35:43 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:35:43] "[32mGET /api/learning_journey HTTP/1.1[0m" 308 -
+05-Dec-26 00:36:04 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:36:04] "GET /api/all_adventures HTTP/1.1" 200 -
+05-Dec-26 00:36:04 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:36:04] "[35m[1mGET /api/learning_journey/ HTTP/1.1[0m" 500 -
+05-Dec-26 00:36:04 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:36:04] "GET /api/student_adventures HTTP/1.1" 200 -
+05-Dec-26 00:36:04 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:36:04] "[36mGET /static/images/adventures/82ab9cd107a2407ca28b7c16aec68a50.jpg HTTP/1.1[0m" 304 -
+05-Dec-26 00:36:15 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:36:15] "GET /start_adventure/4 HTTP/1.1" 200 -
+05-Dec-26 00:36:15 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:36:15] "[36mGET /static/images/adventures/82ab9cd107a2407ca28b7c16aec68a50.jpg HTTP/1.1[0m" 304 -
+05-Dec-26 00:36:29 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:36:29] "GET /student_home HTTP/1.1" 200 -
+05-Dec-26 00:36:37 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:36:37] "GET /api/all_adventures HTTP/1.1" 200 -
+05-Dec-26 00:36:37 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:36:37] "GET /api/student_adventures HTTP/1.1" 200 -
+05-Dec-26 00:36:37 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:36:37] "GET /api/learning_journey/ HTTP/1.1" 200 -
+05-Dec-26 00:36:38 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 00:36:38] "[36mGET /static/images/adventures/82ab9cd107a2407ca28b7c16aec68a50.jpg HTTP/1.1[0m" 304 -
+05-Dec-26 16:13:02 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 16:13:02] "[32mPOST /logout HTTP/1.1[0m" 302 -
+05-Dec-26 16:13:02 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 16:13:02] "GET / HTTP/1.1" 200 -
+05-Dec-26 16:13:34 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 16:13:34] "POST /login HTTP/1.1" 200 -
+05-Dec-26 16:13:34 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 16:13:34] "[32mGET /api/learning_journey HTTP/1.1[0m" 308 -
+05-Dec-26 16:13:34 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 16:13:34] "GET /api/all_adventures HTTP/1.1" 200 -
+05-Dec-26 16:13:34 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 16:13:34] "GET /api/student_adventures HTTP/1.1" 200 -
+05-Dec-26 16:13:34 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 16:13:34] "GET /api/learning_journey/ HTTP/1.1" 200 -
+05-Dec-26 16:13:34 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 16:13:34] "[36mGET /static/images/adventures/82ab9cd107a2407ca28b7c16aec68a50.jpg HTTP/1.1[0m" 304 -
+05-Dec-26 16:14:41 - root - INFO - User with martin.gorren@gmail.com has been promoted to admin
+05-Dec-26 16:14:41 - werkzeug - INFO - [31m[1mWARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.[0m
+ * Running on all addresses (0.0.0.0)
+ * Running on http://127.0.0.1:5000
+ * Running on http://192.168.1.203:5000
+05-Dec-26 16:14:41 - werkzeug - INFO - [33mPress CTRL+C to quit[0m
+05-Dec-26 16:14:41 - werkzeug - INFO -  * Restarting with stat
+05-Dec-26 16:14:42 - root - INFO - User with martin.gorren@gmail.com has been promoted to admin
+05-Dec-26 16:14:42 - werkzeug - WARNING -  * Debugger is active!
+05-Dec-26 16:14:42 - werkzeug - INFO -  * Debugger PIN: 106-009-895
+05-Dec-26 16:14:55 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 16:14:55] "GET /start_adventure/4 HTTP/1.1" 200 -
+05-Dec-26 16:14:55 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 16:14:55] "[36mGET /static/images/adventures/82ab9cd107a2407ca28b7c16aec68a50.jpg HTTP/1.1[0m" 304 -
+05-Dec-26 16:15:43 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 16:15:43] "GET /play_scene/4/9 HTTP/1.1" 200 -
+05-Dec-26 16:15:43 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 16:15:43] "GET /api/play_scene/4/9 HTTP/1.1" 200 -
+05-Dec-26 16:15:43 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 16:15:43] "GET /static/images/personas/100e68a67b624a73b722f344ca2ee509.jpg HTTP/1.1" 200 -
+05-Dec-26 16:16:38 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+05-Dec-26 16:16:39 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+05-Dec-26 16:16:41 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+05-Dec-26 16:16:41 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 16:16:41] "PUT /api/play_scene/4/9 HTTP/1.1" 200 -
+05-Dec-26 16:17:36 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+05-Dec-26 16:17:37 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+05-Dec-26 16:17:38 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+05-Dec-26 16:17:41 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+05-Dec-26 16:17:41 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 16:17:41] "PUT /api/play_scene/4/9 HTTP/1.1" 200 -
+05-Dec-26 16:18:04 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 16:18:04] "GET /play_scene/4/10 HTTP/1.1" 200 -
+05-Dec-26 16:18:04 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 16:18:04] "GET /api/play_scene/4/10 HTTP/1.1" 200 -
+05-Dec-26 16:18:04 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 16:18:04] "GET /static/images/personas/62fa7d3a1f46421bae86302046cbd821.jpg HTTP/1.1" 200 -
+05-Dec-26 16:18:40 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+05-Dec-26 16:18:40 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+05-Dec-26 16:18:42 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+05-Dec-26 16:18:42 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 16:18:42] "PUT /api/play_scene/4/10 HTTP/1.1" 200 -
+05-Dec-26 16:19:17 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+05-Dec-26 16:19:18 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+05-Dec-26 16:19:19 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+05-Dec-26 16:19:19 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 16:19:19] "PUT /api/play_scene/4/10 HTTP/1.1" 200 -
+05-Dec-26 16:19:59 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+05-Dec-26 16:20:00 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+05-Dec-26 16:20:02 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+05-Dec-26 16:20:02 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 16:20:02] "PUT /api/play_scene/4/10 HTTP/1.1" 200 -
+05-Dec-26 16:20:53 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+05-Dec-26 16:20:54 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+05-Dec-26 16:20:55 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+05-Dec-26 16:20:55 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 16:20:55] "PUT /api/play_scene/4/10 HTTP/1.1" 200 -
+05-Dec-26 16:22:10 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+05-Dec-26 16:22:11 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+05-Dec-26 16:22:12 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+05-Dec-26 16:22:12 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 16:22:12] "PUT /api/play_scene/4/10 HTTP/1.1" 200 -
+05-Dec-26 16:22:36 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+05-Dec-26 16:22:37 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+05-Dec-26 16:22:38 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+05-Dec-26 16:22:41 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+05-Dec-26 16:22:41 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 429 Too Many Requests"
+05-Dec-26 16:22:41 - openai._base_client - INFO - Retrying request in 12.000000 seconds (retry 1 of 2)
+05-Dec-26 16:22:55 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+05-Dec-26 16:22:55 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 16:22:55] "PUT /api/play_scene/4/10 HTTP/1.1" 200 -
+05-Dec-26 16:23:10 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 16:23:10] "[32mGET /adventure_evaluation/4 HTTP/1.1[0m" 308 -
+05-Dec-26 16:23:10 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 16:23:10] "GET /adventure_evaluation/4/ HTTP/1.1" 200 -
+05-Dec-26 16:23:10 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 16:23:10] "[32mGET /api/adventure_evaluation/4 HTTP/1.1[0m" 308 -
+05-Dec-26 16:23:10 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 16:23:10] "GET /api/adventure_evaluation/4/ HTTP/1.1" 200 -
+05-Dec-26 16:23:10 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 16:23:10] "[36mGET /static/images/adventures/82ab9cd107a2407ca28b7c16aec68a50.jpg HTTP/1.1[0m" 304 -
+05-Dec-26 16:24:21 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 16:24:21] "GET /start_adventure/4 HTTP/1.1" 200 -
+05-Dec-26 16:24:21 - werkzeug - INFO - 127.0.0.1 - - [05/Dec/2026 16:24:21] "[36mGET /static/images/adventures/82ab9cd107a2407ca28b7c16aec68a50.jpg HTTP/1.1[0m" 304 -
+06-Dec-26 12:55:38 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 12:55:38] "GET /student_home HTTP/1.1" 200 -
+06-Dec-26 12:55:38 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 12:55:38] "[32mGET /api/learning_journey HTTP/1.1[0m" 308 -
+06-Dec-26 12:55:38 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 12:55:38] "GET /api/all_adventures HTTP/1.1" 200 -
+06-Dec-26 12:55:38 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 12:55:38] "GET /api/student_adventures HTTP/1.1" 200 -
+06-Dec-26 12:55:38 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 12:55:38] "GET /api/learning_journey/ HTTP/1.1" 200 -
+06-Dec-26 12:55:38 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 12:55:38] "[36mGET /static/images/adventures/82ab9cd107a2407ca28b7c16aec68a50.jpg HTTP/1.1[0m" 304 -
+06-Dec-26 13:11:03 - root - INFO - User with martin.gorren@gmail.com has been promoted to admin
+06-Dec-26 13:11:03 - werkzeug - INFO - [31m[1mWARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.[0m
+ * Running on all addresses (0.0.0.0)
+ * Running on http://127.0.0.1:5000
+ * Running on http://192.168.1.203:5000
+06-Dec-26 13:11:03 - werkzeug - INFO - [33mPress CTRL+C to quit[0m
+06-Dec-26 13:11:03 - werkzeug - INFO -  * Restarting with stat
+06-Dec-26 13:11:05 - root - INFO - User with martin.gorren@gmail.com has been promoted to admin
+06-Dec-26 13:11:05 - werkzeug - WARNING -  * Debugger is active!
+06-Dec-26 13:11:05 - werkzeug - INFO -  * Debugger PIN: 106-009-895
+06-Dec-26 13:11:09 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:11:09] "GET / HTTP/1.1" 200 -
+06-Dec-26 13:11:50 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:11:50] "[35m[1mGET /api/student_profile_data/1 HTTP/1.1[0m" 500 -
+06-Dec-26 13:11:50 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:11:50] "GET /api/student_profile_data/1?__debugger__=yes&cmd=resource&f=debugger.js HTTP/1.1" 200 -
+06-Dec-26 13:11:50 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:11:50] "GET /api/student_profile_data/1?__debugger__=yes&cmd=resource&f=style.css HTTP/1.1" 200 -
+06-Dec-26 13:11:50 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:11:50] "GET /api/student_profile_data/1?__debugger__=yes&cmd=resource&f=console.png&s=IZIfgSgJcVImTjHDvqCF HTTP/1.1" 200 -
+06-Dec-26 13:11:50 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:11:50] "GET /api/student_profile_data/1?__debugger__=yes&cmd=resource&f=console.png HTTP/1.1" 200 -
+06-Dec-26 13:12:26 - werkzeug - INFO -  * Detected change in '/home/mago/My_Code/AI_Engineering_Project/Linguadventure/src/site_landing/routes.py', reloading
+06-Dec-26 13:12:28 - werkzeug - INFO -  * Restarting with stat
+06-Dec-26 13:12:31 - root - INFO - User with martin.gorren@gmail.com has been promoted to admin
+06-Dec-26 13:12:31 - werkzeug - WARNING -  * Debugger is active!
+06-Dec-26 13:12:31 - werkzeug - INFO -  * Debugger PIN: 106-009-895
+06-Dec-26 13:12:49 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:12:49] "[35m[1mGET /api/student_profile_data/1 HTTP/1.1[0m" 500 -
+06-Dec-26 13:12:49 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:12:49] "[36mGET /api/student_profile_data/1?__debugger__=yes&cmd=resource&f=style.css HTTP/1.1[0m" 304 -
+06-Dec-26 13:12:49 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:12:49] "[36mGET /api/student_profile_data/1?__debugger__=yes&cmd=resource&f=debugger.js HTTP/1.1[0m" 304 -
+06-Dec-26 13:12:49 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:12:49] "GET /api/student_profile_data/1?__debugger__=yes&cmd=resource&f=console.png&s=YGEB1EsQgrI0gnBhNrgB HTTP/1.1" 200 -
+06-Dec-26 13:16:12 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:16:12] "[35m[1mGET /api/student_profile_data/1 HTTP/1.1[0m" 500 -
+06-Dec-26 13:16:12 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:16:12] "[36mGET /api/student_profile_data/1?__debugger__=yes&cmd=resource&f=debugger.js HTTP/1.1[0m" 304 -
+06-Dec-26 13:16:12 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:16:12] "[36mGET /api/student_profile_data/1?__debugger__=yes&cmd=resource&f=style.css HTTP/1.1[0m" 304 -
+06-Dec-26 13:16:12 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:16:12] "[36mGET /api/student_profile_data/1?__debugger__=yes&cmd=resource&f=console.png&s=YGEB1EsQgrI0gnBhNrgB HTTP/1.1[0m" 304 -
+06-Dec-26 13:17:34 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:17:34] "[35m[1mGET /api/student_profile_data/1 HTTP/1.1[0m" 500 -
+06-Dec-26 13:17:34 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:17:34] "[36mGET /api/student_profile_data/1?__debugger__=yes&cmd=resource&f=style.css HTTP/1.1[0m" 304 -
+06-Dec-26 13:17:34 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:17:34] "[36mGET /api/student_profile_data/1?__debugger__=yes&cmd=resource&f=debugger.js HTTP/1.1[0m" 304 -
+06-Dec-26 13:17:34 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:17:34] "[36mGET /api/student_profile_data/1?__debugger__=yes&cmd=resource&f=console.png&s=YGEB1EsQgrI0gnBhNrgB HTTP/1.1[0m" 304 -
+06-Dec-26 13:17:34 - werkzeug - INFO -  * Detected change in '/home/mago/My_Code/AI_Engineering_Project/Linguadventure/src/site_landing/routes.py', reloading
+06-Dec-26 13:17:36 - werkzeug - INFO -  * Restarting with stat
+06-Dec-26 13:17:39 - root - INFO - User with martin.gorren@gmail.com has been promoted to admin
+06-Dec-26 13:17:39 - werkzeug - WARNING -  * Debugger is active!
+06-Dec-26 13:17:39 - werkzeug - INFO -  * Debugger PIN: 106-009-895
+06-Dec-26 13:18:06 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:18:06] "[35m[1mGET /api/student_profile_data/1 HTTP/1.1[0m" 500 -
+06-Dec-26 13:18:20 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:18:20] "[35m[1mGET /api/student_profile_data/1 HTTP/1.1[0m" 500 -
+06-Dec-26 13:18:20 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:18:20] "[36mGET /api/student_profile_data/1?__debugger__=yes&cmd=resource&f=style.css HTTP/1.1[0m" 304 -
+06-Dec-26 13:18:20 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:18:20] "[36mGET /api/student_profile_data/1?__debugger__=yes&cmd=resource&f=debugger.js HTTP/1.1[0m" 304 -
+06-Dec-26 13:18:20 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:18:20] "GET /api/student_profile_data/1?__debugger__=yes&cmd=resource&f=console.png&s=S4xmz1WmuowvqOX6DZMq HTTP/1.1" 200 -
+06-Dec-26 13:20:43 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:20:43] "[35m[1mGET /api/student_profile_data/1 HTTP/1.1[0m" 500 -
+06-Dec-26 13:20:43 - werkzeug - INFO -  * Detected change in '/home/mago/My_Code/AI_Engineering_Project/Linguadventure/src/site_landing/routes.py', reloading
+06-Dec-26 13:20:45 - werkzeug - INFO -  * Restarting with stat
+06-Dec-26 13:20:48 - root - INFO - User with martin.gorren@gmail.com has been promoted to admin
+06-Dec-26 13:20:48 - werkzeug - WARNING -  * Debugger is active!
+06-Dec-26 13:20:48 - werkzeug - INFO -  * Debugger PIN: 106-009-895
+06-Dec-26 13:20:48 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:20:48] "[36mGET /api/student_profile_data/1?__debugger__=yes&cmd=resource&f=debugger.js HTTP/1.1[0m" 304 -
+06-Dec-26 13:20:48 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:20:48] "[36mGET /api/student_profile_data/1?__debugger__=yes&cmd=resource&f=style.css HTTP/1.1[0m" 304 -
+06-Dec-26 13:20:48 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:20:48] "[36mGET /api/student_profile_data/1?__debugger__=yes&cmd=resource&f=console.png&s=S4xmz1WmuowvqOX6DZMq HTTP/1.1[0m" 304 -
+06-Dec-26 13:21:06 - werkzeug - INFO -  * Detected change in '/home/mago/My_Code/AI_Engineering_Project/Linguadventure/src/site_landing/routes.py', reloading
+06-Dec-26 13:21:08 - werkzeug - INFO -  * Restarting with stat
+06-Dec-26 13:21:11 - root - INFO - User with martin.gorren@gmail.com has been promoted to admin
+06-Dec-26 13:21:11 - werkzeug - WARNING -  * Debugger is active!
+06-Dec-26 13:21:11 - werkzeug - INFO -  * Debugger PIN: 106-009-895
+06-Dec-26 13:21:15 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:21:15] "GET /api/student_profile_data/1 HTTP/1.1" 200 -
+06-Dec-26 13:24:55 - werkzeug - INFO -  * Detected change in '/home/mago/My_Code/AI_Engineering_Project/Linguadventure/src/site_landing/routes.py', reloading
+06-Dec-26 13:24:57 - werkzeug - INFO -  * Restarting with stat
+06-Dec-26 13:24:59 - root - INFO - User with martin.gorren@gmail.com has been promoted to admin
+06-Dec-26 13:24:59 - werkzeug - WARNING -  * Debugger is active!
+06-Dec-26 13:24:59 - werkzeug - INFO -  * Debugger PIN: 106-009-895
+06-Dec-26 13:25:45 - werkzeug - INFO -  * Detected change in '/home/mago/My_Code/AI_Engineering_Project/Linguadventure/src/site_landing/routes.py', reloading
+06-Dec-26 13:25:47 - werkzeug - INFO -  * Restarting with stat
+06-Dec-26 13:25:49 - root - INFO - User with martin.gorren@gmail.com has been promoted to admin
+06-Dec-26 13:25:49 - werkzeug - WARNING -  * Debugger is active!
+06-Dec-26 13:25:49 - werkzeug - INFO -  * Debugger PIN: 106-009-895
+06-Dec-26 13:26:58 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:26:58] "GET / HTTP/1.1" 200 -
+06-Dec-26 13:27:02 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:27:02] "POST /login HTTP/1.1" 200 -
+06-Dec-26 13:27:02 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:27:02] "[32mGET /api/learning_journey HTTP/1.1[0m" 308 -
+06-Dec-26 13:27:02 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:27:02] "GET /api/all_adventures HTTP/1.1" 200 -
+06-Dec-26 13:27:02 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:27:02] "GET /api/student_adventures HTTP/1.1" 200 -
+06-Dec-26 13:27:02 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:27:02] "GET /api/learning_journey/ HTTP/1.1" 200 -
+06-Dec-26 13:27:02 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:27:02] "[36mGET /static/images/adventures/82ab9cd107a2407ca28b7c16aec68a50.jpg HTTP/1.1[0m" 304 -
+06-Dec-26 13:31:23 - root - INFO - User with martin.gorren@gmail.com has been promoted to admin
+06-Dec-26 13:31:23 - werkzeug - INFO - [31m[1mWARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.[0m
+ * Running on all addresses (0.0.0.0)
+ * Running on http://127.0.0.1:5000
+ * Running on http://192.168.1.203:5000
+06-Dec-26 13:31:23 - werkzeug - INFO - [33mPress CTRL+C to quit[0m
+06-Dec-26 13:31:23 - werkzeug - INFO -  * Restarting with stat
+06-Dec-26 13:31:25 - root - INFO - User with martin.gorren@gmail.com has been promoted to admin
+06-Dec-26 13:31:25 - werkzeug - WARNING -  * Debugger is active!
+06-Dec-26 13:31:25 - werkzeug - INFO -  * Debugger PIN: 106-009-895
+06-Dec-26 13:31:42 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:31:42] "GET / HTTP/1.1" 200 -
+06-Dec-26 13:31:46 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:31:46] "POST /login HTTP/1.1" 200 -
+06-Dec-26 13:31:46 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:31:46] "[32mGET /api/learning_journey HTTP/1.1[0m" 308 -
+06-Dec-26 13:31:46 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:31:46] "GET /api/all_adventures HTTP/1.1" 200 -
+06-Dec-26 13:31:46 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:31:46] "GET /api/student_adventures HTTP/1.1" 200 -
+06-Dec-26 13:31:46 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:31:46] "GET /api/learning_journey/ HTTP/1.1" 200 -
+06-Dec-26 13:31:46 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:31:46] "[36mGET /static/images/adventures/82ab9cd107a2407ca28b7c16aec68a50.jpg HTTP/1.1[0m" 304 -
+06-Dec-26 13:31:51 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:31:51] "[32mGET /view_profile HTTP/1.1[0m" 308 -
+06-Dec-26 13:31:51 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:31:51] "GET /view_profile/ HTTP/1.1" 200 -
+06-Dec-26 13:31:51 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:31:51] "[32mGET /api/student_profile_data HTTP/1.1[0m" 308 -
+06-Dec-26 13:32:01 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:32:01] "GET /api/student_profile_data/ HTTP/1.1" 200 -
+06-Dec-26 13:32:07 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:32:07] "[32mGET /api/student_profile_data HTTP/1.1[0m" 308 -
+06-Dec-26 13:32:21 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:32:21] "GET /api/student_profile_data/ HTTP/1.1" 200 -
+06-Dec-26 13:32:22 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:32:22] "POST /login HTTP/1.1" 200 -
+06-Dec-26 13:32:22 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:32:22] "POST /login HTTP/1.1" 200 -
+06-Dec-26 13:32:22 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:32:22] "[32mGET /api/learning_journey HTTP/1.1[0m" 308 -
+06-Dec-26 13:32:22 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:32:22] "GET /api/all_adventures HTTP/1.1" 200 -
+06-Dec-26 13:32:22 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:32:22] "GET /api/student_adventures HTTP/1.1" 200 -
+06-Dec-26 13:32:22 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:32:22] "GET /api/learning_journey/ HTTP/1.1" 200 -
+06-Dec-26 13:32:22 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:32:22] "[36mGET /static/images/adventures/82ab9cd107a2407ca28b7c16aec68a50.jpg HTTP/1.1[0m" 304 -
+06-Dec-26 13:32:33 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:32:33] "[32mGET /adventure_evaluation/4 HTTP/1.1[0m" 308 -
+06-Dec-26 13:32:33 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:32:33] "GET /adventure_evaluation/4/ HTTP/1.1" 200 -
+06-Dec-26 13:32:33 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:32:33] "[32mGET /api/adventure_evaluation/4 HTTP/1.1[0m" 308 -
+06-Dec-26 13:32:37 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:32:37] "GET /api/adventure_evaluation/4/ HTTP/1.1" 200 -
+06-Dec-26 13:32:37 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:32:37] "[36mGET /static/images/adventures/82ab9cd107a2407ca28b7c16aec68a50.jpg HTTP/1.1[0m" 304 -
+06-Dec-26 13:32:58 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:32:58] "GET /start_adventure/4 HTTP/1.1" 200 -
+06-Dec-26 13:32:58 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:32:58] "GET /start_adventure/4 HTTP/1.1" 200 -
+06-Dec-26 13:32:58 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:32:58] "[36mGET /static/images/adventures/82ab9cd107a2407ca28b7c16aec68a50.jpg HTTP/1.1[0m" 304 -
+06-Dec-26 13:33:00 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:33:00] "GET /student_home HTTP/1.1" 200 -
+06-Dec-26 13:33:00 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:33:00] "GET /api/all_adventures HTTP/1.1" 200 -
+06-Dec-26 13:33:00 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:33:00] "GET /api/student_adventures HTTP/1.1" 200 -
+06-Dec-26 13:33:00 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:33:00] "GET /api/learning_journey/ HTTP/1.1" 200 -
+06-Dec-26 13:33:00 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:33:00] "[36mGET /static/images/adventures/82ab9cd107a2407ca28b7c16aec68a50.jpg HTTP/1.1[0m" 304 -
+06-Dec-26 13:33:04 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:33:04] "[32mGET /view_profile HTTP/1.1[0m" 308 -
+06-Dec-26 13:33:04 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:33:04] "GET /view_profile/ HTTP/1.1" 200 -
+06-Dec-26 13:33:04 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:33:04] "[32mGET /api/student_profile_data HTTP/1.1[0m" 308 -
+06-Dec-26 13:33:23 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:33:23] "GET /api/student_profile_data/ HTTP/1.1" 200 -
+06-Dec-26 13:33:53 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:33:53] "[33mGET /.well-known/appspecific/com.chrome.devtools.json HTTP/1.1[0m" 404 -
+06-Dec-26 13:34:06 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:34:06] "GET /view_profile/ HTTP/1.1" 200 -
+06-Dec-26 13:34:06 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:34:06] "[33mGET /.well-known/appspecific/com.chrome.devtools.json HTTP/1.1[0m" 404 -
+06-Dec-26 13:34:06 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:34:06] "[32mGET /api/student_profile_data HTTP/1.1[0m" 308 -
+06-Dec-26 13:34:17 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:34:17] "GET /api/student_profile_data/ HTTP/1.1" 200 -
+06-Dec-26 13:44:10 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:44:10] "GET /student_home HTTP/1.1" 200 -
+06-Dec-26 13:44:11 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:44:11] "[32mGET /api/learning_journey HTTP/1.1[0m" 308 -
+06-Dec-26 13:44:11 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:44:11] "GET /api/all_adventures HTTP/1.1" 200 -
+06-Dec-26 13:44:11 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:44:11] "GET /api/learning_journey/ HTTP/1.1" 200 -
+06-Dec-26 13:44:11 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:44:11] "GET /api/student_adventures HTTP/1.1" 200 -
+06-Dec-26 13:44:11 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:44:11] "[36mGET /static/images/adventures/82ab9cd107a2407ca28b7c16aec68a50.jpg HTTP/1.1[0m" 304 -
+06-Dec-26 13:44:14 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:44:14] "GET /student_home HTTP/1.1" 200 -
+06-Dec-26 13:44:14 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:44:14] "GET /api/all_adventures HTTP/1.1" 200 -
+06-Dec-26 13:44:14 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:44:14] "GET /api/student_adventures HTTP/1.1" 200 -
+06-Dec-26 13:44:14 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:44:14] "GET /api/learning_journey/ HTTP/1.1" 200 -
+06-Dec-26 13:44:14 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:44:14] "[36mGET /static/images/adventures/82ab9cd107a2407ca28b7c16aec68a50.jpg HTTP/1.1[0m" 304 -
+06-Dec-26 13:44:16 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:44:16] "[32mGET /view_profile HTTP/1.1[0m" 308 -
+06-Dec-26 13:44:17 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:44:17] "GET /view_profile/ HTTP/1.1" 200 -
+06-Dec-26 13:44:28 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:44:28] "[33mGET /.well-known/appspecific/com.chrome.devtools.json HTTP/1.1[0m" 404 -
+06-Dec-26 13:44:28 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:44:28] "GET /api/student_profile_data/ HTTP/1.1" 200 -
+06-Dec-26 13:50:06 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:50:06] "[33mGET /.well-known/appspecific/com.chrome.devtools.json HTTP/1.1[0m" 404 -
+06-Dec-26 13:50:06 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:50:06] "[33mGET /.well-known/appspecific/com.chrome.devtools.json HTTP/1.1[0m" 404 -
+06-Dec-26 13:50:12 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:50:12] "GET /view_profile/ HTTP/1.1" 200 -
+06-Dec-26 13:50:12 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:50:12] "[33mGET /.well-known/appspecific/com.chrome.devtools.json HTTP/1.1[0m" 404 -
+06-Dec-26 13:50:18 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:50:18] "GET /api/student_profile_data/ HTTP/1.1" 200 -
+06-Dec-26 13:51:53 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:51:53] "GET /view_profile/ HTTP/1.1" 200 -
+06-Dec-26 13:51:53 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:51:53] "[33mGET /.well-known/appspecific/com.chrome.devtools.json HTTP/1.1[0m" 404 -
+06-Dec-26 13:51:53 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:51:53] "GET /api/student_profile_data/ HTTP/1.1" 200 -
+06-Dec-26 13:52:45 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:52:45] "GET /view_profile/ HTTP/1.1" 200 -
+06-Dec-26 13:52:45 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:52:45] "[33mGET /.well-known/appspecific/com.chrome.devtools.json HTTP/1.1[0m" 404 -
+06-Dec-26 13:52:45 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:52:45] "GET /api/student_profile_data/ HTTP/1.1" 200 -
+06-Dec-26 13:53:18 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 13:53:18] "[31m[1mPUT /api/student_profile_data/ HTTP/1.1[0m" 405 -
+06-Dec-26 14:00:05 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 14:00:05] "GET /view_profile/ HTTP/1.1" 200 -
+06-Dec-26 14:00:05 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 14:00:05] "[33mGET /.well-known/appspecific/com.chrome.devtools.json HTTP/1.1[0m" 404 -
+06-Dec-26 14:00:05 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 14:00:05] "GET /api/student_profile_data/ HTTP/1.1" 200 -
+06-Dec-26 14:00:17 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 14:00:17] "[31m[1mPUT /api/student_profile_data/ HTTP/1.1[0m" 405 -
+06-Dec-26 14:01:38 - werkzeug - INFO -  * Detected change in '/home/mago/My_Code/AI_Engineering_Project/Linguadventure/src/site_landing/routes.py', reloading
+06-Dec-26 14:01:40 - werkzeug - INFO -  * Restarting with stat
+06-Dec-26 14:07:50 - root - INFO - User with martin.gorren@gmail.com has been promoted to admin
+06-Dec-26 14:07:50 - werkzeug - INFO - [31m[1mWARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.[0m
+ * Running on all addresses (0.0.0.0)
+ * Running on http://127.0.0.1:5000
+ * Running on http://192.168.1.203:5000
+06-Dec-26 14:07:50 - werkzeug - INFO - [33mPress CTRL+C to quit[0m
+06-Dec-26 14:07:50 - werkzeug - INFO -  * Restarting with stat
+06-Dec-26 14:07:52 - root - INFO - User with martin.gorren@gmail.com has been promoted to admin
+06-Dec-26 14:07:52 - werkzeug - WARNING -  * Debugger is active!
+06-Dec-26 14:07:52 - werkzeug - INFO -  * Debugger PIN: 106-009-895
+06-Dec-26 14:07:55 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 14:07:55] "GET /view_profile/ HTTP/1.1" 200 -
+06-Dec-26 14:07:55 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 14:07:55] "[33mGET /.well-known/appspecific/com.chrome.devtools.json HTTP/1.1[0m" 404 -
+06-Dec-26 14:07:55 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 14:07:55] "GET /api/student_profile_data/ HTTP/1.1" 200 -
+06-Dec-26 14:11:20 - root - INFO - User with martin.gorren@gmail.com has been promoted to admin
+06-Dec-26 14:11:20 - werkzeug - INFO - [31m[1mWARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.[0m
+ * Running on all addresses (0.0.0.0)
+ * Running on http://127.0.0.1:5000
+ * Running on http://192.168.1.203:5000
+06-Dec-26 14:11:20 - werkzeug - INFO - [33mPress CTRL+C to quit[0m
+06-Dec-26 14:11:20 - werkzeug - INFO -  * Restarting with stat
+06-Dec-26 14:11:23 - root - INFO - User with martin.gorren@gmail.com has been promoted to admin
+06-Dec-26 14:11:23 - werkzeug - WARNING -  * Debugger is active!
+06-Dec-26 14:11:23 - werkzeug - INFO -  * Debugger PIN: 106-009-895
+06-Dec-26 14:11:23 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 14:11:23] "GET / HTTP/1.1" 200 -
+06-Dec-26 14:11:23 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 14:11:23] "[33mGET /.well-known/appspecific/com.chrome.devtools.json HTTP/1.1[0m" 404 -
+06-Dec-26 14:11:29 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 14:11:29] "POST /login HTTP/1.1" 200 -
+06-Dec-26 14:11:29 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 14:11:29] "[33mGET /.well-known/appspecific/com.chrome.devtools.json HTTP/1.1[0m" 404 -
+06-Dec-26 14:11:29 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 14:11:29] "[32mGET /api/learning_journey HTTP/1.1[0m" 308 -
+06-Dec-26 14:11:29 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 14:11:29] "GET /api/all_adventures HTTP/1.1" 200 -
+06-Dec-26 14:11:29 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 14:11:29] "GET /api/student_adventures HTTP/1.1" 200 -
+06-Dec-26 14:11:29 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 14:11:29] "GET /api/learning_journey/ HTTP/1.1" 200 -
+06-Dec-26 14:11:29 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 14:11:29] "[36mGET /static/images/adventures/82ab9cd107a2407ca28b7c16aec68a50.jpg HTTP/1.1[0m" 304 -
+06-Dec-26 14:11:32 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 14:11:32] "[32mGET /view_profile HTTP/1.1[0m" 308 -
+06-Dec-26 14:11:32 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 14:11:32] "GET /view_profile/ HTTP/1.1" 200 -
+06-Dec-26 14:11:32 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 14:11:32] "[33mGET /.well-known/appspecific/com.chrome.devtools.json HTTP/1.1[0m" 404 -
+06-Dec-26 14:11:32 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 14:11:32] "GET /api/student_profile_data/ HTTP/1.1" 200 -
+06-Dec-26 14:12:37 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 14:12:37] "[35m[1mPUT /api/student_profile_data/ HTTP/1.1[0m" 500 -
+06-Dec-26 14:12:48 - werkzeug - INFO -  * Detected change in '/home/mago/My_Code/AI_Engineering_Project/Linguadventure/src/data_manager.py', reloading
+06-Dec-26 14:12:50 - werkzeug - INFO -  * Restarting with stat
+06-Dec-26 14:12:53 - root - INFO - User with martin.gorren@gmail.com has been promoted to admin
+06-Dec-26 14:12:53 - werkzeug - WARNING -  * Debugger is active!
+06-Dec-26 14:12:53 - werkzeug - INFO -  * Debugger PIN: 106-009-895
+06-Dec-26 14:15:04 - werkzeug - INFO -  * Detected change in '/home/mago/My_Code/AI_Engineering_Project/Linguadventure/src/site_landing/data_manager.py', reloading
+06-Dec-26 14:15:06 - werkzeug - INFO -  * Restarting with stat
+06-Dec-26 14:15:09 - root - INFO - User with martin.gorren@gmail.com has been promoted to admin
+06-Dec-26 14:15:09 - werkzeug - WARNING -  * Debugger is active!
+06-Dec-26 14:15:09 - werkzeug - INFO -  * Debugger PIN: 106-009-895
+06-Dec-26 14:15:09 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 14:15:09] "GET /view_profile/ HTTP/1.1" 200 -
+06-Dec-26 14:15:14 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 14:15:14] "GET /api/student_profile_data/ HTTP/1.1" 200 -
+06-Dec-26 14:15:14 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 14:15:14] "[33mGET /.well-known/appspecific/com.chrome.devtools.json HTTP/1.1[0m" 404 -
+06-Dec-26 14:16:57 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 14:16:57] "[35m[1mPUT /api/student_profile_data/ HTTP/1.1[0m" 500 -
+06-Dec-26 14:17:14 - werkzeug - INFO -  * Detected change in '/home/mago/My_Code/AI_Engineering_Project/Linguadventure/src/site_landing/data_manager.py', reloading
+06-Dec-26 14:17:14 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 14:17:14] "[35m[1mPUT /api/student_profile_data/ HTTP/1.1[0m" 500 -
+06-Dec-26 14:17:16 - werkzeug - INFO -  * Restarting with stat
+06-Dec-26 14:17:18 - root - INFO - User with martin.gorren@gmail.com has been promoted to admin
+06-Dec-26 14:17:18 - werkzeug - WARNING -  * Debugger is active!
+06-Dec-26 14:17:18 - werkzeug - INFO -  * Debugger PIN: 106-009-895
+06-Dec-26 14:21:40 - root - INFO - User with martin.gorren@gmail.com has been promoted to admin
+06-Dec-26 14:21:40 - werkzeug - INFO - [31m[1mWARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.[0m
+ * Running on all addresses (0.0.0.0)
+ * Running on http://127.0.0.1:5000
+ * Running on http://192.168.1.203:5000
+06-Dec-26 14:21:40 - werkzeug - INFO - [33mPress CTRL+C to quit[0m
+06-Dec-26 14:21:40 - werkzeug - INFO -  * Restarting with stat
+06-Dec-26 14:21:43 - root - INFO - User with martin.gorren@gmail.com has been promoted to admin
+06-Dec-26 14:21:43 - werkzeug - WARNING -  * Debugger is active!
+06-Dec-26 14:21:43 - werkzeug - INFO -  * Debugger PIN: 106-009-895
+06-Dec-26 14:21:49 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 14:21:49] "[35m[1mPUT /api/student_profile_data/ HTTP/1.1[0m" 500 -
+06-Dec-26 14:22:08 - root - INFO - User with martin.gorren@gmail.com has been promoted to admin
+06-Dec-26 14:22:08 - werkzeug - INFO - [31m[1mWARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.[0m
+ * Running on all addresses (0.0.0.0)
+ * Running on http://127.0.0.1:5000
+ * Running on http://192.168.1.203:5000
+06-Dec-26 14:22:08 - werkzeug - INFO - [33mPress CTRL+C to quit[0m
+06-Dec-26 14:22:08 - werkzeug - INFO -  * Restarting with stat
+06-Dec-26 14:22:11 - root - INFO - User with martin.gorren@gmail.com has been promoted to admin
+06-Dec-26 14:22:11 - werkzeug - WARNING -  * Debugger is active!
+06-Dec-26 14:22:11 - werkzeug - INFO -  * Debugger PIN: 106-009-895
+06-Dec-26 14:22:17 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 14:22:17] "[35m[1mPUT /api/student_profile_data/ HTTP/1.1[0m" 500 -
+06-Dec-26 14:23:13 - root - INFO - User with martin.gorren@gmail.com has been promoted to admin
+06-Dec-26 14:23:13 - werkzeug - INFO - [31m[1mWARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.[0m
+ * Running on all addresses (0.0.0.0)
+ * Running on http://127.0.0.1:5000
+ * Running on http://192.168.1.203:5000
+06-Dec-26 14:23:13 - werkzeug - INFO - [33mPress CTRL+C to quit[0m
+06-Dec-26 14:23:13 - werkzeug - INFO -  * Restarting with stat
+06-Dec-26 14:23:15 - root - INFO - User with martin.gorren@gmail.com has been promoted to admin
+06-Dec-26 14:23:15 - werkzeug - WARNING -  * Debugger is active!
+06-Dec-26 14:23:15 - werkzeug - INFO -  * Debugger PIN: 106-009-895
+06-Dec-26 14:23:21 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 14:23:21] "[32mPUT /api/student_profile_data/ HTTP/1.1[0m" 302 -
+06-Dec-26 14:23:21 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 14:23:21] "[31m[1mPUT /student_home HTTP/1.1[0m" 405 -
+06-Dec-26 14:23:41 - root - INFO - User with martin.gorren@gmail.com has been promoted to admin
+06-Dec-26 14:23:41 - werkzeug - INFO - [31m[1mWARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.[0m
+ * Running on all addresses (0.0.0.0)
+ * Running on http://127.0.0.1:5000
+ * Running on http://192.168.1.203:5000
+06-Dec-26 14:23:41 - werkzeug - INFO - [33mPress CTRL+C to quit[0m
+06-Dec-26 14:23:41 - werkzeug - INFO -  * Restarting with stat
+06-Dec-26 14:23:44 - root - INFO - User with martin.gorren@gmail.com has been promoted to admin
+06-Dec-26 14:23:44 - werkzeug - WARNING -  * Debugger is active!
+06-Dec-26 14:23:44 - werkzeug - INFO -  * Debugger PIN: 106-009-895
+06-Dec-26 14:24:10 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 14:24:10] "[32mPUT /api/student_profile_data/ HTTP/1.1[0m" 302 -
+06-Dec-26 14:24:10 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 14:24:10] "[31m[1mPUT /student_home HTTP/1.1[0m" 405 -
+06-Dec-26 14:24:24 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 14:24:24] "GET / HTTP/1.1" 200 -
+06-Dec-26 14:24:24 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 14:24:24] "[33mGET /.well-known/appspecific/com.chrome.devtools.json HTTP/1.1[0m" 404 -
+06-Dec-26 14:24:28 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 14:24:28] "POST /login HTTP/1.1" 200 -
+06-Dec-26 14:24:28 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 14:24:28] "[33mGET /.well-known/appspecific/com.chrome.devtools.json HTTP/1.1[0m" 404 -
+06-Dec-26 14:24:28 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 14:24:28] "[32mGET /api/learning_journey HTTP/1.1[0m" 308 -
+06-Dec-26 14:24:28 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 14:24:28] "GET /api/all_adventures HTTP/1.1" 200 -
+06-Dec-26 14:24:28 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 14:24:28] "GET /api/student_adventures HTTP/1.1" 200 -
+06-Dec-26 14:24:28 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 14:24:28] "GET /api/learning_journey/ HTTP/1.1" 200 -
+06-Dec-26 14:24:28 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 14:24:28] "[36mGET /static/images/adventures/82ab9cd107a2407ca28b7c16aec68a50.jpg HTTP/1.1[0m" 304 -
+06-Dec-26 14:24:30 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 14:24:30] "[32mGET /view_profile HTTP/1.1[0m" 308 -
+06-Dec-26 14:24:30 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 14:24:30] "GET /view_profile/ HTTP/1.1" 200 -
+06-Dec-26 14:24:30 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 14:24:30] "[33mGET /.well-known/appspecific/com.chrome.devtools.json HTTP/1.1[0m" 404 -
+06-Dec-26 14:24:30 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 14:24:30] "GET /api/student_profile_data/ HTTP/1.1" 200 -
+06-Dec-26 14:24:37 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 14:24:37] "[32mPUT /api/student_profile_data/ HTTP/1.1[0m" 302 -
+06-Dec-26 14:24:37 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 14:24:37] "[31m[1mPUT /student_home HTTP/1.1[0m" 405 -
+06-Dec-26 15:22:40 - root - INFO - User with martin.gorren@gmail.com has been promoted to admin
+06-Dec-26 15:22:40 - werkzeug - INFO - [31m[1mWARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.[0m
+ * Running on all addresses (0.0.0.0)
+ * Running on http://127.0.0.1:5000
+ * Running on http://192.168.1.203:5000
+06-Dec-26 15:22:40 - werkzeug - INFO - [33mPress CTRL+C to quit[0m
+06-Dec-26 15:22:40 - werkzeug - INFO -  * Restarting with stat
+06-Dec-26 15:22:43 - root - INFO - User with martin.gorren@gmail.com has been promoted to admin
+06-Dec-26 15:22:43 - werkzeug - WARNING -  * Debugger is active!
+06-Dec-26 15:22:43 - werkzeug - INFO -  * Debugger PIN: 106-009-895
+06-Dec-26 15:22:48 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 15:22:48] "GET /view_profile/ HTTP/1.1" 200 -
+06-Dec-26 15:22:48 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 15:22:48] "[33mGET /.well-known/appspecific/com.chrome.devtools.json HTTP/1.1[0m" 404 -
+06-Dec-26 15:22:48 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 15:22:48] "GET /api/student_profile_data/ HTTP/1.1" 200 -
+06-Dec-26 15:22:57 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 15:22:57] "[35m[1mPUT /api/student_profile_data/ HTTP/1.1[0m" 500 -
+06-Dec-26 15:28:53 - werkzeug - INFO -  * Detected change in '/home/mago/My_Code/AI_Engineering_Project/Linguadventure/src/site_landing/routes.py', reloading
+06-Dec-26 15:28:55 - werkzeug - INFO -  * Restarting with stat
+06-Dec-26 15:28:58 - root - INFO - User with martin.gorren@gmail.com has been promoted to admin
+06-Dec-26 15:28:58 - werkzeug - WARNING -  * Debugger is active!
+06-Dec-26 15:28:58 - werkzeug - INFO -  * Debugger PIN: 106-009-895
+06-Dec-26 15:29:07 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 15:29:07] "GET /view_profile/ HTTP/1.1" 200 -
+06-Dec-26 15:29:07 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 15:29:07] "[33mGET /.well-known/appspecific/com.chrome.devtools.json HTTP/1.1[0m" 404 -
+06-Dec-26 15:29:07 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 15:29:07] "GET /api/student_profile_data/ HTTP/1.1" 200 -
+06-Dec-26 15:29:23 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 15:29:23] "[35m[1mPUT /api/student_profile_data/ HTTP/1.1[0m" 204 -
+06-Dec-26 15:29:23 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 15:29:23] "GET /student_home HTTP/1.1" 200 -
+06-Dec-26 15:29:23 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 15:29:23] "[33mGET /.well-known/appspecific/com.chrome.devtools.json HTTP/1.1[0m" 404 -
+06-Dec-26 15:29:23 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 15:29:23] "GET /api/all_adventures HTTP/1.1" 200 -
+06-Dec-26 15:29:23 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 15:29:23] "GET /api/student_adventures HTTP/1.1" 200 -
+06-Dec-26 15:29:23 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 15:29:23] "GET /api/learning_journey/ HTTP/1.1" 200 -
+06-Dec-26 15:29:23 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 15:29:23] "[36mGET /static/images/adventures/82ab9cd107a2407ca28b7c16aec68a50.jpg HTTP/1.1[0m" 304 -
+06-Dec-26 15:29:32 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 15:29:32] "GET /view_profile/ HTTP/1.1" 200 -
+06-Dec-26 15:29:32 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 15:29:32] "[33mGET /.well-known/appspecific/com.chrome.devtools.json HTTP/1.1[0m" 404 -
+06-Dec-26 15:29:32 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 15:29:32] "GET /api/student_profile_data/ HTTP/1.1" 200 -
+06-Dec-26 15:29:39 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 15:29:39] "[31m[1mDELETE /api/student_profile_data/ HTTP/1.1[0m" 405 -
+06-Dec-26 15:30:38 - werkzeug - INFO -  * Detected change in '/home/mago/My_Code/AI_Engineering_Project/Linguadventure/src/site_landing/routes.py', reloading
+06-Dec-26 15:30:40 - werkzeug - INFO -  * Restarting with stat
+06-Dec-26 15:33:23 - root - INFO - User with martin.gorren@gmail.com has been promoted to admin
+06-Dec-26 15:33:23 - werkzeug - INFO - [31m[1mWARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.[0m
+ * Running on all addresses (0.0.0.0)
+ * Running on http://127.0.0.1:5000
+ * Running on http://192.168.1.203:5000
+06-Dec-26 15:33:23 - werkzeug - INFO - [33mPress CTRL+C to quit[0m
+06-Dec-26 15:33:23 - werkzeug - INFO -  * Restarting with stat
+06-Dec-26 15:33:26 - root - INFO - User with martin.gorren@gmail.com has been promoted to admin
+06-Dec-26 15:33:26 - werkzeug - WARNING -  * Debugger is active!
+06-Dec-26 15:33:26 - werkzeug - INFO -  * Debugger PIN: 106-009-895
+06-Dec-26 15:33:29 - root - INFO - Request received to delete user with student ID: 1
+06-Dec-26 15:33:29 - root - INFO - Deletion successful. Student with student ID: 1 is deleted
+06-Dec-26 15:33:29 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 15:33:29] "[35m[1mDELETE /api/student_profile_data/ HTTP/1.1[0m" 204 -
+06-Dec-26 15:33:29 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 15:33:29] "GET / HTTP/1.1" 200 -
+06-Dec-26 15:33:29 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 15:33:29] "[33mGET /.well-known/appspecific/com.chrome.devtools.json HTTP/1.1[0m" 404 -
+06-Dec-26 15:33:35 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 15:33:35] "[32mPOST /login HTTP/1.1[0m" 302 -
+06-Dec-26 15:33:35 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 15:33:35] "GET / HTTP/1.1" 200 -
+06-Dec-26 15:33:35 - werkzeug - INFO - 127.0.0.1 - - [06/Dec/2026 15:33:35] "[33mGET /.well-known/appspecific/com.chrome.devtools.json HTTP/1.1[0m" 404 -
+07-Dec-26 23:56:55 - werkzeug - INFO - 127.0.0.1 - - [07/Dec/2026 23:56:55] "[32mPOST /login HTTP/1.1[0m" 302 -
+07-Dec-26 23:56:55 - werkzeug - INFO - 127.0.0.1 - - [07/Dec/2026 23:56:55] "GET / HTTP/1.1" 200 -
+07-Dec-26 23:57:02 - werkzeug - INFO - 127.0.0.1 - - [07/Dec/2026 23:57:02] "[32mPOST /login HTTP/1.1[0m" 302 -
+07-Dec-26 23:57:02 - werkzeug - INFO - 127.0.0.1 - - [07/Dec/2026 23:57:02] "GET / HTTP/1.1" 200 -
+07-Dec-26 23:57:03 - werkzeug - INFO - 127.0.0.1 - - [07/Dec/2026 23:57:03] "GET /register HTTP/1.1" 200 -
+07-Dec-26 23:57:58 - root - INFO - Request received to add a new user to the DB with email address: martin.gorren@gmail.com
+07-Dec-26 23:57:58 - root - INFO - Successfull storage of new user with email address martin.gorren@gmail.com has user id 1.
+07-Dec-26 23:57:58 - werkzeug - INFO - 127.0.0.1 - - [07/Dec/2026 23:57:58] "POST /register HTTP/1.1" 200 -
+07-Dec-26 23:57:58 - werkzeug - INFO - 127.0.0.1 - - [07/Dec/2026 23:57:58] "[32mGET /api/learning_journey HTTP/1.1[0m" 308 -
+07-Dec-26 23:57:58 - werkzeug - INFO - 127.0.0.1 - - [07/Dec/2026 23:57:58] "GET /api/student_adventures HTTP/1.1" 200 -
+07-Dec-26 23:57:58 - werkzeug - INFO - 127.0.0.1 - - [07/Dec/2026 23:57:58] "GET /api/all_adventures HTTP/1.1" 200 -
+07-Dec-26 23:57:58 - werkzeug - INFO - 127.0.0.1 - - [07/Dec/2026 23:57:58] "GET /api/learning_journey/ HTTP/1.1" 200 -
+07-Dec-26 23:57:58 - werkzeug - INFO - 127.0.0.1 - - [07/Dec/2026 23:57:58] "[36mGET /static/images/adventures/fbe57d0bfb10499283e894c68bf4dd76.jpg HTTP/1.1[0m" 304 -
+07-Dec-26 23:57:58 - werkzeug - INFO - 127.0.0.1 - - [07/Dec/2026 23:57:58] "[36mGET /static/images/adventures/9ae23872387a499eaf7c6f0be02a3576.jpg HTTP/1.1[0m" 304 -
+07-Dec-26 23:57:58 - werkzeug - INFO - 127.0.0.1 - - [07/Dec/2026 23:57:58] "[36mGET /static/images/adventures/969a9fe472654f81aac636cf4013e726.jpg HTTP/1.1[0m" 304 -
+08-Dec-26 00:07:06 - werkzeug - INFO -  * Detected change in '/home/mago/My_Code/AI_Engineering_Project/Linguadventure/src/site_landing/routes.py', reloading
+08-Dec-26 00:07:08 - werkzeug - INFO -  * Restarting with stat
+08-Dec-26 14:11:47 - root - INFO - User with martin.gorren@gmail.com has been promoted to admin
+08-Dec-26 14:11:47 - werkzeug - INFO - [31m[1mWARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.[0m
+ * Running on all addresses (0.0.0.0)
+ * Running on http://127.0.0.1:5000
+ * Running on http://192.168.1.203:5000
+08-Dec-26 14:11:47 - werkzeug - INFO - [33mPress CTRL+C to quit[0m
+08-Dec-26 14:11:47 - werkzeug - INFO -  * Restarting with stat
+08-Dec-26 14:11:51 - root - INFO - User with martin.gorren@gmail.com has been promoted to admin
+08-Dec-26 14:11:51 - werkzeug - WARNING -  * Debugger is active!
+08-Dec-26 14:11:51 - werkzeug - INFO -  * Debugger PIN: 106-009-895
+08-Dec-26 14:12:11 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 14:12:11] "[32mPOST /logout HTTP/1.1[0m" 302 -
+08-Dec-26 14:12:11 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 14:12:11] "GET / HTTP/1.1" 200 -
+08-Dec-26 14:12:14 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 14:12:14] "POST /login HTTP/1.1" 200 -
+08-Dec-26 14:12:14 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 14:12:14] "[32mGET /api/learning_journey HTTP/1.1[0m" 308 -
+08-Dec-26 14:12:14 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 14:12:14] "GET /api/student_adventures HTTP/1.1" 200 -
+08-Dec-26 14:12:14 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 14:12:14] "GET /api/all_adventures HTTP/1.1" 200 -
+08-Dec-26 14:12:14 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 14:12:14] "GET /api/learning_journey/ HTTP/1.1" 200 -
+08-Dec-26 14:12:14 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 14:12:14] "[36mGET /static/images/adventures/9ae23872387a499eaf7c6f0be02a3576.jpg HTTP/1.1[0m" 304 -
+08-Dec-26 14:12:14 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 14:12:14] "[36mGET /static/images/adventures/fbe57d0bfb10499283e894c68bf4dd76.jpg HTTP/1.1[0m" 304 -
+08-Dec-26 14:12:14 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 14:12:14] "[36mGET /static/images/adventures/969a9fe472654f81aac636cf4013e726.jpg HTTP/1.1[0m" 304 -
+08-Dec-26 14:12:44 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 14:12:44] "GET /start_adventure/3 HTTP/1.1" 200 -
+08-Dec-26 14:12:44 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 14:12:44] "[36mGET /static/images/adventures/969a9fe472654f81aac636cf4013e726.jpg HTTP/1.1[0m" 304 -
+08-Dec-26 14:12:46 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 14:12:46] "GET /play_scene/3/7 HTTP/1.1" 200 -
+08-Dec-26 14:12:52 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 14:12:52] "GET /api/play_scene/3/7 HTTP/1.1" 200 -
+08-Dec-26 14:12:52 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 14:12:52] "[36mGET /static/images/personas/65a6b9cd023d49668577b202dd2a5128.jpg HTTP/1.1[0m" 304 -
+08-Dec-26 14:13:21 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+08-Dec-26 14:13:22 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+08-Dec-26 14:13:23 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+08-Dec-26 14:13:23 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 14:13:23] "PUT /api/play_scene/3/7 HTTP/1.1" 200 -
+08-Dec-26 14:13:43 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+08-Dec-26 14:13:44 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+08-Dec-26 14:13:45 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+08-Dec-26 14:13:46 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 14:13:46] "PUT /api/play_scene/3/7 HTTP/1.1" 200 -
+08-Dec-26 14:13:58 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+08-Dec-26 14:13:59 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+08-Dec-26 14:13:59 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 429 Too Many Requests"
+08-Dec-26 14:13:59 - openai._base_client - INFO - Retrying request in 12.000000 seconds (retry 1 of 2)
+08-Dec-26 14:14:12 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+08-Dec-26 14:14:13 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 429 Too Many Requests"
+08-Dec-26 14:14:13 - openai._base_client - INFO - Retrying request in 12.000000 seconds (retry 1 of 2)
+08-Dec-26 14:14:27 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+08-Dec-26 14:14:28 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 14:14:28] "PUT /api/play_scene/3/7 HTTP/1.1" 200 -
+08-Dec-26 14:14:46 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 14:14:46] "GET /play_scene/3/8 HTTP/1.1" 200 -
+08-Dec-26 14:15:02 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 14:15:02] "GET /api/play_scene/3/8 HTTP/1.1" 200 -
+08-Dec-26 14:15:02 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 14:15:02] "GET /static/images/personas/7e118b7a86ff417a8d7abd181febed3c.jpg HTTP/1.1" 200 -
+08-Dec-26 14:15:27 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+08-Dec-26 14:15:29 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+08-Dec-26 14:15:30 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+08-Dec-26 14:15:30 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 14:15:30] "PUT /api/play_scene/3/8 HTTP/1.1" 200 -
+08-Dec-26 14:15:46 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+08-Dec-26 14:15:47 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+08-Dec-26 14:15:48 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+08-Dec-26 14:15:48 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 14:15:48] "PUT /api/play_scene/3/8 HTTP/1.1" 200 -
+08-Dec-26 14:16:02 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+08-Dec-26 14:16:03 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+08-Dec-26 14:16:03 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 429 Too Many Requests"
+08-Dec-26 14:16:03 - openai._base_client - INFO - Retrying request in 12.000000 seconds (retry 1 of 2)
+08-Dec-26 14:16:16 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+08-Dec-26 14:16:17 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 429 Too Many Requests"
+08-Dec-26 14:16:17 - openai._base_client - INFO - Retrying request in 12.000000 seconds (retry 1 of 2)
+08-Dec-26 14:16:31 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+08-Dec-26 14:19:12 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+08-Dec-26 14:19:16 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 14:19:16] "PUT /api/play_scene/3/8 HTTP/1.1" 200 -
+08-Dec-26 14:19:19 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 14:19:19] "GET /student_home HTTP/1.1" 200 -
+08-Dec-26 14:19:19 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 14:19:19] "[32mGET /api/learning_journey HTTP/1.1[0m" 308 -
+08-Dec-26 14:19:19 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 14:19:19] "GET /api/all_adventures HTTP/1.1" 200 -
+08-Dec-26 14:19:19 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 14:19:19] "GET /api/student_adventures HTTP/1.1" 200 -
+08-Dec-26 14:19:19 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 14:19:19] "GET /api/learning_journey/ HTTP/1.1" 200 -
+08-Dec-26 14:19:19 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 14:19:19] "[36mGET /static/images/adventures/fbe57d0bfb10499283e894c68bf4dd76.jpg HTTP/1.1[0m" 304 -
+08-Dec-26 14:19:19 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 14:19:19] "[36mGET /static/images/adventures/9ae23872387a499eaf7c6f0be02a3576.jpg HTTP/1.1[0m" 304 -
+08-Dec-26 14:19:19 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 14:19:19] "[36mGET /static/images/adventures/969a9fe472654f81aac636cf4013e726.jpg HTTP/1.1[0m" 304 -
+08-Dec-26 14:19:29 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 14:19:29] "GET /admin/adventure_admin/ HTTP/1.1" 200 -
+08-Dec-26 14:19:40 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 14:19:40] "GET /student_home HTTP/1.1" 200 -
+08-Dec-26 14:19:40 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 14:19:40] "GET /api/all_adventures HTTP/1.1" 200 -
+08-Dec-26 14:19:40 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 14:19:40] "GET /api/student_adventures HTTP/1.1" 200 -
+08-Dec-26 14:19:40 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 14:19:40] "GET /api/learning_journey/ HTTP/1.1" 200 -
+08-Dec-26 14:19:40 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 14:19:40] "[36mGET /static/images/adventures/fbe57d0bfb10499283e894c68bf4dd76.jpg HTTP/1.1[0m" 304 -
+08-Dec-26 14:19:40 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 14:19:40] "[36mGET /static/images/adventures/969a9fe472654f81aac636cf4013e726.jpg HTTP/1.1[0m" 304 -
+08-Dec-26 14:19:40 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 14:19:40] "[36mGET /static/images/adventures/9ae23872387a499eaf7c6f0be02a3576.jpg HTTP/1.1[0m" 304 -
+08-Dec-26 14:19:40 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 14:19:40] "GET /api/adventures HTTP/1.1" 200 -
+08-Dec-26 14:19:43 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 14:19:43] "[32mGET /view_profile HTTP/1.1[0m" 308 -
+08-Dec-26 14:19:43 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 14:19:43] "GET /view_profile/ HTTP/1.1" 200 -
+08-Dec-26 14:19:43 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 14:19:43] "GET /api/student_profile_data/ HTTP/1.1" 200 -
+08-Dec-26 14:20:38 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 14:20:38] "[35m[1mDELETE /api/student_profile_data/ HTTP/1.1[0m" 500 -
+08-Dec-26 14:21:38 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 14:21:38] "[35m[1mDELETE /api/student_profile_data/ HTTP/1.1[0m" 500 -
+08-Dec-26 14:22:36 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 14:22:36] "[35m[1mDELETE /api/student_profile_data/ HTTP/1.1[0m" 500 -
+08-Dec-26 14:22:37 - werkzeug - INFO -  * Detected change in '/home/mago/My_Code/AI_Engineering_Project/Linguadventure/src/adventures/data_manager.py', reloading
+08-Dec-26 14:22:39 - werkzeug - INFO -  * Restarting with stat
+08-Dec-26 14:22:43 - root - INFO - User with martin.gorren@gmail.com has been promoted to admin
+08-Dec-26 14:22:43 - werkzeug - WARNING -  * Debugger is active!
+08-Dec-26 14:22:43 - werkzeug - INFO -  * Debugger PIN: 106-009-895
+08-Dec-26 14:32:21 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 14:32:21] "[33mDELETE /api/student_profile_data/ HTTP/1.1[0m" 404 -
+08-Dec-26 14:32:21 - werkzeug - INFO -  * Detected change in '/home/mago/My_Code/AI_Engineering_Project/Linguadventure/src/play/data_manager.py', reloading
+08-Dec-26 14:32:23 - werkzeug - INFO -  * Restarting with stat
+08-Dec-26 14:32:27 - root - INFO - User with martin.gorren@gmail.com has been promoted to admin
+08-Dec-26 14:32:27 - werkzeug - WARNING -  * Debugger is active!
+08-Dec-26 14:32:27 - werkzeug - INFO -  * Debugger PIN: 106-009-895
+08-Dec-26 14:35:02 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 14:35:02] "[33mDELETE /api/student_profile_data/ HTTP/1.1[0m" 404 -
+08-Dec-26 14:36:31 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 14:36:31] "[33mDELETE /api/student_profile_data/ HTTP/1.1[0m" 404 -
+08-Dec-26 14:36:31 - werkzeug - INFO -  * Detected change in '/home/mago/My_Code/AI_Engineering_Project/Linguadventure/src/play/data_manager.py', reloading
+08-Dec-26 14:36:33 - werkzeug - INFO -  * Restarting with stat
+08-Dec-26 14:36:36 - root - INFO - User with martin.gorren@gmail.com has been promoted to admin
+08-Dec-26 14:36:36 - werkzeug - WARNING -  * Debugger is active!
+08-Dec-26 14:36:36 - werkzeug - INFO -  * Debugger PIN: 106-009-895
+08-Dec-26 14:42:13 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 14:42:13] "[33mDELETE /api/student_profile_data/ HTTP/1.1[0m" 404 -
+08-Dec-26 14:43:08 - root - INFO - User with martin.gorren@gmail.com has been promoted to admin
+08-Dec-26 14:43:08 - werkzeug - INFO - [31m[1mWARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.[0m
+ * Running on all addresses (0.0.0.0)
+ * Running on http://127.0.0.1:5000
+ * Running on http://192.168.1.203:5000
+08-Dec-26 14:43:08 - werkzeug - INFO - [33mPress CTRL+C to quit[0m
+08-Dec-26 14:43:08 - werkzeug - INFO -  * Restarting with stat
+08-Dec-26 14:43:11 - root - INFO - User with martin.gorren@gmail.com has been promoted to admin
+08-Dec-26 14:43:11 - werkzeug - WARNING -  * Debugger is active!
+08-Dec-26 14:43:11 - werkzeug - INFO -  * Debugger PIN: 106-009-895
+08-Dec-26 14:45:07 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 14:45:07] "[33mDELETE /api/student_profile_data/ HTTP/1.1[0m" 404 -
+08-Dec-26 14:45:28 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 14:45:28] "[33mDELETE /api/student_profile_data/ HTTP/1.1[0m" 404 -
+08-Dec-26 14:45:28 - werkzeug - INFO -  * Detected change in '/home/mago/My_Code/AI_Engineering_Project/Linguadventure/src/play/data_manager.py', reloading
+08-Dec-26 14:45:30 - werkzeug - INFO -  * Restarting with stat
+08-Dec-26 14:45:33 - root - INFO - User with martin.gorren@gmail.com has been promoted to admin
+08-Dec-26 14:45:33 - werkzeug - WARNING -  * Debugger is active!
+08-Dec-26 14:45:33 - werkzeug - INFO -  * Debugger PIN: 106-009-895
+08-Dec-26 14:47:21 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 14:47:21] "[35m[1mDELETE /api/student_profile_data/ HTTP/1.1[0m" 500 -
+08-Dec-26 14:49:23 - werkzeug - INFO -  * Detected change in '/home/mago/My_Code/AI_Engineering_Project/Linguadventure/src/adventures/data_manager.py', reloading
+08-Dec-26 14:49:23 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 14:49:23] "[35m[1mDELETE /api/student_profile_data/ HTTP/1.1[0m" 500 -
+08-Dec-26 14:49:25 - werkzeug - INFO -  * Restarting with stat
+08-Dec-26 14:49:28 - root - INFO - User with martin.gorren@gmail.com has been promoted to admin
+08-Dec-26 14:49:28 - werkzeug - WARNING -  * Debugger is active!
+08-Dec-26 14:49:28 - werkzeug - INFO -  * Debugger PIN: 106-009-895
+08-Dec-26 14:50:11 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 14:50:11] "[35m[1mDELETE /api/student_profile_data/ HTTP/1.1[0m" 500 -
+08-Dec-26 14:51:51 - root - INFO - User with martin.gorren@gmail.com has been promoted to admin
+08-Dec-26 14:51:51 - werkzeug - INFO - [31m[1mWARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.[0m
+ * Running on all addresses (0.0.0.0)
+ * Running on http://127.0.0.1:5000
+ * Running on http://192.168.1.203:5000
+08-Dec-26 14:51:51 - werkzeug - INFO - [33mPress CTRL+C to quit[0m
+08-Dec-26 14:51:51 - werkzeug - INFO -  * Restarting with stat
+08-Dec-26 14:51:54 - root - INFO - User with martin.gorren@gmail.com has been promoted to admin
+08-Dec-26 14:51:54 - werkzeug - WARNING -  * Debugger is active!
+08-Dec-26 14:51:54 - werkzeug - INFO -  * Debugger PIN: 106-009-895
+08-Dec-26 14:55:33 - werkzeug - INFO -  * Detected change in '/home/mago/My_Code/AI_Engineering_Project/Linguadventure/src/adventures/data_manager.py', reloading
+08-Dec-26 14:55:35 - werkzeug - INFO -  * Restarting with stat
+08-Dec-26 14:55:40 - root - INFO - User with martin.gorren@gmail.com has been promoted to admin
+08-Dec-26 14:55:40 - werkzeug - WARNING -  * Debugger is active!
+08-Dec-26 14:55:40 - werkzeug - INFO -  * Debugger PIN: 106-009-895
+08-Dec-26 14:57:53 - root - INFO - User with martin.gorren@gmail.com has been promoted to admin
+08-Dec-26 14:57:53 - werkzeug - INFO - [31m[1mWARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.[0m
+ * Running on all addresses (0.0.0.0)
+ * Running on http://127.0.0.1:5000
+ * Running on http://192.168.1.203:5000
+08-Dec-26 14:57:53 - werkzeug - INFO - [33mPress CTRL+C to quit[0m
+08-Dec-26 14:57:53 - werkzeug - INFO -  * Restarting with stat
+08-Dec-26 14:57:56 - root - INFO - User with martin.gorren@gmail.com has been promoted to admin
+08-Dec-26 14:57:57 - werkzeug - WARNING -  * Debugger is active!
+08-Dec-26 14:57:57 - werkzeug - INFO -  * Debugger PIN: 106-009-895
+08-Dec-26 14:58:50 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 14:58:50] "[35m[1mDELETE /api/student_profile_data/ HTTP/1.1[0m" 500 -
+08-Dec-26 14:59:48 - werkzeug - INFO -  * Detected change in '/home/mago/My_Code/AI_Engineering_Project/Linguadventure/src/adventures/data_manager.py', reloading
+08-Dec-26 14:59:50 - werkzeug - INFO -  * Restarting with stat
+08-Dec-26 14:59:53 - root - INFO - User with martin.gorren@gmail.com has been promoted to admin
+08-Dec-26 14:59:53 - werkzeug - WARNING -  * Debugger is active!
+08-Dec-26 14:59:53 - werkzeug - INFO -  * Debugger PIN: 106-009-895
+08-Dec-26 15:00:58 - root - INFO - Request received to delete user with student ID: 1
+08-Dec-26 15:01:04 - root - INFO - Deletion successful. Student with student ID: 1 is deleted
+08-Dec-26 15:01:04 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 15:01:04] "[35m[1mDELETE /api/student_profile_data/ HTTP/1.1[0m" 204 -
+08-Dec-26 15:01:04 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 15:01:04] "GET / HTTP/1.1" 200 -
+08-Dec-26 16:07:57 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:07:57] "[32mPOST /login HTTP/1.1[0m" 302 -
+08-Dec-26 16:07:58 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:07:58] "GET / HTTP/1.1" 200 -
+08-Dec-26 16:08:03 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:08:03] "[32mPOST /login HTTP/1.1[0m" 302 -
+08-Dec-26 16:08:03 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:08:03] "GET / HTTP/1.1" 200 -
+08-Dec-26 16:08:13 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:08:13] "GET /register HTTP/1.1" 200 -
+08-Dec-26 16:08:37 - root - INFO - Request received to add a new user to the DB with email address: martin.gorren@gmail.com
+08-Dec-26 16:08:37 - root - INFO - Successfull storage of new user with email address martin.gorren@gmail.com has user id 1.
+08-Dec-26 16:08:37 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:08:37] "POST /register HTTP/1.1" 200 -
+08-Dec-26 16:08:37 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:08:37] "[32mGET /api/learning_journey HTTP/1.1[0m" 308 -
+08-Dec-26 16:08:37 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:08:37] "GET /api/student_adventures HTTP/1.1" 200 -
+08-Dec-26 16:08:37 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:08:37] "GET /api/all_adventures HTTP/1.1" 200 -
+08-Dec-26 16:08:37 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:08:37] "[35m[1mGET /api/learning_journey/ HTTP/1.1[0m" 500 -
+08-Dec-26 16:08:37 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:08:37] "[36mGET /static/images/adventures/82ab9cd107a2407ca28b7c16aec68a50.jpg HTTP/1.1[0m" 304 -
+08-Dec-26 16:08:43 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:08:43] "[32mGET /view_profile HTTP/1.1[0m" 308 -
+08-Dec-26 16:08:43 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:08:43] "GET /view_profile/ HTTP/1.1" 200 -
+08-Dec-26 16:08:43 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:08:43] "GET /api/student_profile_data/ HTTP/1.1" 200 -
+08-Dec-26 16:08:48 - root - INFO - Request received to delete user with student ID: 1
+08-Dec-26 16:08:51 - root - INFO - Deletion successful. Student with student ID: 1 is deleted
+08-Dec-26 16:08:51 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:08:51] "[35m[1mDELETE /api/student_profile_data/ HTTP/1.1[0m" 204 -
+08-Dec-26 16:08:51 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:08:51] "GET / HTTP/1.1" 200 -
+08-Dec-26 16:08:56 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:08:56] "[32mPOST /login HTTP/1.1[0m" 302 -
+08-Dec-26 16:08:56 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:08:56] "GET / HTTP/1.1" 200 -
+08-Dec-26 16:09:04 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:09:04] "[32mPOST /login HTTP/1.1[0m" 302 -
+08-Dec-26 16:09:04 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:09:04] "GET / HTTP/1.1" 200 -
+08-Dec-26 16:09:05 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:09:05] "GET /register HTTP/1.1" 200 -
+08-Dec-26 16:09:29 - root - INFO - Request received to add a new user to the DB with email address: martin.gorren@gmail.com
+08-Dec-26 16:09:29 - root - INFO - Successfull storage of new user with email address martin.gorren@gmail.com has user id 1.
+08-Dec-26 16:09:29 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:09:29] "POST /register HTTP/1.1" 200 -
+08-Dec-26 16:09:29 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:09:29] "[32mGET /api/learning_journey HTTP/1.1[0m" 308 -
+08-Dec-26 16:09:29 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:09:29] "GET /api/student_adventures HTTP/1.1" 200 -
+08-Dec-26 16:09:29 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:09:29] "GET /api/all_adventures HTTP/1.1" 200 -
+08-Dec-26 16:09:29 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:09:29] "[35m[1mGET /api/learning_journey/ HTTP/1.1[0m" 500 -
+08-Dec-26 16:11:49 - werkzeug - INFO -  * Detected change in '/home/mago/My_Code/AI_Engineering_Project/Linguadventure/src/adventures/data_manager.py', reloading
+08-Dec-26 16:11:52 - werkzeug - INFO -  * Restarting with stat
+08-Dec-26 16:11:57 - root - INFO - User with martin.gorren@gmail.com has been promoted to admin
+08-Dec-26 16:11:57 - werkzeug - WARNING -  * Debugger is active!
+08-Dec-26 16:11:57 - werkzeug - INFO -  * Debugger PIN: 106-009-895
+08-Dec-26 16:12:05 - root - INFO - Request received to add a new user to the DB with email address: martin.gorren@gmail.com
+08-Dec-26 16:12:05 - root - WARNING - Email address already exists in StudentDB: martin.gorren@gmail.com
+08-Dec-26 16:12:05 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:12:05] "POST /register HTTP/1.1" 200 -
+08-Dec-26 16:12:11 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:12:11] "GET / HTTP/1.1" 200 -
+08-Dec-26 16:12:15 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:12:15] "POST /login HTTP/1.1" 200 -
+08-Dec-26 16:12:15 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:12:15] "[32mGET /api/learning_journey HTTP/1.1[0m" 308 -
+08-Dec-26 16:12:15 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:12:15] "GET /api/all_adventures HTTP/1.1" 200 -
+08-Dec-26 16:12:15 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:12:15] "GET /api/student_adventures HTTP/1.1" 200 -
+08-Dec-26 16:12:15 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:12:15] "[35m[1mGET /api/learning_journey/ HTTP/1.1[0m" 500 -
+08-Dec-26 16:13:16 - werkzeug - INFO -  * Detected change in '/home/mago/My_Code/AI_Engineering_Project/Linguadventure/src/adventures/data_manager.py', reloading
+08-Dec-26 16:13:20 - werkzeug - INFO -  * Restarting with stat
+08-Dec-26 16:13:24 - root - INFO - User with martin.gorren@gmail.com has been promoted to admin
+08-Dec-26 16:13:24 - werkzeug - WARNING -  * Debugger is active!
+08-Dec-26 16:13:24 - werkzeug - INFO -  * Debugger PIN: 106-009-895
+08-Dec-26 16:13:32 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:13:32] "GET / HTTP/1.1" 200 -
+08-Dec-26 16:13:36 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:13:36] "POST /login HTTP/1.1" 200 -
+08-Dec-26 16:13:36 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:13:36] "[32mGET /api/learning_journey HTTP/1.1[0m" 308 -
+08-Dec-26 16:13:36 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:13:36] "GET /api/all_adventures HTTP/1.1" 200 -
+08-Dec-26 16:13:36 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:13:36] "GET /api/student_adventures HTTP/1.1" 200 -
+08-Dec-26 16:13:36 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:13:36] "[35m[1mGET /api/learning_journey/ HTTP/1.1[0m" 500 -
+08-Dec-26 16:13:57 - werkzeug - INFO -  * Detected change in '/home/mago/My_Code/AI_Engineering_Project/Linguadventure/src/adventures/data_manager.py', reloading
+08-Dec-26 16:14:00 - werkzeug - INFO -  * Restarting with stat
+08-Dec-26 16:14:04 - root - INFO - User with martin.gorren@gmail.com has been promoted to admin
+08-Dec-26 16:14:04 - werkzeug - WARNING -  * Debugger is active!
+08-Dec-26 16:14:04 - werkzeug - INFO -  * Debugger PIN: 106-009-895
+08-Dec-26 16:14:04 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:14:04] "[32mGET /view_profile HTTP/1.1[0m" 308 -
+08-Dec-26 16:14:07 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:14:07] "GET /view_profile/ HTTP/1.1" 200 -
+08-Dec-26 16:14:07 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:14:07] "GET /api/student_profile_data/ HTTP/1.1" 200 -
+08-Dec-26 16:14:07 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:14:07] "GET /admin/adventure_admin/ HTTP/1.1" 200 -
+08-Dec-26 16:14:17 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:14:17] "[35m[1mPUT /api/student_profile_data/ HTTP/1.1[0m" 204 -
+08-Dec-26 16:14:17 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:14:17] "GET /student_home HTTP/1.1" 200 -
+08-Dec-26 16:14:17 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:14:17] "GET /api/student_adventures HTTP/1.1" 200 -
+08-Dec-26 16:14:17 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:14:17] "GET /api/all_adventures HTTP/1.1" 200 -
+08-Dec-26 16:14:17 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:14:17] "[35m[1mGET /api/learning_journey/ HTTP/1.1[0m" 500 -
+08-Dec-26 16:14:17 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:14:17] "[36mGET /static/images/adventures/969a9fe472654f81aac636cf4013e726.jpg HTTP/1.1[0m" 304 -
+08-Dec-26 16:14:17 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:14:17] "[36mGET /static/images/adventures/9ae23872387a499eaf7c6f0be02a3576.jpg HTTP/1.1[0m" 304 -
+08-Dec-26 16:14:17 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:14:17] "[36mGET /static/images/adventures/fbe57d0bfb10499283e894c68bf4dd76.jpg HTTP/1.1[0m" 304 -
+08-Dec-26 16:15:09 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:15:09] "GET /start_adventure/3 HTTP/1.1" 200 -
+08-Dec-26 16:15:09 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:15:09] "[36mGET /static/images/adventures/969a9fe472654f81aac636cf4013e726.jpg HTTP/1.1[0m" 304 -
+08-Dec-26 16:15:11 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:15:11] "GET /play_scene/3/7 HTTP/1.1" 200 -
+08-Dec-26 16:15:22 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:15:22] "GET /api/play_scene/3/7 HTTP/1.1" 200 -
+08-Dec-26 16:15:22 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:15:22] "[36mGET /static/images/personas/65a6b9cd023d49668577b202dd2a5128.jpg HTTP/1.1[0m" 304 -
+08-Dec-26 16:15:29 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+08-Dec-26 16:15:30 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+08-Dec-26 16:15:31 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+08-Dec-26 16:15:32 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:15:32] "PUT /api/play_scene/3/7 HTTP/1.1" 200 -
+08-Dec-26 16:15:47 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+08-Dec-26 16:15:48 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+08-Dec-26 16:15:50 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+08-Dec-26 16:15:50 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:15:50] "PUT /api/play_scene/3/7 HTTP/1.1" 200 -
+08-Dec-26 16:16:03 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+08-Dec-26 16:16:04 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 429 Too Many Requests"
+08-Dec-26 16:16:04 - openai._base_client - INFO - Retrying request in 12.000000 seconds (retry 1 of 2)
+08-Dec-26 16:16:17 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+08-Dec-26 16:16:18 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+08-Dec-26 16:16:18 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:16:18] "PUT /api/play_scene/3/7 HTTP/1.1" 200 -
+08-Dec-26 16:16:41 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+08-Dec-26 16:16:42 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+08-Dec-26 16:16:42 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 429 Too Many Requests"
+08-Dec-26 16:16:42 - openai._base_client - INFO - Retrying request in 12.000000 seconds (retry 1 of 2)
+08-Dec-26 16:16:55 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+08-Dec-26 16:16:55 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 429 Too Many Requests"
+08-Dec-26 16:16:55 - openai._base_client - INFO - Retrying request in 12.000000 seconds (retry 1 of 2)
+08-Dec-26 16:17:11 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+08-Dec-26 16:17:11 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:17:11] "PUT /api/play_scene/3/7 HTTP/1.1" 200 -
+08-Dec-26 16:17:17 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:17:17] "GET /student_home HTTP/1.1" 200 -
+08-Dec-26 16:17:17 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:17:17] "[32mGET /api/learning_journey HTTP/1.1[0m" 308 -
+08-Dec-26 16:17:17 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:17:17] "GET /api/all_adventures HTTP/1.1" 200 -
+08-Dec-26 16:17:17 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:17:17] "GET /api/student_adventures HTTP/1.1" 200 -
+08-Dec-26 16:17:17 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:17:17] "GET /api/learning_journey/ HTTP/1.1" 200 -
+08-Dec-26 16:17:17 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:17:17] "[36mGET /static/images/adventures/969a9fe472654f81aac636cf4013e726.jpg HTTP/1.1[0m" 304 -
+08-Dec-26 16:17:17 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:17:17] "[36mGET /static/images/adventures/9ae23872387a499eaf7c6f0be02a3576.jpg HTTP/1.1[0m" 304 -
+08-Dec-26 16:17:17 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:17:17] "[36mGET /static/images/adventures/fbe57d0bfb10499283e894c68bf4dd76.jpg HTTP/1.1[0m" 304 -
+08-Dec-26 16:17:20 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:17:20] "[32mGET /view_profile HTTP/1.1[0m" 308 -
+08-Dec-26 16:17:20 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:17:20] "GET /view_profile/ HTTP/1.1" 200 -
+08-Dec-26 16:17:20 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:17:20] "GET /api/student_profile_data/ HTTP/1.1" 200 -
+08-Dec-26 16:17:33 - root - INFO - Request received to delete user with student ID: 1
+08-Dec-26 16:17:37 - root - INFO - Deletion successful. Student with student ID: 1 is deleted
+08-Dec-26 16:17:37 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:17:37] "[35m[1mDELETE /api/student_profile_data/ HTTP/1.1[0m" 204 -
+08-Dec-26 16:17:37 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:17:37] "GET / HTTP/1.1" 200 -
+08-Dec-26 16:17:43 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:17:43] "[32mPOST /login HTTP/1.1[0m" 302 -
+08-Dec-26 16:17:43 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:17:43] "GET / HTTP/1.1" 200 -
+08-Dec-26 16:18:32 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:18:32] "GET /register HTTP/1.1" 200 -
+08-Dec-26 16:18:53 - root - INFO - Request received to add a new user to the DB with email address: martin.gorren@gmail.com
+08-Dec-26 16:18:53 - root - INFO - Successfull storage of new user with email address martin.gorren@gmail.com has user id 1.
+08-Dec-26 16:18:53 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:18:53] "POST /register HTTP/1.1" 200 -
+08-Dec-26 16:18:53 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:18:53] "[32mGET /api/learning_journey HTTP/1.1[0m" 308 -
+08-Dec-26 16:18:53 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:18:53] "GET /api/student_adventures HTTP/1.1" 200 -
+08-Dec-26 16:18:53 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:18:53] "GET /api/all_adventures HTTP/1.1" 200 -
+08-Dec-26 16:18:53 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:18:53] "[35m[1mGET /api/learning_journey/ HTTP/1.1[0m" 500 -
+08-Dec-26 16:19:14 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:19:14] "GET /admin/adventure_admin/ HTTP/1.1" 200 -
+08-Dec-26 16:19:14 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:19:14] "GET /api/adventures HTTP/1.1" 200 -
+08-Dec-26 16:19:17 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:19:17] "GET /student_home HTTP/1.1" 200 -
+08-Dec-26 16:19:17 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:19:17] "GET /api/student_adventures HTTP/1.1" 200 -
+08-Dec-26 16:19:17 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:19:17] "GET /api/all_adventures HTTP/1.1" 200 -
+08-Dec-26 16:19:17 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:19:17] "[35m[1mGET /api/learning_journey/ HTTP/1.1[0m" 500 -
+08-Dec-26 16:19:19 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:19:19] "[32mGET /view_profile HTTP/1.1[0m" 308 -
+08-Dec-26 16:19:20 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:19:20] "GET /view_profile/ HTTP/1.1" 200 -
+08-Dec-26 16:19:20 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:19:20] "GET /api/student_profile_data/ HTTP/1.1" 200 -
+08-Dec-26 16:19:44 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:19:44] "[35m[1mPUT /api/student_profile_data/ HTTP/1.1[0m" 204 -
+08-Dec-26 16:19:44 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:19:44] "GET /student_home HTTP/1.1" 200 -
+08-Dec-26 16:19:44 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:19:44] "GET /api/all_adventures HTTP/1.1" 200 -
+08-Dec-26 16:19:44 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:19:44] "GET /api/student_adventures HTTP/1.1" 200 -
+08-Dec-26 16:19:44 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:19:44] "[35m[1mGET /api/learning_journey/ HTTP/1.1[0m" 500 -
+08-Dec-26 16:19:49 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:19:49] "GET /view_profile/ HTTP/1.1" 200 -
+08-Dec-26 16:19:49 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:19:49] "GET /api/student_profile_data/ HTTP/1.1" 200 -
+08-Dec-26 16:19:52 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:19:52] "[35m[1mPUT /api/student_profile_data/ HTTP/1.1[0m" 204 -
+08-Dec-26 16:19:52 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:19:52] "GET /student_home HTTP/1.1" 200 -
+08-Dec-26 16:19:52 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:19:52] "GET /api/student_adventures HTTP/1.1" 200 -
+08-Dec-26 16:19:52 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:19:52] "[35m[1mGET /api/learning_journey/ HTTP/1.1[0m" 500 -
+08-Dec-26 16:19:52 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:19:52] "GET /api/all_adventures HTTP/1.1" 200 -
+08-Dec-26 16:19:52 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:19:52] "[36mGET /static/images/adventures/9ae23872387a499eaf7c6f0be02a3576.jpg HTTP/1.1[0m" 304 -
+08-Dec-26 16:19:52 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:19:52] "[36mGET /static/images/adventures/fbe57d0bfb10499283e894c68bf4dd76.jpg HTTP/1.1[0m" 304 -
+08-Dec-26 16:19:52 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:19:52] "[36mGET /static/images/adventures/969a9fe472654f81aac636cf4013e726.jpg HTTP/1.1[0m" 304 -
+08-Dec-26 16:20:05 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:20:05] "GET /start_adventure/3 HTTP/1.1" 200 -
+08-Dec-26 16:20:05 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:20:05] "[36mGET /static/images/adventures/969a9fe472654f81aac636cf4013e726.jpg HTTP/1.1[0m" 304 -
+08-Dec-26 16:20:07 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:20:07] "GET /play_scene/3/7 HTTP/1.1" 200 -
+08-Dec-26 16:20:07 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:20:07] "GET /api/play_scene/3/7 HTTP/1.1" 200 -
+08-Dec-26 16:20:07 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:20:07] "[36mGET /static/images/personas/65a6b9cd023d49668577b202dd2a5128.jpg HTTP/1.1[0m" 304 -
+08-Dec-26 16:20:17 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:20:17] "GET /start_adventure/3 HTTP/1.1" 200 -
+08-Dec-26 16:20:17 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:20:17] "[36mGET /static/images/adventures/969a9fe472654f81aac636cf4013e726.jpg HTTP/1.1[0m" 304 -
+08-Dec-26 16:20:19 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:20:19] "GET /student_home HTTP/1.1" 200 -
+08-Dec-26 16:20:19 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:20:19] "[32mGET /api/learning_journey HTTP/1.1[0m" 308 -
+08-Dec-26 16:20:19 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:20:19] "GET /api/all_adventures HTTP/1.1" 200 -
+08-Dec-26 16:20:19 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:20:19] "GET /api/student_adventures HTTP/1.1" 200 -
+08-Dec-26 16:20:19 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:20:19] "[36mGET /static/images/adventures/969a9fe472654f81aac636cf4013e726.jpg HTTP/1.1[0m" 304 -
+08-Dec-26 16:20:19 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:20:19] "[36mGET /static/images/adventures/fbe57d0bfb10499283e894c68bf4dd76.jpg HTTP/1.1[0m" 304 -
+08-Dec-26 16:20:19 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:20:19] "[36mGET /static/images/adventures/9ae23872387a499eaf7c6f0be02a3576.jpg HTTP/1.1[0m" 304 -
+08-Dec-26 16:20:19 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:20:19] "GET /api/learning_journey/ HTTP/1.1" 200 -
+08-Dec-26 16:20:27 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:20:27] "GET /start_adventure/3 HTTP/1.1" 200 -
+08-Dec-26 16:20:27 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:20:27] "[36mGET /static/images/adventures/969a9fe472654f81aac636cf4013e726.jpg HTTP/1.1[0m" 304 -
+08-Dec-26 16:20:29 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:20:29] "GET /play_scene/3/7 HTTP/1.1" 200 -
+08-Dec-26 16:20:29 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:20:29] "GET /api/play_scene/3/7 HTTP/1.1" 200 -
+08-Dec-26 16:20:29 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:20:29] "[36mGET /static/images/personas/65a6b9cd023d49668577b202dd2a5128.jpg HTTP/1.1[0m" 304 -
+08-Dec-26 16:20:50 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+08-Dec-26 16:20:51 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+08-Dec-26 16:20:52 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+08-Dec-26 16:20:53 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:20:53] "PUT /api/play_scene/3/7 HTTP/1.1" 200 -
+08-Dec-26 16:21:03 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+08-Dec-26 16:21:03 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+08-Dec-26 16:21:05 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+08-Dec-26 16:21:05 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 429 Too Many Requests"
+08-Dec-26 16:21:05 - openai._base_client - INFO - Retrying request in 12.000000 seconds (retry 1 of 2)
+08-Dec-26 16:21:20 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+08-Dec-26 16:21:20 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:21:20] "PUT /api/play_scene/3/7 HTTP/1.1" 200 -
+08-Dec-26 16:21:23 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:21:23] "GET /student_home HTTP/1.1" 200 -
+08-Dec-26 16:21:23 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:21:23] "[32mGET /api/learning_journey HTTP/1.1[0m" 308 -
+08-Dec-26 16:21:23 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:21:23] "GET /api/all_adventures HTTP/1.1" 200 -
+08-Dec-26 16:21:23 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:21:23] "GET /api/student_adventures HTTP/1.1" 200 -
+08-Dec-26 16:21:23 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:21:23] "GET /api/learning_journey/ HTTP/1.1" 200 -
+08-Dec-26 16:21:23 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:21:23] "[36mGET /static/images/adventures/9ae23872387a499eaf7c6f0be02a3576.jpg HTTP/1.1[0m" 304 -
+08-Dec-26 16:21:23 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:21:23] "[36mGET /static/images/adventures/969a9fe472654f81aac636cf4013e726.jpg HTTP/1.1[0m" 304 -
+08-Dec-26 16:21:23 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:21:23] "[36mGET /static/images/adventures/fbe57d0bfb10499283e894c68bf4dd76.jpg HTTP/1.1[0m" 304 -
+08-Dec-26 16:21:26 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:21:26] "[32mPOST /logout HTTP/1.1[0m" 302 -
+08-Dec-26 16:21:26 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:21:26] "GET / HTTP/1.1" 200 -
+08-Dec-26 16:21:27 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:21:27] "GET /register HTTP/1.1" 200 -
+08-Dec-26 16:21:58 - root - INFO - Request received to add a new user to the DB with email address: regmarb@gmail.com
+08-Dec-26 16:21:58 - root - INFO - Successfull storage of new user with email address regmarb@gmail.com has user id 2.
+08-Dec-26 16:21:58 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:21:58] "POST /register HTTP/1.1" 200 -
+08-Dec-26 16:21:58 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:21:58] "[32mGET /api/learning_journey HTTP/1.1[0m" 308 -
+08-Dec-26 16:21:58 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:21:58] "GET /api/student_adventures HTTP/1.1" 200 -
+08-Dec-26 16:21:58 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:21:58] "GET /api/all_adventures HTTP/1.1" 200 -
+08-Dec-26 16:21:58 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:21:58] "[35m[1mGET /api/learning_journey/ HTTP/1.1[0m" 500 -
+08-Dec-26 16:21:58 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:21:58] "[36mGET /static/images/adventures/fbe57d0bfb10499283e894c68bf4dd76.jpg HTTP/1.1[0m" 304 -
+08-Dec-26 16:21:58 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:21:58] "[36mGET /static/images/adventures/969a9fe472654f81aac636cf4013e726.jpg HTTP/1.1[0m" 304 -
+08-Dec-26 16:21:58 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:21:58] "[36mGET /static/images/adventures/9ae23872387a499eaf7c6f0be02a3576.jpg HTTP/1.1[0m" 304 -
+08-Dec-26 16:22:09 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:22:09] "GET /start_adventure/3 HTTP/1.1" 200 -
+08-Dec-26 16:22:09 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:22:09] "[36mGET /static/images/adventures/969a9fe472654f81aac636cf4013e726.jpg HTTP/1.1[0m" 304 -
+08-Dec-26 16:22:10 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:22:10] "GET /play_scene/3/7 HTTP/1.1" 200 -
+08-Dec-26 16:22:10 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:22:10] "GET /api/play_scene/3/7 HTTP/1.1" 200 -
+08-Dec-26 16:22:10 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:22:10] "[36mGET /static/images/personas/65a6b9cd023d49668577b202dd2a5128.jpg HTTP/1.1[0m" 304 -
+08-Dec-26 16:22:18 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+08-Dec-26 16:22:19 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+08-Dec-26 16:22:20 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+08-Dec-26 16:22:20 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:22:20] "PUT /api/play_scene/3/7 HTTP/1.1" 200 -
+08-Dec-26 16:22:32 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+08-Dec-26 16:22:34 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+08-Dec-26 16:22:35 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+08-Dec-26 16:22:36 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:22:36] "PUT /api/play_scene/3/7 HTTP/1.1" 200 -
+08-Dec-26 16:22:46 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+08-Dec-26 16:22:46 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 429 Too Many Requests"
+08-Dec-26 16:22:46 - openai._base_client - INFO - Retrying request in 12.000000 seconds (retry 1 of 2)
+08-Dec-26 16:22:59 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+08-Dec-26 16:22:59 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 429 Too Many Requests"
+08-Dec-26 16:22:59 - openai._base_client - INFO - Retrying request in 12.000000 seconds (retry 1 of 2)
+08-Dec-26 16:23:12 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+08-Dec-26 16:23:13 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 429 Too Many Requests"
+08-Dec-26 16:23:13 - openai._base_client - INFO - Retrying request in 12.000000 seconds (retry 1 of 2)
+08-Dec-26 16:23:27 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+08-Dec-26 16:23:27 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:23:27] "PUT /api/play_scene/3/7 HTTP/1.1" 200 -
+08-Dec-26 16:23:35 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:23:35] "GET /student_home HTTP/1.1" 200 -
+08-Dec-26 16:23:35 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:23:35] "[32mGET /api/learning_journey HTTP/1.1[0m" 308 -
+08-Dec-26 16:23:35 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:23:35] "GET /api/all_adventures HTTP/1.1" 200 -
+08-Dec-26 16:23:35 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:23:35] "GET /api/student_adventures HTTP/1.1" 200 -
+08-Dec-26 16:23:35 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:23:35] "[36mGET /static/images/adventures/969a9fe472654f81aac636cf4013e726.jpg HTTP/1.1[0m" 304 -
+08-Dec-26 16:23:35 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:23:35] "GET /api/learning_journey/ HTTP/1.1" 200 -
+08-Dec-26 16:23:35 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:23:35] "[36mGET /static/images/adventures/9ae23872387a499eaf7c6f0be02a3576.jpg HTTP/1.1[0m" 304 -
+08-Dec-26 16:23:35 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:23:35] "[36mGET /static/images/adventures/fbe57d0bfb10499283e894c68bf4dd76.jpg HTTP/1.1[0m" 304 -
+08-Dec-26 16:23:41 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:23:41] "[32mPOST /logout HTTP/1.1[0m" 302 -
+08-Dec-26 16:23:41 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:23:41] "GET / HTTP/1.1" 200 -
+08-Dec-26 16:23:47 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:23:47] "POST /login HTTP/1.1" 200 -
+08-Dec-26 16:23:47 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:23:47] "[32mGET /api/learning_journey HTTP/1.1[0m" 308 -
+08-Dec-26 16:23:47 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:23:47] "GET /api/all_adventures HTTP/1.1" 200 -
+08-Dec-26 16:23:47 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:23:47] "GET /api/student_adventures HTTP/1.1" 200 -
+08-Dec-26 16:23:47 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:23:47] "GET /api/learning_journey/ HTTP/1.1" 200 -
+08-Dec-26 16:23:47 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:23:47] "[36mGET /static/images/adventures/969a9fe472654f81aac636cf4013e726.jpg HTTP/1.1[0m" 304 -
+08-Dec-26 16:23:47 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:23:47] "[36mGET /static/images/adventures/fbe57d0bfb10499283e894c68bf4dd76.jpg HTTP/1.1[0m" 304 -
+08-Dec-26 16:23:47 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:23:47] "[36mGET /static/images/adventures/9ae23872387a499eaf7c6f0be02a3576.jpg HTTP/1.1[0m" 304 -
+08-Dec-26 16:23:51 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:23:51] "[32mGET /view_profile HTTP/1.1[0m" 308 -
+08-Dec-26 16:23:51 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:23:51] "GET /view_profile/ HTTP/1.1" 200 -
+08-Dec-26 16:23:51 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:23:51] "GET /api/student_profile_data/ HTTP/1.1" 200 -
+08-Dec-26 16:23:55 - root - INFO - Request received to delete user with student ID: 1
+08-Dec-26 16:23:55 - root - INFO - Deletion successful. Student with student ID: 1 is deleted
+08-Dec-26 16:23:55 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:23:55] "[35m[1mDELETE /api/student_profile_data/ HTTP/1.1[0m" 204 -
+08-Dec-26 16:23:55 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:23:55] "GET / HTTP/1.1" 200 -
+08-Dec-26 16:24:51 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:24:51] "POST /login HTTP/1.1" 200 -
+08-Dec-26 16:24:51 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:24:51] "[32mGET /api/learning_journey HTTP/1.1[0m" 308 -
+08-Dec-26 16:24:51 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:24:51] "GET /api/all_adventures HTTP/1.1" 200 -
+08-Dec-26 16:24:51 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:24:51] "GET /api/student_adventures HTTP/1.1" 200 -
+08-Dec-26 16:24:51 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:24:51] "GET /api/learning_journey/ HTTP/1.1" 200 -
+08-Dec-26 16:24:51 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:24:51] "[36mGET /static/images/adventures/969a9fe472654f81aac636cf4013e726.jpg HTTP/1.1[0m" 304 -
+08-Dec-26 16:24:51 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:24:51] "[36mGET /static/images/adventures/9ae23872387a499eaf7c6f0be02a3576.jpg HTTP/1.1[0m" 304 -
+08-Dec-26 16:24:51 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:24:51] "[36mGET /static/images/adventures/fbe57d0bfb10499283e894c68bf4dd76.jpg HTTP/1.1[0m" 304 -
+08-Dec-26 16:24:54 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:24:54] "[32mGET /view_profile HTTP/1.1[0m" 308 -
+08-Dec-26 16:24:54 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:24:54] "GET /view_profile/ HTTP/1.1" 200 -
+08-Dec-26 16:24:54 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:24:54] "GET /api/student_profile_data/ HTTP/1.1" 200 -
+08-Dec-26 16:24:59 - root - INFO - Request received to delete user with student ID: 2
+08-Dec-26 16:24:59 - root - INFO - Deletion successful. Student with student ID: 2 is deleted
+08-Dec-26 16:24:59 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:24:59] "[35m[1mDELETE /api/student_profile_data/ HTTP/1.1[0m" 204 -
+08-Dec-26 16:24:59 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:24:59] "GET / HTTP/1.1" 200 -
+08-Dec-26 16:25:01 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:25:01] "GET /register HTTP/1.1" 200 -
+08-Dec-26 16:25:28 - root - INFO - Request received to add a new user to the DB with email address: martin.gorren@gmail.com
+08-Dec-26 16:25:28 - root - INFO - Successfull storage of new user with email address martin.gorren@gmail.com has user id 1.
+08-Dec-26 16:25:28 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:25:28] "POST /register HTTP/1.1" 200 -
+08-Dec-26 16:25:29 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:25:29] "GET /api/student_adventures HTTP/1.1" 200 -
+08-Dec-26 16:25:29 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:25:29] "[32mGET /api/learning_journey HTTP/1.1[0m" 308 -
+08-Dec-26 16:25:29 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:25:29] "GET /api/all_adventures HTTP/1.1" 200 -
+08-Dec-26 16:25:29 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:25:29] "[35m[1mGET /api/learning_journey/ HTTP/1.1[0m" 500 -
+08-Dec-26 16:25:29 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:25:29] "[36mGET /static/images/adventures/fbe57d0bfb10499283e894c68bf4dd76.jpg HTTP/1.1[0m" 304 -
+08-Dec-26 16:25:29 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:25:29] "[36mGET /static/images/adventures/9ae23872387a499eaf7c6f0be02a3576.jpg HTTP/1.1[0m" 304 -
+08-Dec-26 16:25:29 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:25:29] "[36mGET /static/images/adventures/969a9fe472654f81aac636cf4013e726.jpg HTTP/1.1[0m" 304 -
+08-Dec-26 16:26:04 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:26:04] "[36mGET /static/images/adventures/fbe57d0bfb10499283e894c68bf4dd76.jpg HTTP/1.1[0m" 304 -
+08-Dec-26 16:26:05 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:26:05] "[36mGET /static/images/adventures/969a9fe472654f81aac636cf4013e726.jpg HTTP/1.1[0m" 304 -
+08-Dec-26 16:27:34 - werkzeug - INFO -  * Detected change in '/home/mago/My_Code/AI_Engineering_Project/Linguadventure/src/site_landing/data_manager.py', reloading
+08-Dec-26 16:27:36 - werkzeug - INFO -  * Restarting with stat

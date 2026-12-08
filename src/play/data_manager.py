@@ -395,8 +395,6 @@ class SessionDataManager:
     def get_all_adventure_session_data_of_student(adventure_id: int, scene_id: int) -> list[dict] | None:
         return SessionDataManager.get_all_adventure_session_data_of_student(adventure_id, scene_id)   """
 
-
-
         if not AdventureDataManager.adventure_exists(adventure_id):
             return -1
 
@@ -409,6 +407,66 @@ class SessionDataManager:
         stmt = db.select(Session).where(and_(Session.adventure_id == adventure_id, Session.scene_id == scene_id, Session.student_id == student_id))
         sessions = db.session.execute(stmt).all()
         return len(sessions)
+
+
+    @staticmethod
+    def get_sessions_data(student_id: int) -> tuple[dict | None, str]:
+        """
+        Fetch all the sessions the student has stored under the student_id in the session table
+        :param student_id:
+        :return:
+        """
+
+        try:
+            stmt = db.select(Session).where(Session.student_id == student_id).order_by(Session.sequence_nr.desc())
+            all_student_sessions = db.session.execute(stmt).scalars().all()
+        except Exception as e:
+            return None, f"Could not fetch the sessions from the session table for student {student_id}. Reason : {str(e)}"
+
+        return all_student_sessions, "OK"
+
+
+    @staticmethod
+    def delete_session_data(session_id: int, commitment:bool=True) -> tuple[dict | None, str]:
+        """
+        Delete the session from the session table and delete the related messages to this session
+        from the messages table.
+        Algorithm:
+        1. Delete the messages that belong to this session_id, no commit
+        2. fetch the session to be deleted using the session_id and delete it, no commit
+        3. If requested via parameter 'commitment' commit the whole transaction,
+        :param commitment: In case the caller of this function wants to postpone the commitment and do the commitment
+                           at a later point in time.
+        :param session_id:
+        :return:
+        """
+        # 1. Fetch the session to be deleted
+        try:
+            #1. Delete the message belong to the received session_id
+            deleted_messages, reason = MessageDataManager.delete_messages_data(session_id, False)
+            if deleted_messages is None:
+                return None, f"Could not delete all the messages from session {session_id}. Reason: {reason}"
+
+            #2. Delete the session
+            stmt = db.select(Session).where(Session.session_id == session_id)
+            session_to_delete = db.session.execute(stmt).scalars().one_or_none()
+            if session_to_delete is None:
+                return None, f"No Student found with the provided Student ID: {session_to_delete}"
+            db.session.delete(session_to_delete)
+            db.session.flush()
+
+        except Exception as e:
+            db.session.rollback()
+            return None, f"Could not fetch the session to be deleted due to {e}"
+
+
+        if commitment:
+            try:
+                db.session.commit()
+            except Exception as e:
+                return None, f"Could not commit the deletion of the session and it's messages"
+        return session_to_delete, "OK"
+
 
 # ========================================================================
 # ------------------------------------------------------------------------
@@ -472,6 +530,11 @@ class MessageDataManager:
 
     @staticmethod
     def get_all_messages(session_id:int)-> tuple[list[dict|None], str]:
+        """
+        return all the messages available for the provided session_id
+        :param session_id:
+        :return:
+        """
         try:
             stmt = db.select(Message).where(
                 Message.session_id == session_id)
@@ -481,6 +544,30 @@ class MessageDataManager:
             return [message.serialize() for message in messages], "OK"
         except OperationalError as e:
             return [], f"An operation error occurred while fetching messages. Reason: {e}"
+
+    @staticmethod
+    def delete_messages_data(session_id, commitment:bool=True) -> tuple[dict|None, str]:
+        """
+        Delete all the messages available for the provided session_id. Only perform the
+        commitment when required by parameter commitment
+        :param session_id:
+        :param commitment:
+        :return:
+        """
+        try:
+            stmt = db.select(Message).where(Message.session_id == session_id)
+            messages_to_delete = db.session.execute(stmt).scalars().all()
+            for message in messages_to_delete:
+                db.session.delete(message)
+                db.session.flush()
+            if commitment:
+                db.session.commit()
+        except OperationalError as e:
+            logging.error(
+                f"Fatal error while deleting adventure {session_id} from database. Reason: {e}")
+            db.session.rollback()
+            return None, f"Fatal error while deleting adventure {session_id} from database. Reason: {e}"
+        return messages_to_delete, "OK"
 
 # ========================================================================
 # ------------------------------------------------------------------------

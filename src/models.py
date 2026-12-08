@@ -67,7 +67,6 @@ class Student(UserMixin, db.Model):
         student_data["original_language"] = self.original_language
         student_data["target_language"] = self.target_language
         student_data["current_level"] = self.current_level
-        student_data["registration_date"] = self.registration_date
         student_data["is_admin"] = self.is_admin
         student_data["is_active"] = self.is_active
         student_data["student_id"] = self.student_id

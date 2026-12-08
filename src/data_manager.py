@@ -12,7 +12,7 @@ from src.errors import StudentStorageError, AdventureStorageError
 #Note, seems both db and login_manager are not used. However, they are forwarded to app.py. Do not remove!
 from src.site_landing.data_manager import StudentDataManager
 from src.adventures.data_manager import AdventureDataManager, PersonaDataManager
-from src.play.data_manager import SessionDataManager
+from src.play.data_manager import SessionDataManager, MessageDataManager
 from typing import Any
 
 
@@ -56,6 +56,10 @@ class DataManager:
         return StudentDataManager.student_exists(received_student_data)
 
     @staticmethod
+    def get_student_language(student_id:int) -> tuple[str|None, str]:
+        return StudentDataManager.get_student_language(student_id)
+
+    @staticmethod
     def add_student(registration_info: dict) -> Student | None:
         return StudentDataManager.add_student(registration_info)
 
@@ -68,7 +72,7 @@ class DataManager:
         return StudentDataManager.delete_student(student_data)
 
     @staticmethod
-    def update_student(student_id: int, updated_info: dict) -> Student | None:
+    def update_student(student_id: int, updated_info: dict) -> tuple[Student | None, str]:
         return StudentDataManager.update_student(student_id, updated_info)
 
     @staticmethod
@@ -81,11 +85,11 @@ class DataManager:
     # =========================================================================
 
     @staticmethod
-    def get_all_adventures() -> list[dict]|None:
-        return AdventureDataManager.get_all_adventures()
+    def get_all_adventures(target_language=None) -> list[dict]|None:
+        return AdventureDataManager.get_all_adventures(target_language)
 
     @staticmethod
-    def get_all_student_adventures(student_id: int) -> list[dict] | None:
+    def get_all_student_adventures(student_id: int) -> tuple[list[dict] | None, str]:
         return AdventureDataManager.get_all_student_adventures(student_id)
 
     @staticmethod
@@ -148,6 +152,10 @@ class DataManager:
     @staticmethod
     def get_student_adventure(adventure_id: int, student_id: int, db_obj:bool=False) -> tuple[dict|Student_Adventure|None, str]:
         return AdventureDataManager.get_student_adventure(adventure_id, student_id, db_obj)
+
+    @staticmethod
+    def delete_student_adventures(student_id)-> tuple[list|None, str]:
+        return AdventureDataManager.delete_student_adventures(student_id)
 
     @staticmethod
     def complete_and_unlock_scene(adventure_id: int, current_scene_id: int, student_id: int) -> tuple[bool|None, str]:
@@ -243,3 +251,18 @@ class DataManager:
     @staticmethod
     def get_session_data(adventure_id: int, student_id: int) -> tuple[dict | None, str]:
         return SessionDataManager.get_session_data(adventure_id, student_id)
+
+    @staticmethod
+    def get_sessions_data(student_id: int) -> tuple[dict|None, str]:
+        return SessionDataManager.get_sessions_data(student_id)
+
+    @staticmethod
+    def delete_session_data(session_id: int, commitment) -> tuple[dict|None, str]:
+        return SessionDataManager.delete_session_data(session_id, commitment)
+
+    # =============================================================================================
+    # ======================********* Message Data Management ********=============================
+    # =============================================================================================
+    @staticmethod
+    def delete_messages_data(session_id, commitment:bool=True) -> tuple[dict|None, str]:
+        return MessageDataManager.delete_messages_data(session_id, commitment)

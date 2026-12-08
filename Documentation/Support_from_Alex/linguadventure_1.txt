@@ -2417,7 +2417,7 @@ Approx. session time per scene: 5 minutes
 SETTING
 The learner is spending a week in Lisbon.
 
-STORY DESCRIPTION
+STORY PREMISE
 Shortly after arriving at the hostel, the learner discovers that
 their backpack has disappeared.
 
@@ -2722,7 +2722,7 @@ ADVENTURE DESIGN DOCUMENT
    - Title
    - Target level
    - Setting
-   - Description
+   - Premise
    - Story arc
    - Learning objectives
    - Number of scenes
@@ -18647,7 +18647,7 @@ No unnecessary restructuring. We'll just get Miguel into the right dropdown!
     const example = () => ({
         title:'The Lost Backpack', language:'Portuguese', level:'A1–A2', minutes:'5',
         setting:'Lisbon. The student is spending a week in the city for work.',
-        description:'Shortly after arriving at the hotel, the student discovers their backpack is missing. It contains a laptop needed for work. They retrace their steps, visit a café, speak to a taxi driver, and eventually learn that another traveler took it by mistake.',
+        premise:'Shortly after arriving at the hotel, the student discovers their backpack is missing. It contains a laptop needed for work. They retrace their steps, visit a café, speak to a taxi driver, and eventually learn that another traveler took it by mistake.',
         intro:'You have just arrived in Lisbon. Your backpack is missing, and your work laptop is inside. Can you find out what happened?',
         objectives:'Asking simple questions\nDescribing objects\nUnderstanding directions\nNumbers and prices\nIntroduction to the past tense\nTravel vocabulary',
         storyOutline:'Ask the hotel receptionist for help.\nReturn to the café and ask about the backpack.\nSpeak to the taxi driver.\nFind the traveler who took the backpack by mistake.\nRecover the backpack.',
@@ -18659,7 +18659,7 @@ No unnecessary restructuring. We'll just get Miguel into the right dropdown!
     });
     let data = example();
     let selected = -1;
-    const overviewFields = ['title','language','level','minutes','setting','description','intro','objectives','storyOutline','cliffhanger'];
+    const overviewFields = ['title','language','level','minutes','setting','premise','intro','objectives','storyOutline','cliffhanger'];
     const sceneFields = {sceneTitle:'title',sceneLocation:'location',scenePersona:'personaId',sceneSituation:'situation',sceneGoal:'goal',sceneSteps:'steps',sceneIntro:'intro',sceneLanguage:'language',sceneVocabulary:'vocabulary',sceneGrammar:'grammar',sceneMust:'must',sceneMustNot:'mustNot',sceneExit:'exit',sceneEnding:'ending'};
     const el = id => document.getElementById(id);
 
@@ -18885,7 +18885,7 @@ Replace your entire `<script>...</script>` section with this:
         level: 'A1–A2',
         minutes: '5',
         setting: 'Lisbon. The student is spending a week in the city for work.',
-        description: 'Shortly after arriving at the hotel, the student discovers their backpack is missing. It contains a laptop needed for work. They retrace their steps, visit a café, speak to a taxi driver, and eventually learn that another traveler took it by mistake.',
+        premise: 'Shortly after arriving at the hotel, the student discovers their backpack is missing. It contains a laptop needed for work. They retrace their steps, visit a café, speak to a taxi driver, and eventually learn that another traveler took it by mistake.',
         intro: 'You have just arrived in Lisbon. Your backpack is missing, and your work laptop is inside. Can you find out what happened?',
         objectives: 'Asking simple questions\nDescribing objects\nUnderstanding directions\nNumbers and prices\nIntroduction to the past tense\nTravel vocabulary',
         storyOutline: 'Ask the hotel receptionist for help.\nReturn to the café and ask about the backpack.\nSpeak to the taxi driver.\nFind the traveler who took the backpack by mistake.\nRecover the backpack.',
@@ -18920,7 +18920,7 @@ Replace your entire `<script>...</script>` section with this:
 
     const overviewFields = [
         'title', 'language', 'level', 'minutes', 'setting',
-        'description', 'intro', 'objectives', 'storyOutline', 'cliffhanger'
+        'premise', 'intro', 'objectives', 'storyOutline', 'cliffhanger'
     ];
 
     const sceneFields = {
@@ -20138,7 +20138,7 @@ The endpoint should return a JSON array of adventure summaries, for example:
         "title": "The Lost Backpack",
         "language": "Portuguese",
         "level": "A1–A2",
-        "description": "A missing backpack in Lisbon...",
+        "premise": "A missing backpack in Lisbon...",
         "scene_count": 5,
         "status": "Draft",
         "is_active": false
@@ -22532,20 +22532,20 @@ One suggestion for your backend data: give each adventure a short, engaging `des
 Next, we can build the Scene Introduction screen, where the student encounters the story, mission, vocabulary, and grammar tips before the conversation begins.
 
 ================================================================================
-For the adventure, we currently have description AND outline. Perhaps both is a bit too much? Just replace description with outline. Or perhaps I don't understand what you had in midn when you prosed both?
+For the adventure, we currently have premise AND outline. Perhaps both is a bit too much? Just replace premise with outline. Or perhaps I don't understand what you had in midn when you prosed both?
 >>>
-Ah, good question! 😄 I actually had two different purposes in mind when proposing **description** and **outline** for LinguAdventure.
+Ah, good question! 😄 I actually had two different purposes in mind when proposing **premise** and **outline** for LinguAdventure.
 
-| Field           | Intended purpose                                                                  | Example                                                                                                                                            |
-| --------------- | --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Description** | A short introduction that makes the student curious about the adventure.          | "Your backpack has disappeared in Lisbon. A friendly café owner might have seen something..."                                                      |
-| **Outline**     | A broader description of the story, including its progression through the scenes. | "The student visits a café, speaks with Miguel, discovers a possible lead involving a taxi driver, and follows the clues to recover the backpack." |
+| Field       | Intended purpose                                                                  | Example                                                                                                                                            |
+| ----------- | --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Premise** | A short introduction that makes the student curious about the adventure.          | "Your backpack has disappeared in Lisbon. A friendly café owner might have seen something..."                                                      |
+| **Outline** | A broader description of the story, including its progression through the scenes. | "The student visits a café, speaks with Miguel, discovers a possible lead involving a taxi driver, and follows the clues to recover the backpack." |
 
-The distinction is that the **description is student-facing**, while the **outline is primarily intended for the adventure designer and potentially the AI**.
+The distinction is that the **premise is student-facing**, while the **outline is primarily intended for the adventure designer and potentially the AI**.
 
 ### **Do we really need both?**
 
-For our MVP, I think we can simplify things. However, I'd actually recommend **keeping&#x20;**`description`**&#x20;rather than&#x20;**`outline` if we only want one field.
+For our MVP, I think we can simplify things. However, I'd actually recommend **keeping&#x20;**`premise`**&#x20;rather than&#x20;**`outline` if we only want one field.
 
 Here's why:
 
@@ -22557,7 +22557,7 @@ On the other hand, if your existing `outline` field already contains a short, sp
 
 Since you've already implemented both fields, I'd avoid changing the database unnecessarily.
 
-- Use `description` on `student_home.html` as the adventure description.
+- Use `premise` on `student_home.html` as the adventure description.
 - Keep `outline` available for the adventure editor and AI orchestration.
 - Don't show `outline` to students.
 
@@ -22565,29 +22565,29 @@ This gives each field a clear responsibility without introducing additional comp
 
 **But there's one question:** Are you currently using `outline` as a detailed story progression, or simply as a general introduction to the adventure?
 
-That determines whether we can safely use `outline` in the student-facing adventure cards instead of `description`.
+That determines whether we can safely use `outline` in the student-facing adventure cards instead of `premise`.
 =========================================================================
-Shall we use the description text in our description of student_home.html? or do you have a 3rd one there, description?
+Shall we use the premise text in our description of student_home.html? or do you have a 3rd one there, description?
 >>>
-Absolutely! 😄 Let's use `description`**&#x20;as the description in&#x20;**`student_home.html`.
+Absolutely! 😄 Let's use `premise`**&#x20;as the description in&#x20;**`student_home.html`.
 
 The `description` field was something I introduced in the frontend proposal, but we don't need it. You already have exactly what we need in your database.
 
 So our convention becomes:
 
-| Field        | Purpose                                                                |
-| ------------ | ---------------------------------------------------------------------- |
-| `title`      | Adventure title                                                        |
-| `description`| Short, engaging, spoiler-free introduction displayed to the student    |
-| `outline`    | Detailed storyline for the adventure designer and AI                   |
-| `scenes`     | Individual scenes with their own objectives, vocabulary, grammar, etc. |
+| Field     | Purpose                                                                |
+| --------- | ---------------------------------------------------------------------- |
+| `title`   | Adventure title                                                        |
+| `premise` | Short, engaging, spoiler-free introduction displayed to the student    |
+| `outline` | Detailed storyline for the adventure designer and AI                   |
+| `scenes`  | Individual scenes with their own objectives, vocabulary, grammar, etc. |
 
 ### **Frontend change**
 
 In `student_home.html`, find the JavaScript that determines the adventure description. Replace its current fallback logic with:
 
 ```
-const description = item.description || 'A new adventure awaits you...';
+const description = item.premise || 'A new adventure awaits you...';
 ```
 
 Then continue using `description` when rendering the adventure card.
@@ -22988,7 +22988,7 @@ This means we don't need to change the existing scene player's API calls. We onl
 
 I'd use two frontend templates:
 
-- `adventure_start.html` — displays the adventure description, ordered scene list, and a **Play Scene** button for the selected scene. For an existing adventure, it can also indicate completed and current scenes.
+- `adventure_start.html` — displays the adventure premise, ordered scene list, and a **Play Scene** button for the selected scene. For an existing adventure, it can also indicate completed and current scenes.
 - `scene_player.html` — retains the preparation, conversation, and feedback experience, but includes a **Back to Scenes** button and keeps the existing Pause & Leave functionality.
 
 For now, I would avoid letting students jump to future scenes they haven't unlocked. They could revisit completed scenes or continue the next available one.
@@ -23105,7 +23105,7 @@ For example, the scene-selection page could receive:
 {
   "adventure_id": 2,
   "title": "The Lost Backpack",
-  "description": "Your backpack has disappeared in Lisbon...",
+  "premise": "Your backpack has disappeared in Lisbon...",
   "scenes": [
     {
       "scene_id": 3,
@@ -24300,7 +24300,37 @@ LangGraph restores the previous state and continues with the new input.
 Here's a simplified example using LangGraph's checkpointing mechanism.
 
 ```
-from uuid import uuid4from typing import Annotated, TypedDictfrom operator import addfrom langgraph.graph import StateGraph, START, ENDfrom langgraph.checkpoint.memory import InMemorySaverclass SceneState(TypedDict):    messages: Annotated[list[str], add]def actor(state: SceneState):    # Your LLM logic goes here    return {"messages": ["Persona response"]}builder = StateGraph(SceneState)builder.add_node("actor", actor)builder.add_edge(START, "actor")builder.add_edge("actor", END)graph = builder.compile(checkpointer=InMemorySaver())# Create a new attemptthread_id = str(uuid4())config = {"configurable": {"thread_id": thread_id}}# First student messagegraph.invoke(    {"messages": ["Bom dia!"]},    config=config)# Second student messagegraph.invoke(    {"messages": ["Onde está minha mochila?"]},    config=config)# Retrieve the accumulated statestate = graph.get_state(config)print(state.values["messages"])
+from uuid import uuid4
+from typing import Annotated, TypedDict
+from operator import add
+from langgraph.graph import StateGraph, START, END
+from langgraph.checkpoint.memory import InMemorySaver
+
+class SceneState(TypedDict):    
+    messages: Annotated[list[str], add]
+    def actor(state: SceneState):    
+    # Your LLM logic goes here    
+    return {"messages": ["Persona response"]}
+    
+builder = StateGraph(SceneState)
+builder.add_node("actor", actor)
+builder.add_edge(START, "actor")
+builder.add_edge("actor", END)
+graph = builder.compile(checkpointer=InMemorySaver())
+# Create a new attemptthread_id = str(uuid4())
+config = {"configurable": {"thread_id": thread_id}}
+# First student 
+messagegraph.invoke(
+    {"messages": ["Bom dia!"]},    
+    config=config
+)
+# Second student 
+messagegraph.invoke(
+    {"messages": ["Onde está minha mochila?"]},    
+    config=config)
+    # Retrieve the accumulated state
+    state = graph.get_state(config)
+    print(state.values["messages"])
 ```
 
 The important part is:
@@ -24788,7 +24818,29 @@ class State(TypedDict):    messages: Annotated[list, add_messages]    message_ty
 Your function could look like this:
 
 ```
-from langchain_core.messages import SystemMessage, HumanMessagedef get_persona_reply(student_message, system_prompt, thread_id):    # Check whether this thread already has state    snapshot = graph.get_state(config)    if not snapshot.values:        # First invocation        state = {            "messages": [                SystemMessage(content=system_prompt),                HumanMessage(content=student_message)            ],            "message_type": None        }    else:        # Subsequent invocation        state = {            "messages": [                HumanMessage(content=student_message)            ]        }    result = graph.invoke(state, config=config)    return result
+from langchain_core.messages import SystemMessage, HumanMessage
+
+def get_persona_reply(student_message, system_prompt, thread_id):    
+    # Check whether this thread already has state    
+    snapshot = graph.get_state(config)    
+    if not snapshot.values:        
+        # First invocation        
+        state = {
+            "messages": [
+                SystemMessage(content=system_prompt),
+                HumanMessage(content=student_message)
+            ],
+            "message_type": None
+        }    
+    else:        
+        # Subsequent invocation
+        state = {
+            "messages": [
+                HumanMessage(content=student_message)
+            ]
+        }
+    result = graph.invoke(state, config=config)    
+    return result
 ```
 
 That's really all you need for this part.
@@ -24837,7 +24889,9 @@ ok, I implemented this checking of the snapshot.
 But somehow, it always goes to first invocation ... eventhough this is already the 2nd or 3rd chat. 
 
 Also, I got a question, if this would work well... why would thread_id be different if one would go out of the scene and go back?
+
 >>>
+
 Ah, now we're getting somewhere! 😄 You've actually raised two related questions, and I suspect the answer to the first will help explain the second.
 
 ## **1. Why does LangGraph always see a first invocation?**
@@ -24845,7 +24899,9 @@ Ah, now we're getting somewhere! 😄 You've actually raised two related questio
 If this always evaluates to `True`:
 
 ```
-snapshot = graph.get_state(config)if not snapshot.values:    print("First invocation")
+snapshot = graph.get_state(config)
+if not snapshot.values:    
+    print("First invocation")
 ```
 
 then **LangGraph isn't finding a saved checkpoint for that&#x20;**`thread_id`**.**
@@ -26593,7 +26649,7 @@ One thing to watch: exported image URLs may refer to files outside SQLite. If th
 
 This should make rebuilding LinguAdventure much less painful!
 
-=======================================================================END ========= END ===============END===========END=======================
+============END============END============END===========END===============END ============== END ===============END==============END===================END====
 
 
 

@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Edit profile · LinguAdventure</title>
+    {% if csrf_token is defined %}
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    {% endif %}
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+</head>
+<body class="min-h-screen bg-slate-950 text-white">
+    <header class="border-b border-white/10">
+        <div class="mx-auto max-w-7xl px-6 py-5">
+            <a href="/student_home" class="text-xl font-bold tracking-tight">Lingu<span class="text-teal-400">Adventure</span></a>
+        </div>
+    </header>
+    <main class="mx-auto max-w-3xl space-y-6 px-6 py-10">
+        <a href="/student_home" class="text-sm font-medium text-teal-300 hover:underline">← Back to Learning Journey</a>
+        <h1 class="text-4xl font-bold tracking-tight">Edit profile</h1>
+        <p id="profile-status" role="status" class="text-sm text-slate-300">Loading your profile…</p>
+        <p id="profile-error" role="alert" class="text-sm text-rose-300" hidden></p>
+        <button id="retry-profile" type="button" class="rounded-lg border border-white/20 px-4 py-2" hidden>Try again</button>
+
+        <form id="profile-form" class="rounded-2xl border border-white/10 bg-slate-900 p-6 sm:p-8" hidden>
+            <fieldset id="profile-fields" class="grid gap-5 sm:grid-cols-2" disabled>
+                <label class="grid gap-2 text-sm font-medium">First name
+                    <input name="first_name" autocomplete="given-name" required class="rounded-lg border border-white/20 bg-slate-950 px-3 py-2.5 focus:outline-teal-400">
+                </label>
+                <label class="grid gap-2 text-sm font-medium">Last name
+                    <input name="last_name" autocomplete="family-name" required class="rounded-lg border border-white/20 bg-slate-950 px-3 py-2.5 focus:outline-teal-400">
+                </label>
+                <label class="grid gap-2 text-sm font-medium">Age
+                    <input name="age" type="number" min="0" step="1" class="rounded-lg border border-white/20 bg-slate-950 px-3 py-2.5 focus:outline-teal-400">
+                </label>
+                <label class="grid gap-2 text-sm font-medium">Gender
+                    <input name="gender" class="rounded-lg border border-white/20 bg-slate-950 px-3 py-2.5 focus:outline-teal-400">
+                </label>
+                <label class="grid gap-2 text-sm font-medium sm:col-span-2">Occupation
+                    <input name="occupation" class="rounded-lg border border-white/20 bg-slate-950 px-3 py-2.5 focus:outline-teal-400">
+                </label>
+                <label for="target-language" class="grid gap-2 text-sm font-medium">
+                    Target language
+                    <select id="target-language" name="target_language"
+                            class="rounded-lg border border-white/20 bg-slate-950 px-3 py-2.5 focus:outline-teal-400">
+                        <option value="">Choose a language</option>
+                        <option value="Dutch">Dutch</option>
+                        <option value="English">English</option>
+                        <option value="Italian">Italian</option>
+                        <option value="Polish">Polish</option>
+                        <option value="Portuguese">Portuguese</option>
+                        <option value="Spanish">Spanish</option>
+                    </select>
+                </label>
+                <label class="grid gap-2 text-sm font-medium">Current CEFR level
+                    <input name="current_level" class="rounded-lg border border-white/20 bg-slate-950 px-3 py-2.5 focus:outline-teal-400">
+                </label>
+            </fieldset>
+            <div class="mt-7 flex flex-wrap justify-end gap-3 border-t border-white/10 pt-5">
+                <a href="/student_home" class="rounded-lg border border-white/20 px-4 py-2.5 font-semibold hover:bg-white/5">Cancel</a>
+                <button id="save-profile" class="rounded-lg bg-teal-400 px-4 py-2.5 font-semibold text-slate-950 hover:bg-teal-300 disabled:opacity-50" disabled>Save changes</button>
+            </div>
+        </form>
+
+        <section id="delete-section" class="rounded-2xl border border-rose-400/25 bg-slate-900 p-6" hidden>
+            <h2 class="text-lg font-semibold">Delete profile</h2>
+            <p class="mt-1 text-sm text-slate-300">Permanently delete your LinguAdventure profile.</p>
+            <button id="open-delete" type="button" class="mt-4 rounded-lg border border-rose-400/50 px-4 py-2 font-semibold text-rose-300 hover:bg-rose-400/10 disabled:opacity-50">Delete profile</button>
+        </section>
+
+        <dialog id="delete-dialog" aria-labelledby="delete-title" class="m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl border border-white/15 bg-slate-900 p-6 text-white backdrop:bg-slate-950/80">
+            <h2 id="delete-title" class="text-xl font-semibold">Delete your profile?</h2>
+            <p class="mt-2 text-sm text-slate-300">This action cannot be undone.</p>
+            <p id="delete-error" role="alert" class="mt-2 text-sm text-rose-300" hidden></p>
+            <form method="dialog" class="mt-6 flex flex-wrap justify-end gap-3">
+                <button id="cancel-delete" autofocus class="rounded-lg border border-white/20 px-4 py-2">Cancel</button>
+                <button id="confirm-delete" type="button" class="rounded-lg bg-rose-400 px-4 py-2 font-semibold text-slate-950 disabled:opacity-50">Permanently delete</button>
+            </form>
+        </dialog>
+    </main>
+    <script>
+        const api = '/api/student_profile_data/';
+        const home = '/student_home';
+        const $ = (id) => document.getElementById(id);
+        const form = $('profile-form');
+        const dialog = $('delete-dialog');
+        const fields = ['first_name', 'last_name', 'age', 'gender', 'occupation', 'target_language', 'current_level'];
+        let deleting = false;
+
+        function showError(id, message = '') {
+            const element = $(id);
+            element.textContent = message;
+            element.hidden = !message;
+        }
+
+        function setBusy(busy) {
+            for (const id of ['profile-fields', 'save-profile', 'open-delete']) {
+                $(id).disabled = busy;
+            }
+        }
+
+        async function request(method, values) {
+            const headers = { Accept: 'application/json' };
+            const token = document.querySelector('meta[name="csrf-token"]')?.content;
+            if (token && method !== 'GET') headers['X-CSRFToken'] = token;
+            const options = { method, headers, cache: 'no-store' };
+            if (values !== undefined) {
+                headers['Content-Type'] = 'application/json';
+                options.body = JSON.stringify(values);
+            }
+            const response = await fetch(api, options);
+            if (response.status === 401 || response.redirected) {
+                throw new Error('Your session has ended. Sign in again and reopen your profile.');
+            }
+            if (response.status === 204) return null;
+            const result = await response.json().catch(() => null);
+            if (!response.ok) {
+                if (result?.message || result?.error) {
+                    throw new Error(result.message || result.error);
+                }
+                if ([404, 405, 501].includes(response.status) && method !== 'GET') {
+                    throw new Error('This action is unavailable. Check that the profile API supports ' + method + '.');
+                }
+                throw new Error('The profile request failed. Please try again.');
+            }
+            if (!result) throw new Error('The server did not return a profile API response.');
+            return result;
+        }
+
+        async function loadProfile() {
+            showError('profile-error');
+            $('retry-profile').hidden = true;
+            $('profile-status').textContent = 'Loading your profile…';
+            try {
+                const profile = await request('GET');
+                if (!profile || !Object.hasOwn(profile, 'first_name')) {
+                    throw new Error('The server did not return your profile details.');
+                }
+                for (const name of fields) form.elements.namedItem(name).value = profile[name] ?? '';
+                form.hidden = false;
+                $('delete-section').hidden = false;
+                setBusy(false);
+            } catch (error) {
+                showError('profile-error', error.message);
+                $('retry-profile').hidden = false;
+            } finally {
+                $('profile-status').textContent = '';
+            }
+        }
+
+        form.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            if ($('save-profile').disabled) return;
+            const values = Object.fromEntries(fields.map((name) => [name, form.elements.namedItem(name).value.trim()]));
+            if (!values.first_name || !values.last_name) {
+                showError('profile-error', 'Enter your first and last names.');
+                return;
+            }
+            values.age = values.age === '' ? null : Number(values.age);
+            setBusy(true);
+            showError('profile-error');
+            $('profile-status').textContent = 'Saving your profile…';
+            try {
+                await request('PUT', values);
+                window.location.assign(home);
+            } catch (error) {
+                showError('profile-error', error.message);
+                $('profile-status').textContent = '';
+                setBusy(false);
+            }
+        });
+
+        $('retry-profile').addEventListener('click', loadProfile);
+        $('open-delete').addEventListener('click', () => {
+            showError('delete-error');
+            dialog.showModal();
+        });
+        dialog.addEventListener('cancel', (event) => {
+            if (deleting) event.preventDefault();
+        });
+        $('confirm-delete').addEventListener('click', async () => {
+            if (deleting) return;
+            deleting = true;
+            $('cancel-delete').disabled = $('confirm-delete').disabled = true;
+            showError('delete-error');
+            try {
+                await request('DELETE');
+                window.location.replace('/');
+            } catch (error) {
+                showError('delete-error', error.message);
+                deleting = false;
+                $('cancel-delete').disabled = $('confirm-delete').disabled = false;
+            }
+        });
+
+        loadProfile();
+    </script>
+</body>
+</html>

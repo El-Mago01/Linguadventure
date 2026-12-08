@@ -1,54 +1,72 @@
 # Multilingual Audio Architecture Lab
 
-A local LinguAdventure experiment for comparing two ways to handle one learner utterance:
+A local LinguAdventure experiment that sends one learner recording through four labeled response paths:
 
-1. **Chained:** dedicated `gpt-transcribe` STT → text persona model → audio-model TTS.
-2. **Audio-native:** the audio model receives the recording and responds with text plus speech directly.
+1. **Browser Transcript Response Path:** finalized browser transcript → text persona model → audio-model TTS.
+2. **Local Whisper Response Path:** normalized audio → local `faster-whisper` → text persona model → audio-model TTS.
+3. **Audio-Model Transcript Response Path:** normalized audio → `gpt-audio-1.5` literal transcript → the same text persona model and prompt → the same TTS step.
+4. **Direct Audio Response Path:** normalized audio → `gpt-audio-1.5` persona response as text and speech in one call.
 
-The same upload also produces browser `SpeechRecognition`, dedicated STT, and audio-model diagnostic transcripts. The original recording remains the evidence: no probabilistic transcript is guaranteed to be perfectly literal.
+See the [Multilingual Audio Experiment Tool Guide](../../Documentation/audio_experiment_tool_guide.md) for the architecture, exact prompts sent on every path, UI terminology, metrics, and session-storage behavior.
+
+The first three paths deliberately share the persona and TTS stages. This isolates the effect of their learner transcript. The direct path shows whether preserving the original audio helps the persona react naturally when a non-native speaker makes mistakes.
 
 ## Controlled experiment
 
-The catalog covers Polish, Portuguese (Portugal and Brazil), Italian, English, Dutch, Spanish, and German. Every locale includes the same five stress cases: grammar errors, fillers/repetition, self-correction, an incomplete phrase, and names/numbers/code-switching.
+The catalog covers Polish, Portuguese (Portugal and Brazil), Italian, English, Dutch, Spanish, and German. Every locale has equivalent cases for a correct baseline, a grammar mistake, a wrong word, and a pronunciation difference.
 
 For each turn:
 
-1. Select the locale and stress case.
-2. Record the displayed phrase and correct the manual reference if you said something different.
-3. Submit once. The server retains the source recording, normalized WAV, all transcripts, both reply texts, both reply audio files, timings, model names, and usage data.
-4. Listen to blinded Reply A and Reply B. Rate relevance, persona consistency, and voice naturalness from 1–5, mark any grammar normalization, then reveal the architectures.
-5. Inspect per-turn WER and the language summary, or export the session as JSON/CSV.
+1. Select the locale and stress case, record the phrase, and confirm the exact words actually spoken.
+2. Submit once. The server normalizes the recording once and runs the four tracks in a rotated order.
+3. Compare the browser, local Whisper, and audio-model transcripts. WER is measured against the confirmed manual reference; the original recording remains the final evidence.
+4. Listen to the four labeled replies and rate relevance, persona consistency, voice naturalness, and mistake tolerance from 1–5.
+5. Compare observed and warm latency. Observed latency includes a local model cold start when applicable; warm latency excludes model loading.
 
-Ratings are persisted in the turn JSON through an idempotent endpoint, so saving again replaces the earlier evaluation. **Delete this session** explicitly removes the session directory.
+Each track fails independently, so an unavailable local model does not hide successful audio-model results. Turn JSON stores transcripts, response text, artifact names, timings, model names, token usage, ratings, and normalization flags. JSON and CSV exports summarize WER, ratings, and median warm latency by language.
+
+## Latency measurements
+
+Each result includes a latency table for the four paths. **Observed** is preprocessing plus the path's model stages, including local Whisper loading when it occurs. **Warm** removes that measurable local cold start. **Available after** is the path's completion time relative to the beginning of the sequential comparison, so it includes waiting behind paths that ran earlier. The execution order is shown because it rotates between turns. Browser recognition runs live before submission, so the Browser Transcript Response Path reports only its post-submission persona and TTS latency.
+
+The table also separates local/audio transcription, persona, TTS, and direct-audio model calls. Overall server processing is saved with the turn. The browser measures request-to-headers plus payload download/decoding, displays their combined round trip immediately, and persists it through the idempotent timing endpoint. JSON/CSV exports include median observed, warm, completion, server, and browser latency.
 
 ## Run locally
 
-FFmpeg must be available on `PATH`; it normalizes browser recordings to mono 16 kHz PCM WAV for the audio model.
+Requirements:
+
+- Python 3.12
+- FFmpeg on `PATH`
+- an OpenAI API key with access to the configured text and audio models
 
 ```bash
-python -m venv .venv
+python3.12 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 cp .env.example .env
-# Put your OPENAI_API_KEY in .env and choose models your account can access.
+# Put your OPENAI_API_KEY in .env.
 .venv/bin/python app.py
 ```
 
-Open <http://127.0.0.1:5050>. Chromium-based desktop or Android browsers usually provide the most useful browser-recognition baseline; unsupported browsers can still record for the backend paths.
+Open <http://127.0.0.1:5050>. The first local Whisper turn downloads and loads the configured model, so it is slower and requires network access plus model-cache disk space. Later turns reuse the in-process model. The default CPU configuration is:
 
-Configuration defaults:
+```dotenv
+WHISPER_MODEL=small
+WHISPER_DEVICE=cpu
+WHISPER_COMPUTE_TYPE=int8
+WHISPER_CPU_THREADS=8
+```
 
-- `TEXT_MODEL=gpt-4.1-mini`
-- `AUDIO_MODEL=gpt-audio-mini`
-- `AUDIO_VOICE=alloy`
+The remaining defaults are `TEXT_MODEL=gpt-4.1-mini`, `AUDIO_MODEL=gpt-audio-1.5`, and `AUDIO_VOICE=alloy`. Local Whisper itself has no per-request API fee; both audio-model paths and the chained text/TTS calls use paid OpenAI API requests. Choose models available to your account.
 
-Recordings and metadata live under `recordings/<session-uuid>/`. Both `.env` and `recordings/` are ignored by git.
+Recordings and metadata live under `recordings/<session-uuid>/`. Both `.env` and `recordings/` are ignored by git. The UI lists saved sessions and can resume their turn numbering, delete one session, or **Reset all measurements** by deleting every UUID session directory. Non-session directories are preserved.
 
 ## Run tests
 
 ```bash
 .venv/bin/pytest -q
-node tests/app.test.mjs
-node tests/metrics.test.mjs
+node --test tests/app.test.mjs tests/metrics.test.mjs
 ```
 
-The tests use fake clients and never make an OpenAI request. They cover all supported locales, prompt routing, the chained/native orchestration, safe FFmpeg invocation, validation and persistence, artifact access, blinded evaluation, browser-recognition behavior, WER, random branch assignment, and language aggregation.
+Tests use fake model clients and do not make OpenAI requests or download a Whisper model.
+
+If an existing environment reports `open() got an unexpected keyword argument 'metadata_errors'`, reinstall the requirements. The project pins PyAV 18.1.1 because faster-whisper 1.2.1 is not compatible with PyAV 19.

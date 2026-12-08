@@ -29,7 +29,7 @@
                 <div id="profile-dropdown" class="absolute right-0 z-50 mt-3 hidden w-56 rounded-xl border border-white/10 bg-slate-900 py-2 shadow-2xl">
                     <p class="px-4 py-2 text-sm font-medium text-white">{{ current_user.first_name }} {{ current_user.last_name }}</p>
                     <div class="my-2 border-t border-white/10"></div>
-                    <span class="block px-4 py-2 text-sm text-slate-500" title="Not implemented yet">Edit profile · Coming soon</span>
+                    <a href="/view_profile" class="block px-4 py-2 text-sm text-slate-200 hover:bg-white/5 hover:text-teal-300">Edit profile</a>
                     <span class="block px-4 py-2 text-sm text-slate-500" title="Not implemented yet">Settings · Coming soon</span>
                     {% if current_user.is_admin %}
                     <div class="my-2 border-t border-white/10"></div>

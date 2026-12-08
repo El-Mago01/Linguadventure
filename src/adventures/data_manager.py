@@ -12,6 +12,7 @@ from typing import Any
 
 from sqlalchemy.exc import IntegrityError, OperationalError
 
+from site_landing.data_manager import StudentDataManager
 from src.site_landing.data_manager import StudentDataManager as sdm
 from sqlalchemy import and_
 from src.adventures.helper_functions import save_as_image
@@ -124,10 +125,11 @@ class AdventureDataManager:
 
 
     @staticmethod
-    def get_all_adventures(sorting_command=None) -> list[dict]  |None:
+    def get_all_adventures(target_language=None, sorting_command=None) -> list[dict]  |None:
         """
         Interface function for searching for adventures with a specific title within the imdb web-site.
         The search is actually performed by the adventure_data_fetcher module.
+        :param target_language:
         :param sorting_command: Indicates how to sort. On what field, and asc or desc.
         :return:
         """
@@ -137,8 +139,10 @@ class AdventureDataManager:
 
         sort_by = sorting_command.get("sort_by", "title")
         direction = sorting_command.get("direction", "asc")
-
-        stmt = db.select(Adventure)
+        if target_language is None:
+            stmt = db.select(Adventure)
+        else:
+            stmt = db.select(Adventure).where(Adventure.language==target_language)
         if sort_by == "title":
             if direction == "asc":
                 stmt = stmt.order_by(Adventure.title.asc())
@@ -164,7 +168,7 @@ class AdventureDataManager:
 
 
     @staticmethod
-    def get_all_student_adventures(student_id: int, sorting_command: dict|None=None) -> list[dict] | None:
+    def get_all_student_adventures(student_id: int, sorting_command: dict|None=None) -> tuple[list[dict] | None, str]:
         """
         returns a list of all adventures for the active Student
         :return:
@@ -191,7 +195,7 @@ class AdventureDataManager:
 
         all_adventures = db.session.execute(stmt).all()
 
-        #serializing the data of the 2 tables combined:
+        # serializing the data of the 2 tables combined:
         # One important consideration: duplicate keys
         # When both dictionaries contain the same key, the value from the last dictionary takes precedence.
         # i.e. in this case student_adventure
@@ -208,15 +212,18 @@ class AdventureDataManager:
                 Adventure.adventure_id == Scene.adventure_id).where(Adventure.adventure_id == a_serialized_adventure.get("adventure_id", -1))
             scenes = db.session.execute(stmt).scalars().all()
             if len(scenes) < 1:
-                return None
+                return None, "No scenes found for this adventure. An adventure must have at least 1 scene"
             a_serialized_adventure["scenes"] = [scene.serialize() for scene in scenes]
             all_adventures.append(a_serialized_adventure)
-        return all_adventures
+        if len(all_adventures) == 0:
+            return all_adventures, "No adventures stored in database."
+        return all_adventures, "OK"
 
     @staticmethod
     def get_all_adventures_for_student(student_id: int, sorting_command: dict|None=None) -> list[dict] | None:
         """
-        returns a list of all adventures for the active Student
+        Returns a list of all adventures for the student matching the student_id that matches the target language the student
+        wants to learn
         :return:
         """
         if sorting_command is None:
@@ -225,9 +232,18 @@ class AdventureDataManager:
         sort_by = sorting_command.get("sort_by", "title")
         direction = sorting_command.get("direction", "asc")
 
-        stmt = (db.select(Adventure)
+        language, reason = StudentDataManager.get_student_language(student_id)
+        if language is None:
+            return None
+        stmt = (db.select(Adventure, Student_Adventure)
                 .join(Student_Adventure, Student_Adventure.adventure_id==Adventure.adventure_id)
-                .where(Student_Adventure.student_id==student_id))
+                .where(
+                    and_(
+                        Student_Adventure.student_id==student_id,
+                        Adventure.language==language
+                    )
+                )
+        )
         if sort_by == "title":
             if direction == "asc":
                 stmt = stmt.order_by(Adventure.title.asc())
@@ -450,6 +466,13 @@ class AdventureDataManager:
 
         if not sdm.student_is_active(student_id):
             return None, "Student is not active"
+
+        student_language, reason = sdm.get_student_language(student_id)
+        if student_language is None:
+            return None, f"Student did not set a language to learn in the profile. Reason: {reason}"
+
+        if adventure.get("language") != student_language:
+            return None, f"The language of the adventure does not match the language the student wants to learn. Reason: {reason}"
 
         # check if the student has already reserved this adventure
         if AdventureDataManager.student_adventure_exists(adventure_id, student_id):
@@ -871,6 +894,85 @@ class AdventureDataManager:
 
         return student_adventure, "OK"
 
+
+    @staticmethod
+    def delete_student_adventures(student_id:int)-> tuple[list|None, str]:
+        """
+        Delete all the data related for this student, meaning that calling this function the following
+        transaction is made:
+        - deletion of all the related adventures the student had reserved in Student_Adventure table
+        - deletion of all the sessions per adventure the student has stored in Sessions table
+        - deletion of all the messages per sessions.
+
+        As this is quite some stuff to delete and something can go wrong, before commitment of the
+        new final state where all of the above entries are deleted, we'll flush first before we
+        delete a student_adventure entry.
+
+        Algorithm
+        1. get a list with all the reserved student_adventures from the Student_Adventure table
+        2. for each student_adventure within the list of student_adventures do the following:
+            a. get a list with the available sessions for this student
+            b. Per session within the list of available sessions:
+                I. delete the session using delete_session_data which in itself delete all the
+                    relevant messages for this session. Do not commit yet.
+            c. delete this specific student_adventure from the Student_Adventure table
+        3. commit the whole transaction.
+
+        :param student_id:
+        :return:
+        """
+        from src.play.data_manager import SessionDataManager as sesdm
+        # 1. Get a list with all the reserved student_adventures
+        student_adventures, reason = AdventureDataManager.get_all_student_adventures(student_id)
+        if student_adventures is None:
+            return None, f"Error, could not fetch reserved adventures for this student due to {reason}"
+
+        deleted_student_adventures = []
+
+        # 2. For each student_adventure from the list, get the sessions and delete them.
+        for student_adventure in student_adventures:
+            #2a. get the sessions for this specific student_adventure reservation
+            created_sessions, reason = sesdm.get_sessions_data(student_id)
+            if created_sessions is None:
+                return None, f"Error, could not fetch sessions for this student due to {reason}"
+            # 2b. Per session, delete the available messages and delete this session
+            for session in created_sessions:
+                session_id = session.session_id
+                if session_id is None:
+                    return None, f"Error, session is stored without a session_id"
+                try:
+                    # Call on delete_session_data that deletes the current session together with
+                    # all the messages for this session. No commitment for the deletion is made.
+                    deleted_session, reason = sesdm.delete_session_data(session_id, False)
+                    if deleted_session is None:
+                        db.session.rollback()
+                        return None, f"Error, failed to delete session {session_id}. Reason: {reason}."
+                except OperationalError as e:
+                    logging.error(
+                        f"Fatal error while deleting session {session_id} from database")
+                    db.session.rollback()
+                    return None, f"Fatal error while deleting adventure {session_id} from database"
+
+            # Now that all the sessions are deleted
+            stmt = db.select(Student_Adventure).where(
+                and_(
+                    Student_Adventure.student_id == student_id,
+            Student_Adventure.adventure_id == student_adventure["adventure_id"]
+                )
+            )
+            student_adventures_to_delete = db.session.execute(stmt).scalars().one_or_none()
+            if student_adventures_to_delete is None:
+                return None, "Adventure not found"
+            db.session.delete(student_adventures_to_delete)
+            db.session.flush()
+            deleted_student_adventures.append(student_adventures_to_delete)
+        try:
+            db.session.commit()
+        except Exception as e:
+            db.session.rollback()
+            return None, f"We almost made it. Needed to rollback the deletion of all data stored for this student. Reason: {e}"
+
+        return deleted_student_adventures, "OK"
 
 # =========================================================================
 # -------------------------------------------------------------------------

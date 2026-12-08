@@ -8,11 +8,7 @@ of these requests by using the partners models and movie_data_fetcher.
 
 import logging
 from src.errors import StudentStorageError
-from sqlalchemy import func, or_
-from sqlalchemy.exc import IntegrityError, OperationalError
-
-import re
-from src.models import db, Adventure, Student, Student_Adventure
+from src.models import db, Student
 
 
 logging.basicConfig(
@@ -138,6 +134,22 @@ class StudentDataManager:
                 if Student.student_id == received_student_data.student_id:
                     return True
         return False
+    @staticmethod
+    def get_student_language(student_id:int) -> tuple[str|None, str]:
+        """
+        Fetches for this specific student the language he/she wants to learn. Returns None if the student is not found or
+        if the language is not set.
+        :param student_id:
+        :return:
+        """
+        student = StudentDataManager.get_student(student_id)
+        if student is None:
+            return None, "Student not found"
+
+        if not "target_language" in student:
+            return None, "Student language not set"
+
+        return student["target_language"], "OK"
 
     @staticmethod
     def add_student(registration_info: dict) -> Student | None:
@@ -209,7 +221,7 @@ class StudentDataManager:
         logging.info(f"Request received to delete user with student ID: {student_id_to_delete}")
 
         try:
-            stmt = db.select(Student).where(Student.student_id == student_id_to_delete)
+        stmt = db.select(Student).where(Student.student_id == student_id_to_delete)
             student_to_delete = db.session.execute(stmt).scalars().one_or_none()
             if student_to_delete is None:
                 return None, f"No Student found with the provided Student ID: {student_id_to_delete}"
@@ -225,32 +237,32 @@ class StudentDataManager:
             return None, "Error while deleting Student and associated movies. Rollback executed"
 
     @staticmethod
-    def update_student(student_id: int, updated_info: dict) -> Student | None:
+    def update_student(student_id: int, updated_info: dict) -> tuple[Student | None, str]:
         """
         Update the Student_name of the Student object that has the provided Student_id
         :param Student_id:
         :param new_Student_name:
         :return:
         """
-        if not isinstance(student_id, int):
-            return None
-        if not isinstance(updated_info, dict):
-            return None
+
         stmt = db.select(Student).where(Student.student_id == student_id)
         student_to_update = db.session.execute(stmt).scalars().all()
         if len(student_to_update) != 1:
-            return None
-
-        student_to_update[0].first_name = updated_info.get("first_name", "")
-        student_to_update[1].last_name = updated_info.get("last_name", "")
-        student_to_update[2].target_language = updated_info.get("target_language", "")
-        student_to_update[3].original_language = updated_info.get("original_language", "")
-        student_to_update[4].age = updated_info.get("age", "")
-        student_to_update[5].gender = updated_info.get("gender", "")
-        student_to_update[6].occupation = updated_info.get("occupation", "")
-        student_to_update[7].current_level = updated_info.get("current_level", "")
-        db.session.commit()
-        return student_to_update
+            return None, f"The number of encountered students with student_id {student_id} is not 1"
+        try:
+            student_to_update[0].first_name = updated_info.get("first_name", student_to_update[0].first_name)
+            student_to_update[0].last_name = updated_info.get("last_name", student_to_update[0].last_name)
+            student_to_update[0].target_language = updated_info.get("target_language", student_to_update[0].target_language)
+            student_to_update[0].original_language = updated_info.get("original_language", student_to_update[0].original_language)
+            student_to_update[0].age = updated_info.get("age", student_to_update[0].age)
+            student_to_update[0].gender = updated_info.get("gender", student_to_update[0].gender)
+            student_to_update[0].occupation = updated_info.get("occupation", student_to_update[0].occupation)
+            student_to_update[0].current_level = updated_info.get("current_level", student_to_update[0].current_level)
+            db.session.commit()
+        except Exception as e:
+            db.session.rollback()
+            return None, f"Error while updating Student: {e}"
+        return student_to_update, "OK"
 
     @staticmethod
     def make_admin(email: str) -> bool:

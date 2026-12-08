@@ -34,7 +34,12 @@ def all_adventures():
         return jsonify({"id": -1,
                         "message": "User not active."
                         }), 404
-    all_the_adventures = dm.get_all_adventures()
+    target_language, reason = dm.get_student_language(current_user.student_id)
+    if target_language is None:
+        return jsonify({"id": -1,
+                        "message": "Target language for the student is not set"
+                        }), 404
+    all_the_adventures = dm.get_all_adventures(target_language)
     print("====================================================================")
     print("Answer to the api call for /api/play_scene/<int:adventure_id>/<int:scene_id>:")
     print(json.dumps(all_the_adventures, indent=4))
@@ -45,7 +50,8 @@ def all_adventures():
 @login_required
 def all_student_adventures():
     """
-    Fetches all the full adventure data for all the adventures that are registered to this student. This includes
+    Fetches all the full adventure data for all the adventures that are registered to this
+    student and that matches the target language the student wants to learn. This includes
     some of the session data. The expected fields are:
     {
         "adventure_id": 1,
@@ -585,9 +591,9 @@ def learning_journey():
     if not current_user.is_authenticated or not current_user.is_active:
         return jsonify({"message" : "User not authenticated or active"})
 
-    student_adventures = dm.get_all_student_adventures(student_id=current_user.student_id)
+    student_adventures, reason = dm.get_all_student_adventures(student_id=current_user.student_id)
     if not student_adventures:
-        return jsonify({"message": "No adventures found"}), 500
+        return jsonify({"message": f"No adventures found. Reason: {reason}"}), 500
     adventures_data = []
     for adventure in student_adventures:
         if not "adventure_id" in adventure:

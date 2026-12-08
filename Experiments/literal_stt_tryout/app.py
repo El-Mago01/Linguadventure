@@ -1,5 +1,6 @@
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -11,7 +12,7 @@ from flask import Flask, jsonify, render_template, request, send_from_directory
 
 from dotenv import load_dotenv
 
-from transcription import OpenAITranscriber
+from transcription import LocalWhisperTranscriber
 from languages import LANGUAGE_CATALOG
 from audio_pipeline import AudioTurnComparator
 
@@ -26,6 +27,52 @@ def _is_valid_session_id(session_id):
 def _is_valid_evaluation(value):
     if not isinstance(value, dict):
         return False
+    if value.get("schema_version") == 2:
+        return _is_valid_evaluation_v2(value)
+    return _is_valid_legacy_evaluation(value)
+
+
+def _is_valid_evaluation_v2(value):
+    pipeline_names = {
+        "browser_transcript_chain",
+        "local_whisper_chain",
+        "audio_transcript_chain",
+        "direct_native",
+    }
+    dimensions = {
+        "relevance",
+        "persona_consistency",
+        "voice_naturalness",
+        "mistake_tolerance",
+    }
+    ratings = value.get("ratings")
+    if (
+        not isinstance(ratings, dict)
+        or not ratings
+        or not set(ratings).issubset(pipeline_names)
+    ):
+        return False
+    for pipeline in ratings.values():
+        if not isinstance(pipeline, dict) or set(pipeline) != dimensions:
+            return False
+        if any(
+            type(rating) is not int or not 1 <= rating <= 5
+            for rating in pipeline.values()
+        ):
+            return False
+    flags = value.get("normalization_flags")
+    if not isinstance(flags, dict) or set(flags) != {
+        "browser",
+        "local_whisper",
+        "audio_model",
+    }:
+        return False
+    if any(type(flag) is not bool for flag in flags.values()):
+        return False
+    return isinstance(value.get("notes", ""), str)
+
+
+def _is_valid_legacy_evaluation(value):
     if value.get("branch_order") not in (
         {"A": "chained", "B": "native"},
         {"A": "native", "B": "chained"},
@@ -49,13 +96,103 @@ def _is_valid_evaluation(value):
     return isinstance(value.get("notes", ""), str)
 
 
+def _provider_result(transcription, elapsed_ms=0):
+    if isinstance(transcription, str):
+        return {
+            "status": "ok",
+            "transcript": transcription,
+            "latency_ms": elapsed_ms,
+        }
+
+    latency = transcription.get("latency_ms", elapsed_ms)
+    if isinstance(latency, dict):
+        latency = latency.get("total", elapsed_ms)
+    provider = {
+        "status": transcription.get("status", "error"),
+        "latency_ms": latency,
+    }
+    if transcription.get("model"):
+        provider["model"] = transcription["model"]
+    if provider["status"] == "ok":
+        provider["transcript"] = transcription.get("text", "")
+    else:
+        provider["message"] = transcription.get(
+            "message", "Local Whisper transcription failed"
+        )
+    return provider
+
+
+def _is_valid_client_timing(value):
+    if not isinstance(value, dict) or set(value) != {
+        "schema_version",
+        "fetch_to_headers_ms",
+        "payload_decode_ms",
+    }:
+        return False
+    if value["schema_version"] != 1 or type(value["schema_version"]) is not int:
+        return False
+    for name in ("fetch_to_headers_ms", "payload_decode_ms"):
+        duration = value[name]
+        if (
+            type(duration) not in (int, float)
+            or not math.isfinite(duration)
+            or not 0 <= duration <= 3_600_000
+        ):
+            return False
+    return True
+
+
+def _session_summaries(recordings_root):
+    if not recordings_root.is_dir():
+        return []
+    summaries = []
+    for session_directory in recordings_root.iterdir():
+        if not session_directory.is_dir() or not _is_valid_session_id(
+            session_directory.name
+        ):
+            continue
+        turn_numbers = []
+        metadata_items = []
+        for metadata_path in session_directory.glob("turn-*.json"):
+            match = re.fullmatch(r"turn-([1-9][0-9]*)\.json", metadata_path.name)
+            if not match:
+                continue
+            turn_numbers.append(int(match.group(1)))
+            try:
+                with metadata_path.open(encoding="utf-8") as file:
+                    metadata_items.append(json.load(file))
+            except (OSError, json.JSONDecodeError):
+                continue
+        recorded_at_values = sorted(
+            item["recorded_at"]
+            for item in metadata_items
+            if isinstance(item.get("recorded_at"), str) and item["recorded_at"]
+        )
+        summaries.append({
+            "session_id": session_directory.name,
+            "turn_count": len(metadata_items),
+            "next_turn_number": max(turn_numbers, default=0) + 1,
+            "languages": sorted({
+                item["language"]
+                for item in metadata_items
+                if isinstance(item.get("language"), str) and item["language"]
+            }),
+            "last_recorded_at": recorded_at_values[-1] if recorded_at_values else None,
+        })
+    return sorted(
+        summaries,
+        key=lambda item: (item["last_recorded_at"] or "", item["session_id"]),
+        reverse=True,
+    )
+
+
 def create_app(config=None):
     load_dotenv(Path(__file__).parent / ".env")
     app = Flask(__name__)
     app.config.from_mapping(
         MAX_CONTENT_LENGTH=25 * 1024 * 1024,
         RECORDINGS_ROOT=Path(__file__).parent / "recordings",
-        TRANSCRIBER=OpenAITranscriber(),
+        TRANSCRIBER=LocalWhisperTranscriber(),
         TURN_COMPARATOR=None,
     )
     if config:
@@ -65,7 +202,7 @@ def create_app(config=None):
             transcriber=app.config["TRANSCRIBER"],
             config={
                 "text_model": os.getenv("TEXT_MODEL", "gpt-4.1-mini"),
-                "audio_model": os.getenv("AUDIO_MODEL", "gpt-audio-mini"),
+                "audio_model": os.getenv("AUDIO_MODEL", "gpt-audio-1.5"),
                 "audio_voice": os.getenv("AUDIO_VOICE", "alloy"),
             },
         )
@@ -80,6 +217,7 @@ def create_app(config=None):
 
     @app.post("/api/turns")
     def create_turn():
+        request_started = perf_counter()
         for required_field in (
             "session_id",
             "turn_id",
@@ -150,21 +288,12 @@ def create_app(config=None):
                 comparison = app.config["TURN_COMPARATOR"](
                     audio_path=audio_path,
                     locale=language,
-                    persona_prompt=LANGUAGE_CATALOG[language]["persona_prompt"],
+                    browser_transcript=browser_transcript,
                     artifact_directory=session_directory,
                     artifact_prefix=turn_id,
                 )
-                dedicated = comparison["transcripts"]["dedicated"]
-                provider = {
-                    "status": dedicated["status"],
-                    "latency_ms": dedicated.get("latency_ms", 0),
-                }
-                if dedicated["status"] == "ok":
-                    provider["transcript"] = dedicated["text"]
-                else:
-                    provider["message"] = dedicated.get(
-                        "message", "Dedicated transcription failed"
-                    )
+                local_whisper = comparison["transcripts"]["local_whisper"]
+                provider = _provider_result(local_whisper)
             except Exception as error:
                 comparison = {"status": "error", "message": str(error)}
                 started_at = perf_counter()
@@ -172,7 +301,7 @@ def create_app(config=None):
                     provider_transcript = app.config["TRANSCRIBER"](
                         audio_path, language
                     )
-                    provider = {"status": "ok", "transcript": provider_transcript}
+                    provider = _provider_result(provider_transcript)
                 except Exception as transcription_error:
                     provider = {"status": "error", "message": str(transcription_error)}
                 provider["latency_ms"] = round((perf_counter() - started_at) * 1000)
@@ -180,7 +309,7 @@ def create_app(config=None):
             started_at = perf_counter()
             try:
                 provider_transcript = app.config["TRANSCRIBER"](audio_path, language)
-                provider = {"status": "ok", "transcript": provider_transcript}
+                provider = _provider_result(provider_transcript)
             except Exception as error:
                 provider = {"status": "error", "message": str(error)}
             provider["latency_ms"] = round((perf_counter() - started_at) * 1000)
@@ -200,6 +329,11 @@ def create_app(config=None):
             "browser_utf8_sha256": checksum,
             "recording": f"{session_id}/{turn_id}.{audio_extension}",
             "provider": provider,
+            "timing": {
+                "server_processing_ms": max(
+                    0, round((perf_counter() - request_started) * 1000)
+                )
+            },
         }
         if comparison is not None:
             metadata["comparison"] = comparison
@@ -213,7 +347,8 @@ def create_app(config=None):
         if not _is_valid_session_id(session_id):
             return jsonify(error="Invalid session_id"), 400
         if not re.fullmatch(
-            r"turn-[1-9][0-9]*-(?:normalized|chained|native)\.wav", artifact_name
+            r"turn-[1-9][0-9]*-(?:normalized|chained|native|browser-transcript-chain|local-whisper-chain|audio-transcript-chain|direct-native)\.wav",
+            artifact_name,
         ):
             return jsonify(error="Artifact not found"), 404
         session_directory = Path(app.config["RECORDINGS_ROOT"]) / session_id
@@ -245,6 +380,39 @@ def create_app(config=None):
         temporary_path.replace(metadata_path)
         return jsonify(evaluation=evaluation)
 
+    @app.put("/api/sessions/<session_id>/turns/<turn_id>/timing")
+    def put_timing(session_id, turn_id):
+        if not _is_valid_session_id(session_id):
+            return jsonify(error="Invalid session_id"), 400
+        if not re.fullmatch(r"turn-[1-9][0-9]*", turn_id):
+            return jsonify(error="Invalid turn_id"), 400
+        timing = request.get_json(silent=True)
+        if not _is_valid_client_timing(timing):
+            return jsonify(error="Invalid timing"), 400
+
+        metadata_path = (
+            Path(app.config["RECORDINGS_ROOT"]) / session_id / f"{turn_id}.json"
+        )
+        if not metadata_path.is_file():
+            return jsonify(error="Turn not found"), 404
+        client_timing = {
+            "schema_version": 1,
+            "fetch_to_headers_ms": round(timing["fetch_to_headers_ms"]),
+            "payload_decode_ms": round(timing["payload_decode_ms"]),
+        }
+        client_timing["round_trip_to_payload_ms"] = (
+            client_timing["fetch_to_headers_ms"]
+            + client_timing["payload_decode_ms"]
+        )
+        with metadata_path.open(encoding="utf-8") as file:
+            metadata = json.load(file)
+        metadata.setdefault("timing", {})["client"] = client_timing
+        temporary_path = metadata_path.with_suffix(".json.tmp")
+        with temporary_path.open("w", encoding="utf-8") as file:
+            json.dump(metadata, file, ensure_ascii=False, indent=2)
+        temporary_path.replace(metadata_path)
+        return jsonify(client_timing=client_timing)
+
     @app.delete("/api/sessions/<session_id>")
     def delete_session(session_id):
         if not _is_valid_session_id(session_id):
@@ -255,6 +423,32 @@ def create_app(config=None):
             return jsonify(error="Session not found"), 404
         shutil.rmtree(session_directory)
         return jsonify(deleted=session_id)
+
+    @app.get("/api/sessions")
+    def get_sessions():
+        summaries = _session_summaries(Path(app.config["RECORDINGS_ROOT"]))
+        return jsonify(
+            sessions=summaries,
+            session_count=len(summaries),
+            turn_count=sum(item["turn_count"] for item in summaries),
+        )
+
+    @app.delete("/api/sessions")
+    def delete_all_sessions():
+        recordings_root = Path(app.config["RECORDINGS_ROOT"])
+        deleted = []
+        if recordings_root.is_dir():
+            for session_directory in recordings_root.iterdir():
+                if session_directory.is_dir() and _is_valid_session_id(
+                    session_directory.name
+                ):
+                    shutil.rmtree(session_directory)
+                    deleted.append(session_directory.name)
+        deleted.sort()
+        return jsonify(
+            deleted_sessions=deleted,
+            deleted_session_count=len(deleted),
+        )
 
     return app
 

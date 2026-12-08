@@ -60,15 +60,15 @@ async function loadApp() {
     elementFor('#final-transcript');
     elementFor('#provisional-transcript-row');
     elementFor('#language').value = 'pt-PT';
-    elementFor('#test-case').value = 'grammar_error';
+    elementFor('#test-case').value = 'correct_baseline';
     elementFor('#language-catalog').textContent = JSON.stringify({
         'pt-PT': {
-            persona_prompt: 'Olá! Voltaste.',
-            test_cases: { grammar_error: 'Eu foi ao café ontem.' },
+            persona_greeting: 'Olá! Como posso ajudar?',
+            test_cases: { correct_baseline: 'Onde fica a estação?' },
         },
         'de-DE': {
-            persona_prompt: 'Hallo! Du bist zurück.',
-            test_cases: { grammar_error: 'Ich gehen gestern ins Café.' },
+            persona_greeting: 'Hallo! Wie kann ich helfen?',
+            test_cases: { correct_baseline: 'Wo ist das Hotel?' },
         },
     });
 
@@ -151,19 +151,19 @@ async function loadApp() {
 }
 
 
-test('changing locale updates the persona and stress-case prompts from the catalog', async () => {
+test('changing locale updates the neutral greeting and test phrase from the catalog', async () => {
     const { elements } = await loadApp();
 
-    assert.equal(elements.get('#character-prompt').textContent, '“Olá! Voltaste.”');
-    assert.equal(elements.get('#test-case-reference').textContent, 'Eu foi ao café ontem.');
-    assert.equal(elements.get('#manual-reference').value, 'Eu foi ao café ontem.');
+    assert.equal(elements.get('#character-prompt').textContent, '“Olá! Como posso ajudar?”');
+    assert.equal(elements.get('#test-case-reference').textContent, 'Onde fica a estação?');
+    assert.equal(elements.get('#manual-reference').value, 'Onde fica a estação?');
 
     elements.get('#language').value = 'de-DE';
     await elements.get('#language').change();
 
-    assert.equal(elements.get('#character-prompt').textContent, '“Hallo! Du bist zurück.”');
-    assert.equal(elements.get('#test-case-reference').textContent, 'Ich gehen gestern ins Café.');
-    assert.equal(elements.get('#manual-reference').value, 'Ich gehen gestern ins Café.');
+    assert.equal(elements.get('#character-prompt').textContent, '“Hallo! Wie kann ich helfen?”');
+    assert.equal(elements.get('#test-case-reference').textContent, 'Wo ist das Hotel?');
+    assert.equal(elements.get('#manual-reference').value, 'Wo ist das Hotel?');
 });
 
 
