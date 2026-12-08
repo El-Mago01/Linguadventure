@@ -98,6 +98,8 @@ def test_scene_completion_returns_evaluated_words_and_phrases(
             "estimated_CEFR_level": "A1",
             "used_words": used_words,
             "used_phrases": used_phrases,
+            "areas_to_improve": "Use the polite form;Add por favor",
+            "missing_to_next_level": "Practice complete polite requests.",
         },
     }
 
@@ -125,5 +127,11 @@ def test_scene_completion_returns_evaluated_words_and_phrases(
 
     assert response.status_code == 200
     feedback = response.get_json()["feedback"]
+    assert feedback["estimated_CEFR_level"] == "A1"
     assert feedback["words_used"] == expected_words
     assert feedback["phrases_well"] == expected_phrases
+    assert feedback["phrases_to_improve"] == [
+        "Use the polite form",
+        "Add por favor",
+    ]
+    assert feedback["practice_next"] == "Practice complete polite requests."

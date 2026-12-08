@@ -424,10 +424,11 @@ def receive_chat(adventure_id:int, scene_id:int):
     next_scene_unlocked = state.get("next_scene_unlocked", False)
     scene_completed = state.get("scene_completed", False)
     phrases_successfully_used = []
-    phrases_to_improve = ["Eu quero → Eu queria"]
+    phrases_to_improve = []
     grammar_tips = []
     words_unlocked = []
     words_successfully_used = "-"
+    practice_next = ""
     goal_achieved = state.get("goal_achieved", False)
 
     if "session_evaluation" in state:
@@ -443,12 +444,14 @@ def receive_chat(adventure_id:int, scene_id:int):
         if "used_phrases" in state["session_evaluation"]:
             phrases_successfully_used = state["session_evaluation"]["used_phrases"] or ""
             phrases_successfully_used = phrases_successfully_used.split(";") if phrases_successfully_used else []
-        if "phrases_to_improve" in state["session_evaluation"]:
-            phrases_to_improve = state["session_evaluation"]["phrases_to_improve"]
-            phrases_to_improve = phrases_to_improve.split(";")
+        if "areas_to_improve" in state["session_evaluation"]:
+            phrases_to_improve = state["session_evaluation"]["areas_to_improve"] or ""
+            phrases_to_improve = phrases_to_improve.split(";") if phrases_to_improve else []
         if "grammar_tips" in state["session_evaluation"]:
             grammar_tips = state["session_evaluation"]["grammar_tips"]
             grammar_tips = grammar_tips.split(";")
+        if "missing_to_next_level" in state["session_evaluation"]:
+            practice_next = state["session_evaluation"]["missing_to_next_level"] or ""
 
     answer = {
         # "state": state,
@@ -465,12 +468,12 @@ def receive_chat(adventure_id:int, scene_id:int):
         "feedback": {
             "summary": session_achievement,
             "goal_achieved": goal_achieved,
-            "estimated_level": estimated_level,
+            "estimated_CEFR_level": estimated_level,
             "words_used": words_successfully_used,
             "phrases_well": phrases_successfully_used,
             "phrases_to_improve": phrases_to_improve,
             "grammar_tips": grammar_tips,
-            "practice_next": "Practice polite ordering."
+            "practice_next": practice_next
         },
         "next_scene_id": next_scene_id,
         "next_scene_unlocked": next_scene_unlocked,

@@ -1,11 +1,8 @@
 def calculate_progress_percent(status_code_str: str):
-    denominator = 0
-    status_code = int(status_code_str)
-    for index in range(len(status_code_str)):
-        denominator += status_code % 10
-        status_code = status_code // 10
-    divisor = 2 * len(status_code_str)
-    return denominator / divisor
+    if not status_code_str:
+        return 0.0
+    completed_scenes = status_code_str.count("2")
+    return completed_scenes / len(status_code_str) * 100
 
 
 def field_check(a_dict, key_list:list[tuple]) -> tuple[bool, str]:
