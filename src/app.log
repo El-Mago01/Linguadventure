@@ -12168,3 +12168,23 @@
 08-Dec-26 18:26:53 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 18:26:53] "GET /play_scene/3/7 HTTP/1.1" 200 -
 08-Dec-26 18:26:53 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 18:26:53] "GET /api/play_scene/3/7 HTTP/1.1" 200 -
 08-Dec-26 18:26:53 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 18:26:53] "[36mGET /static/images/personas/65a6b9cd023d49668577b202dd2a5128.jpg HTTP/1.1[0m" 304 -
+08-Dec-26 18:53:01 - werkzeug - INFO -  * Detected change in '/home/mago/My_Code/AI_Engineering_Project/Linguadventure/src/unit_test/test_session_feedback.py', reloading
+08-Dec-26 18:53:02 - werkzeug - INFO -  * Restarting with stat
+08-Dec-26 18:53:04 - root - INFO - User with martin.gorren@gmail.com has been promoted to admin
+08-Dec-26 18:53:04 - werkzeug - WARNING -  * Debugger is active!
+08-Dec-26 18:53:04 - werkzeug - INFO -  * Debugger PIN: 106-009-895
+08-Dec-26 18:53:26 - werkzeug - INFO -  * Detected change in '/home/mago/My_Code/AI_Engineering_Project/Linguadventure/src/adventures/data_manager.py', reloading
+08-Dec-26 18:53:27 - werkzeug - INFO -  * Restarting with stat
+08-Dec-26 18:53:28 - root - INFO - User with martin.gorren@gmail.com has been promoted to admin
+08-Dec-26 18:53:28 - werkzeug - WARNING -  * Debugger is active!
+08-Dec-26 18:53:28 - werkzeug - INFO -  * Debugger PIN: 106-009-895
+08-Dec-26 18:54:03 - werkzeug - INFO -  * Detected change in '/home/mago/My_Code/AI_Engineering_Project/Linguadventure/src/unit_test/test_adventure_progress.py', reloading
+08-Dec-26 18:54:04 - werkzeug - INFO -  * Restarting with stat
+08-Dec-26 18:54:05 - root - INFO - User with martin.gorren@gmail.com has been promoted to admin
+08-Dec-26 18:54:05 - werkzeug - WARNING -  * Debugger is active!
+08-Dec-26 18:54:05 - werkzeug - INFO -  * Debugger PIN: 106-009-895
+08-Dec-26 18:54:18 - werkzeug - INFO -  * Detected change in '/home/mago/My_Code/AI_Engineering_Project/Linguadventure/src/adventures/data_manager.py', reloading
+08-Dec-26 18:54:18 - werkzeug - INFO -  * Restarting with stat
+08-Dec-26 18:54:20 - root - INFO - User with martin.gorren@gmail.com has been promoted to admin
+08-Dec-26 18:54:20 - werkzeug - WARNING -  * Debugger is active!
+08-Dec-26 18:54:20 - werkzeug - INFO -  * Debugger PIN: 106-009-895

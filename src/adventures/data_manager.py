@@ -613,9 +613,20 @@ class AdventureDataManager:
                 return None, "Wrongly stored scenes object. A scene within the scenes list must be a dictionary"
             if scenes[index].get("scene_id", -1) == current_scene_id:
                 status_code = status_code[:index] + '2' + status_code[index+1:]
-                if index < len(scenes) - 1:
+                if index < len(scenes) - 1 and status_code[index + 1] == "0":
                     status_code = status_code[:index+1] + '1' + status_code[index+2:]
                 student_adventure.status_code = status_code
+                student_adventure.completed_scenes = status_code.count("2")
+                student_adventure.progress_percent = calculate_progress_percent(status_code)
+                available_scene_index = status_code.find("1")
+                if available_scene_index >= 0:
+                    student_adventure.current_scene_id = scenes[available_scene_index]["scene_id"]
+                else:
+                    student_adventure.current_scene_id = current_scene_id
+                if student_adventure.completed_scenes == len(scenes):
+                    student_adventure.status = "completed"
+                else:
+                    student_adventure.status = "ongoing"
         db.session.commit()
         return True, "Status updated. Next scene unlocked"
 
