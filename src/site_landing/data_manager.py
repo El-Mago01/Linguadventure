@@ -221,7 +221,7 @@ class StudentDataManager:
         logging.info(f"Request received to delete user with student ID: {student_id_to_delete}")
 
         try:
-        stmt = db.select(Student).where(Student.student_id == student_id_to_delete)
+            stmt = db.select(Student).where(Student.student_id == student_id_to_delete)
             student_to_delete = db.session.execute(stmt).scalars().one_or_none()
             if student_to_delete is None:
                 return None, f"No Student found with the provided Student ID: {student_id_to_delete}"

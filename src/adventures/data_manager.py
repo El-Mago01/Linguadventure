@@ -70,6 +70,7 @@ class AdventureDataManager:
                 level = adventure.get("level",""),
                 setting = adventure.get("setting",""),
                 description = adventure.get("description", ""),
+                intro = adventure.get("intro", ""),
                 objectives = adventure.get("objectives",""),
                 story_outline = adventure.get("storyOutline",""),
                 cliff_hanger = adventure.get("cliffhanger",""),

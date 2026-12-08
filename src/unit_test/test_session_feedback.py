@@ -1,0 +1,129 @@
+from types import SimpleNamespace
+from unittest.mock import patch
+
+import pytest
+from flask import Flask
+from langchain_core.messages import AIMessage, HumanMessage
+
+from src.models import Session, db
+from src.play.data_manager import SessionDataManager
+
+
+def test_store_session_data_preserves_evaluated_words_and_phrases():
+    app = Flask(__name__)
+    app.config.update(
+        SQLALCHEMY_DATABASE_URI="sqlite://",
+        TESTING=True,
+    )
+    db.init_app(app)
+
+    with app.app_context():
+        db.create_all()
+        session_data = {
+            "messages": [
+                AIMessage(content="Scene introduction"),
+                HumanMessage(content="Onde fica a estação?"),
+                AIMessage(content="A estação fica perto daqui."),
+            ],
+            "corrections": [
+                AIMessage(content=""),
+                AIMessage(content=""),
+                AIMessage(content="Onde fica a estação?"),
+            ],
+            "session_evaluation": {
+                "session_achievement": "Asked for directions.",
+                "estimated_CEFR_level": "A1",
+                "used_words": "estação;perto",
+                "used_phrases": "Onde fica a estação?",
+                "grammar_tips": "Use onde fica for locations.",
+                "missing_to_next_level": "Use more complete sentences.",
+            },
+            "goal_achieved": True,
+        }
+
+        with patch.object(
+            SessionDataManager,
+            "get_nr_of_sessions_for_scene",
+            return_value=0,
+        ):
+            stored_session, reason = SessionDataManager.store_session_data(
+                adventure_id=1,
+                scene_id=1,
+                student_id=1,
+                session_data=session_data,
+            )
+
+        assert reason == "OK"
+        persisted_session = db.session.get(Session, stored_session.session_id)
+        assert persisted_session.used_words == "estação;perto"
+        assert persisted_session.used_phrases == "Onde fica a estação?"
+
+        db.session.remove()
+        db.drop_all()
+
+
+@pytest.mark.parametrize(
+    ("used_words", "used_phrases", "expected_words", "expected_phrases"),
+    [
+        (
+            "estação;perto",
+            "Onde fica a estação?;A estação fica perto?",
+            ["estação", "perto"],
+            ["Onde fica a estação?", "A estação fica perto?"],
+        ),
+        (None, None, [], []),
+    ],
+    ids=["evaluated-examples", "no-examples"],
+)
+def test_scene_completion_returns_evaluated_words_and_phrases(
+    used_words,
+    used_phrases,
+    expected_words,
+    expected_phrases,
+):
+    from src.play import routes
+
+    app = Flask(__name__)
+    app.config.update(SECRET_KEY="test-secret", TESTING=True)
+    app.register_blueprint(routes.play)
+    state = {
+        "messages": [SimpleNamespace(content="A estação fica perto daqui.")],
+        "corrections": [SimpleNamespace(content="Onde fica a estação?")],
+        "scene_completed": True,
+        "adventure_completed": False,
+        "next_scene_unlocked": True,
+        "goal_achieved": True,
+        "session_evaluation": {
+            "session_achievement": "Asked for directions.",
+            "estimated_CEFR_level": "A1",
+            "used_words": used_words,
+            "used_phrases": used_phrases,
+        },
+    }
+
+    with (
+        patch.object(
+            routes,
+            "current_user",
+            SimpleNamespace(is_active=True, student_id=1),
+        ),
+        patch.object(routes, "get_persona_reply", return_value=(state, "OK")),
+        patch.object(routes.dm, "scene_is_unlocked", return_value=True),
+        patch.object(
+            routes.dm,
+            "get_all_scenes",
+            return_value=([{"scene_id": 1}], "OK"),
+        ),
+    ):
+        with app.test_client() as client:
+            with client.session_transaction() as flask_session:
+                flask_session["cycle_count"] = 0
+            response = client.put(
+                "/api/play_scene/1/1",
+                json={"message": "Onde fica a estação?"},
+            )
+
+    assert response.status_code == 200
+    feedback = response.get_json()["feedback"]
+    assert feedback["words_used"] == expected_words
+    assert feedback["phrases_well"] == expected_phrases
