@@ -148,6 +148,7 @@ class Adventure(db.Model):
         adventure["level"] = self.level
         adventure["setting"] = self.setting
         adventure["description"] = self.description
+        adventure["intro"] = self.intro
         adventure["minutes"] = self.minutes
         adventure["objectives"] = self.objectives
         adventure["story_outline"] = self.story_outline

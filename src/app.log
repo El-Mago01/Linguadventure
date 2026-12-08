@@ -12111,3 +12111,60 @@
 08-Dec-26 16:26:05 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 16:26:05] "[36mGET /static/images/adventures/969a9fe472654f81aac636cf4013e726.jpg HTTP/1.1[0m" 304 -
 08-Dec-26 16:27:34 - werkzeug - INFO -  * Detected change in '/home/mago/My_Code/AI_Engineering_Project/Linguadventure/src/site_landing/data_manager.py', reloading
 08-Dec-26 16:27:36 - werkzeug - INFO -  * Restarting with stat
+08-Dec-26 18:06:43 - root - INFO - User with martin.gorren@gmail.com has been promoted to admin
+08-Dec-26 18:06:43 - werkzeug - INFO - [31m[1mWARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.[0m
+ * Running on all addresses (0.0.0.0)
+ * Running on http://127.0.0.1:5000
+ * Running on http://192.168.1.203:5000
+08-Dec-26 18:06:43 - werkzeug - INFO - [33mPress CTRL+C to quit[0m
+08-Dec-26 18:06:43 - werkzeug - INFO -  * Restarting with stat
+08-Dec-26 18:06:44 - root - INFO - User with martin.gorren@gmail.com has been promoted to admin
+08-Dec-26 18:06:44 - werkzeug - WARNING -  * Debugger is active!
+08-Dec-26 18:06:44 - werkzeug - INFO -  * Debugger PIN: 106-009-895
+08-Dec-26 18:06:54 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 18:06:54] "GET /start_adventure/3 HTTP/1.1" 200 -
+08-Dec-26 18:06:54 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 18:06:54] "[36mGET /static/images/adventures/969a9fe472654f81aac636cf4013e726.jpg HTTP/1.1[0m" 304 -
+08-Dec-26 18:06:57 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 18:06:57] "GET /play_scene/3/7 HTTP/1.1" 200 -
+08-Dec-26 18:06:57 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 18:06:57] "GET /api/play_scene/3/7 HTTP/1.1" 200 -
+08-Dec-26 18:06:57 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 18:06:57] "[36mGET /static/images/personas/65a6b9cd023d49668577b202dd2a5128.jpg HTTP/1.1[0m" 304 -
+08-Dec-26 18:07:05 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+08-Dec-26 18:07:06 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+08-Dec-26 18:07:07 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+08-Dec-26 18:07:08 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 18:07:08] "PUT /api/play_scene/3/7 HTTP/1.1" 200 -
+08-Dec-26 18:07:27 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+08-Dec-26 18:07:28 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+08-Dec-26 18:07:29 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+08-Dec-26 18:07:32 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+08-Dec-26 18:07:32 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 18:07:32] "PUT /api/play_scene/3/7 HTTP/1.1" 200 -
+08-Dec-26 18:12:50 - werkzeug - INFO -  * Detected change in '/home/mago/My_Code/AI_Engineering_Project/Linguadventure/src/play/data_manager.py', reloading
+08-Dec-26 18:12:50 - werkzeug - INFO -  * Restarting with stat
+08-Dec-26 18:12:52 - root - INFO - User with martin.gorren@gmail.com has been promoted to admin
+08-Dec-26 18:12:52 - werkzeug - WARNING -  * Debugger is active!
+08-Dec-26 18:12:52 - werkzeug - INFO -  * Debugger PIN: 106-009-895
+08-Dec-26 18:13:49 - werkzeug - INFO -  * Detected change in '/home/mago/My_Code/AI_Engineering_Project/Linguadventure/src/unit_test/test_session_feedback.py', reloading
+08-Dec-26 18:13:50 - werkzeug - INFO -  * Restarting with stat
+08-Dec-26 18:13:51 - root - INFO - User with martin.gorren@gmail.com has been promoted to admin
+08-Dec-26 18:13:51 - werkzeug - WARNING -  * Debugger is active!
+08-Dec-26 18:13:51 - werkzeug - INFO -  * Debugger PIN: 106-009-895
+08-Dec-26 18:14:02 - werkzeug - INFO -  * Detected change in '/home/mago/My_Code/AI_Engineering_Project/Linguadventure/src/play/routes.py', reloading
+08-Dec-26 18:14:03 - werkzeug - INFO -  * Restarting with stat
+08-Dec-26 18:14:05 - root - INFO - User with martin.gorren@gmail.com has been promoted to admin
+08-Dec-26 18:14:05 - werkzeug - WARNING -  * Debugger is active!
+08-Dec-26 18:14:05 - werkzeug - INFO -  * Debugger PIN: 106-009-895
+08-Dec-26 18:15:34 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 18:15:34] "[33mPOST /api/play_scene/3/7/attempts HTTP/1.1[0m" 404 -
+08-Dec-26 18:15:39 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 18:15:39] "[33mPOST /api/play_scene/3/7/attempts HTTP/1.1[0m" 404 -
+08-Dec-26 18:25:30 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 18:25:30] "[33mPOST /api/play_scene/3/7/attempts HTTP/1.1[0m" 404 -
+08-Dec-26 18:25:38 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 18:25:38] "GET /play_scene/3/7 HTTP/1.1" 200 -
+08-Dec-26 18:25:38 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 18:25:38] "GET /api/play_scene/3/7 HTTP/1.1" 200 -
+08-Dec-26 18:25:38 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 18:25:38] "[36mGET /static/images/personas/65a6b9cd023d49668577b202dd2a5128.jpg HTTP/1.1[0m" 304 -
+08-Dec-26 18:25:48 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+08-Dec-26 18:25:49 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+08-Dec-26 18:25:51 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+08-Dec-26 18:25:51 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 18:25:51] "PUT /api/play_scene/3/7 HTTP/1.1" 200 -
+08-Dec-26 18:26:32 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+08-Dec-26 18:26:33 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+08-Dec-26 18:26:35 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+08-Dec-26 18:26:38 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+08-Dec-26 18:26:38 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 18:26:38] "PUT /api/play_scene/3/7 HTTP/1.1" 200 -
+08-Dec-26 18:26:53 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 18:26:53] "GET /play_scene/3/7 HTTP/1.1" 200 -
+08-Dec-26 18:26:53 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 18:26:53] "GET /api/play_scene/3/7 HTTP/1.1" 200 -
+08-Dec-26 18:26:53 - werkzeug - INFO - 127.0.0.1 - - [08/Dec/2026 18:26:53] "[36mGET /static/images/personas/65a6b9cd023d49668577b202dd2a5128.jpg HTTP/1.1[0m" 304 -

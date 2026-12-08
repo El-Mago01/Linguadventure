@@ -148,8 +148,8 @@ class SessionDataManager:
         if not correction or not student_message or not persona_message:
             return None, "Can not store session due to data inconsistency"
         session_achievement = session_data.get("session_evaluation").get("session_achievement", "")
-        used_words = session_data.get("session_evaluation").get("words_successfully_used", "")
-        used_phrases = session_data.get("session_evaluation").get("phrases_successfully_used", "")
+        used_words = session_data.get("session_evaluation").get("used_words", "")
+        used_phrases = session_data.get("session_evaluation").get("used_phrases", "")
         grammar_tips = session_data.get("session_evaluation").get("grammar_tips", "")
         improve_next = session_data.get("session_evaluation").get("missing_to_next_level", "")
         estimated_CEFR_level = session_data.get("session_evaluation").get("estimated_CEFR_level", "")

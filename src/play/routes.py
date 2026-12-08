@@ -435,14 +435,14 @@ def receive_chat(adventure_id:int, scene_id:int):
             estimated_level = state["session_evaluation"]["estimated_CEFR_level"]
         if "session_achievement" in state["session_evaluation"]:
             session_achievement = state["session_evaluation"]["session_achievement"]
-        if "words_successfully_used" in state["session_evaluation"]:
-            words_successfully_used = state["session_evaluation"]["words_successfully_used"]
-            words_successfully_used = words_successfully_used.split(";")
+        if "used_words" in state["session_evaluation"]:
+            words_successfully_used = state["session_evaluation"]["used_words"] or ""
+            words_successfully_used = words_successfully_used.split(";") if words_successfully_used else []
         if "words_unlocked" in state["session_evaluation"]:
             words_unlocked = state["session_evaluation"]["words_unlocked"]
-        if "phrases_successfully_used" in state["session_evaluation"]:
-            phrases_successfully_used = state["session_evaluation"]["phrases_successfully_used"]
-            phrases_successfully_used = phrases_successfully_used.split(";")
+        if "used_phrases" in state["session_evaluation"]:
+            phrases_successfully_used = state["session_evaluation"]["used_phrases"] or ""
+            phrases_successfully_used = phrases_successfully_used.split(";") if phrases_successfully_used else []
         if "phrases_to_improve" in state["session_evaluation"]:
             phrases_to_improve = state["session_evaluation"]["phrases_to_improve"]
             phrases_to_improve = phrases_to_improve.split(";")
