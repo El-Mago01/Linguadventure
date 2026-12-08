@@ -10,12 +10,13 @@ import logging
 import os
 from typing import Any
 
-from sqlalchemy.exc import IntegrityError, OperationalError
+from flask import current_app
+from sqlalchemy.exc import IntegrityError, OperationalError, SQLAlchemyError
 
 from site_landing.data_manager import StudentDataManager
 from src.site_landing.data_manager import StudentDataManager as sdm
 from sqlalchemy import and_
-from src.adventures.helper_functions import save_as_image
+from src.adventures.helper_functions import delete_saved_image, save_as_image
 from src.support_functions import calculate_progress_percent
 
 from src.models import db, Adventure, Student, Student_Adventure, Persona, Scene
@@ -41,6 +42,58 @@ class AdventureDataManager:
     def __init__(self):
         pass
 
+    @staticmethod
+    def _validate_scene_payloads(scenes: list[dict]) -> tuple[bool, str]:
+        if not isinstance(scenes, list) or not scenes:
+            return False, "An adventure must contain at least one scene"
+
+        scene_ids = set()
+        for index, scene in enumerate(scenes, start=1):
+            if not isinstance(scene, dict):
+                return False, f"Scene {index} is not a valid object"
+            if not scene.get("persona_id"):
+                return False, f"Persona ID not provided for scene {index}"
+            try:
+                int(scene["persona_id"])
+            except (TypeError, ValueError):
+                return False, f"Persona ID is invalid for scene {index}"
+            if not str(scene.get("title", "")).strip():
+                return False, f"No title provided for scene {index}"
+            if not str(scene.get("steps", "")).strip():
+                return False, f"No steps provided for scene {index}"
+
+            scene_id = scene.get("scene_id")
+            if scene_id not in (None, ""):
+                try:
+                    scene_id = int(scene_id)
+                except (TypeError, ValueError):
+                    return False, f"Scene ID is invalid for scene {index}"
+                if scene_id in scene_ids:
+                    return False, f"Scene ID {scene_id} occurs more than once"
+                scene_ids.add(scene_id)
+
+        return True, "OK"
+
+    @staticmethod
+    def _apply_scene_data(scene: Scene, scene_data: dict, scene_order_nr: int) -> None:
+        scene.scene_order_nr = scene_order_nr
+        scene.persona_id = int(scene_data["persona_id"])
+        scene.title = scene_data.get("title", "")
+        scene.situation = scene_data.get("situation", "")
+        scene.goal = scene_data.get("goal", "")
+        scene.steps = scene_data.get("steps", "")
+        scene.location = scene_data.get("location", "")
+        scene.intro = scene_data.get("intro", "")
+        scene.vocabulary = scene_data.get("vocabulary", "")
+        scene.grammar = scene_data.get("grammar", "")
+        scene.must = scene_data.get("must", "")
+        scene.must_not = scene_data.get(
+            "must_not",
+            scene_data.get("mustNot", ""),
+        )
+        scene.exit = scene_data.get("exit", "")
+        scene.ending = scene_data.get("ending", "")
+
 
     # =========================================================================
     # All class definitions related to adventure management
@@ -55,8 +108,14 @@ class AdventureDataManager:
         :return: 
         """
 
-        if len(adventure) == 0:
+        if not isinstance(adventure, dict) or len(adventure) == 0:
             return None, "Error: Invalid adventure details"
+
+        scenes = adventure.get("scenes", [])
+        scenes_are_valid, reason = AdventureDataManager._validate_scene_payloads(scenes)
+        if not scenes_are_valid:
+            db.session.rollback()
+            return None, reason
 
         try:
             if adventure.get("image_url", ""):
@@ -68,6 +127,7 @@ class AdventureDataManager:
                 creator = creator,
                 language = adventure.get("language",""),
                 level = adventure.get("level",""),
+                minutes = adventure.get("minutes"),
                 setting = adventure.get("setting",""),
                 description = adventure.get("description", ""),
                 intro = adventure.get("intro", ""),
@@ -84,43 +144,23 @@ class AdventureDataManager:
         # but the transaction is not permanently committed yet. Commitment follows at
         # db.session.commit
             db.session.flush()
-        except (ValueError, OperationalError) as e:
-            return None, str(e)
-        if not new_adventure.adventure_id:
-            return None, "Adventure ID not generated"
-        count = 0
-        for scene in adventure.get("scenes", []):
-            if not scene.get("persona_id", ""):
-                return (None,
-                    f"Persona ID not provided for scene {count+1} with title: {scene.get('title', 'no title provided')}")
-            if not scene.get("title", ""):
-                return (None,
-                    f"No title provided for scene {count+1}")
-            if not scene.get("steps",""):
-                return (None,
-                        f"No steps provided for scene {count+1}")
-            new_scene = Scene(
-                adventure_id = new_adventure.adventure_id,
-                title = scene.get("title","no title provided"),
-                persona_id = scene.get("persona_id", ""),
-                scene_order_nr = count+1,
-                situation = scene.get("situation", ""),
-                goal = scene.get("goal", ""),
-                steps = scene.get("steps", ""),
-                location = scene.get("location", ""),
-                intro = scene.get("intro", ""),
-                vocabulary = scene.get("vocabulary", ""),
-                grammar = scene.get("grammar", ""),
-                must = scene.get("must", ""),
-                must_not = scene.get("mustNot", ""),
-                exit =scene.get("exit", ""),
-                ending = scene.get("ending", ""),
-            )
-            count += 1
-            db.session.add(new_scene)
-            db.session.flush()
+            if not new_adventure.adventure_id:
+                raise ValueError("Adventure ID not generated")
 
-        db.session.commit()
+            for scene_order_nr, scene_data in enumerate(scenes, start=1):
+                new_scene = Scene(adventure_id=new_adventure.adventure_id)
+                AdventureDataManager._apply_scene_data(
+                    new_scene,
+                    scene_data,
+                    scene_order_nr,
+                )
+                db.session.add(new_scene)
+
+            db.session.commit()
+        except (ValueError, TypeError, SQLAlchemyError) as e:
+            db.session.rollback()
+            return None, str(e)
+
         return (
             new_adventure, f"Adventure {new_adventure.adventure_id}: {new_adventure.title} created successfully!",)
 
@@ -316,56 +356,92 @@ class AdventureDataManager:
 
         try:
             adventure_id = int(adventure_id)
-        except ValueError:
+        except (TypeError, ValueError):
             return None
 
-        if not AdventureDataManager.adventure_exists(adventure_id):
+        if not isinstance(updated_adventure_data, dict):
             return None
-        stmt = db.select(Adventure).where(Adventure.adventure_id == adventure_id)
-        adventure_to_update = db.session.execute(stmt).scalars().one()
-        if adventure_to_update is None:
-            return None
-        if updated_adventure_data.get("image_url", ""):
-            saved_image_link = save_as_image(updated_adventure_data.get("image_url", ""), "Adventures")
-        else:
-            saved_image_link = ""
-        adventure_to_update.title = updated_adventure_data.get("title",adventure_to_update.title)
-        adventure_to_update.creator = updated_adventure_data.get("creator", adventure_to_update.creator)
-        adventure_to_update.language = updated_adventure_data.get("language", adventure_to_update.language)
-        adventure_to_update.minutes = updated_adventure_data.get("minutes", adventure_to_update.minutes)
-        adventure_to_update.description = updated_adventure_data.get("description", adventure_to_update.description)
-        adventure_to_update.intro = updated_adventure_data.get("intro", adventure_to_update.intro)
-        adventure_to_update.objectives = updated_adventure_data.get("objectives", adventure_to_update.objectives)
-        adventure_to_update.story_outline = updated_adventure_data.get("storyOutline", adventure_to_update.story_outline)
-        adventure_to_update.cliff_hanger = updated_adventure_data.get("cliffhanger", adventure_to_update.cliff_hanger)
-        if saved_image_link: # By default, the FE uses an empty image. Not already filled. This might overwrite this image.
-            adventure_to_update.image_url = saved_image_link # If the image is not empty, then you can overwrite the link
 
-        updated_scene_data = updated_adventure_data['scenes']
-        # adventure_to_update.scenes = []
-        if len(updated_scene_data) != len(updated_scene_data):
+        updated_scene_data = updated_adventure_data.get("scenes")
+        scenes_are_valid, _ = AdventureDataManager._validate_scene_payloads(
+            updated_scene_data
+        )
+        if not scenes_are_valid:
+            db.session.rollback()
             return None
-        index=0
-        for scene in updated_adventure_data.get("scenes", []):
-            scene_to_update = AdventureDataManager.get_scene_by_id(scene.get("scene_id", -1))
-            if scene_to_update is None:
+
+        try:
+            stmt = db.select(Adventure).where(Adventure.adventure_id == adventure_id)
+            adventure_to_update = db.session.execute(stmt).scalars().one_or_none()
+            if adventure_to_update is None:
                 return None
-            scene_to_update.scene_order_nr = updated_scene_data[index].get("scene_order_nr", -1)
-            scene_to_update.title = updated_scene_data[index].get("title", "no title")
-            scene_to_update.goal = updated_scene_data[index].get("goal", "no goal defined")
-            scene_to_update.situation = updated_scene_data[index].get("situation", "-")
-            scene_to_update.steps = updated_scene_data[index].get("steps", "-")
-            scene_to_update.location = updated_scene_data[index].get("location", "-")
-            scene_to_update.intro = updated_scene_data[index].get("into", "-")
-            scene_to_update.vocabulary = updated_scene_data[index].get("vocabulary", "-")
-            scene_to_update.grammar = updated_scene_data[index].get("grammar", "-")
-            scene_to_update.must = updated_scene_data[index].get("must", "-")
-            scene_to_update.must_not = updated_scene_data[index].get("must_not", "-")
-            scene_to_update.exit = updated_scene_data[index].get("exit", "-")
-            scene_to_update.ending = updated_scene_data[index].get("ending", "-")
+
+            adventure_fields = {
+                "title": "title",
+                "creator": "creator",
+                "language": "language",
+                "level": "level",
+                "minutes": "minutes",
+                "setting": "setting",
+                "description": "description",
+                "intro": "intro",
+                "objectives": "objectives",
+                "storyOutline": "story_outline",
+                "cliffhanger": "cliff_hanger",
+            }
+            for payload_field, model_field in adventure_fields.items():
+                if payload_field in updated_adventure_data:
+                    setattr(
+                        adventure_to_update,
+                        model_field,
+                        updated_adventure_data[payload_field],
+                    )
+
+            if "image_url" in updated_adventure_data:
+                image_data = updated_adventure_data["image_url"]
+                adventure_to_update.image_url = (
+                    save_as_image(image_data, "Adventures")
+                    if image_data
+                    else ""
+                )
+
+            existing_scenes = db.session.execute(
+                db.select(Scene).where(Scene.adventure_id == adventure_id)
+            ).scalars().all()
+            existing_scenes_by_id = {
+                scene.scene_id: scene for scene in existing_scenes
+            }
+            retained_scene_ids = set()
+
+            for scene_order_nr, scene_data in enumerate(updated_scene_data, start=1):
+                scene_id = scene_data.get("scene_id")
+                if scene_id in (None, ""):
+                    scene_to_update = Scene(adventure_id=adventure_id)
+                    db.session.add(scene_to_update)
+                else:
+                    scene_id = int(scene_id)
+                    scene_to_update = existing_scenes_by_id.get(scene_id)
+                    if scene_to_update is None:
+                        raise ValueError(
+                            f"Scene {scene_id} does not belong to adventure {adventure_id}"
+                        )
+                    retained_scene_ids.add(scene_id)
+
+                AdventureDataManager._apply_scene_data(
+                    scene_to_update,
+                    scene_data,
+                    scene_order_nr,
+                )
+
+            for scene in existing_scenes:
+                if scene.scene_id not in retained_scene_ids:
+                    db.session.delete(scene)
+
             db.session.commit()
-            index += 1
-        return adventure_to_update
+            return adventure_to_update
+        except (ValueError, TypeError, SQLAlchemyError):
+            db.session.rollback()
+            return None
 
 
     @staticmethod
@@ -1122,6 +1198,59 @@ class PersonaDataManager:
         def __init__(self):
             pass
 
+        @staticmethod
+        def _validate_persona_payload(persona: dict) -> tuple[dict | None, str]:
+            if not isinstance(persona, dict) or not persona:
+                return None, "persona must be a non-empty object"
+
+            normalized = dict(persona)
+            for field in (
+                "first_name",
+                "last_name",
+                "description",
+                "gender",
+                "role",
+            ):
+                value = str(persona.get(field) or "").strip()
+                if not value:
+                    return None, f"{field} is required"
+                normalized[field] = value
+
+            try:
+                age = int(persona.get("age"))
+            except (TypeError, ValueError):
+                return None, "age must be a whole number between 4 and 130"
+            if isinstance(persona.get("age"), bool) or not 4 <= age <= 130:
+                return None, "age must be a whole number between 4 and 130"
+            normalized["age"] = age
+            normalized["nationality"] = str(
+                persona.get("nationality") or ""
+            ).strip()
+            return normalized, "OK"
+
+        @staticmethod
+        def _prepare_persona_image(image_data: str | None) -> tuple[str, bool]:
+            if not image_data:
+                return "", False
+            if image_data.startswith("data:image/jpeg;base64,"):
+                return save_as_image(image_data, "Personas"), True
+
+            static_url_path = (current_app.static_url_path or "/static").rstrip("/")
+            if image_data.startswith(f"{static_url_path}/images/personas/"):
+                return image_data, False
+            raise ValueError("image_url must be a JPEG upload or a persona image URL")
+
+        @staticmethod
+        def _image_is_still_referenced(image_url: str) -> bool:
+            if not image_url:
+                return False
+            reference_count = db.session.scalar(
+                db.select(db.func.count())
+                .select_from(Persona)
+                .where(Persona.image_url == image_url)
+            )
+            return bool(reference_count)
+
         # =========================================================================
         # All class definitions related to persona handling
         # =========================================================================
@@ -1174,29 +1303,40 @@ class PersonaDataManager:
             :param : persona object as dict
             :return: Persona object
             """
-            if len(persona) == 0:
-                return None, "received persona is empty"
+            normalized, reason = PersonaDataManager._validate_persona_payload(persona)
+            if normalized is None:
+                return None, reason
 
+            saved_image_link = ""
+            created_image_file = False
             try:
-                if persona.get("photo", ""):
-                    saved_image_link = save_as_image(persona.get("photo", ""), "Personas")
-                else:
-                    saved_image_link = ""
+                image_data = normalized.get(
+                    "image_url",
+                    normalized.get("photo"),
+                )
+                saved_image_link, created_image_file = (
+                    PersonaDataManager._prepare_persona_image(image_data)
+                )
                 new_persona = Persona(
-                    first_name=persona.get("first_name", ""),
-                    last_name=persona.get("last_name", ""),
-                    nationality=persona.get("nationality", ""),
-                    description=persona.get("description", ""),
-                    gender=persona.get("gender", ""),
+                    first_name=normalized["first_name"],
+                    last_name=normalized["last_name"],
+                    nationality=normalized["nationality"],
+                    description=normalized["description"],
+                    gender=normalized["gender"],
                     image_url=saved_image_link,
-                    age=persona.get("age", ""),
-                    role=persona.get("role",""),
+                    age=normalized["age"],
+                    role=normalized["role"],
                 )
                 db.session.add(new_persona)
-                db.session.flush()
                 db.session.commit()
-            except (ValueError, OperationalError) as e:
-                return None, f"Error: adventure details could not be fetched. Reason: {str(e)}"
+            except (OSError, RuntimeError, ValueError, SQLAlchemyError) as e:
+                db.session.rollback()
+                if created_image_file and saved_image_link:
+                    try:
+                        delete_saved_image(saved_image_link, "Personas")
+                    except (OSError, RuntimeError, ValueError):
+                        logging.exception("Could not clean up an unused persona image")
+                return None, f"Persona could not be created. Reason: {str(e)}"
 
             return (
                 new_persona, f"persona {new_persona.first_name} {new_persona.last_name} created successfully!",)
@@ -1227,36 +1367,80 @@ class PersonaDataManager:
             """
             try:
                 persona_id = int(persona_id)
-            except ValueError:
+            except (TypeError, ValueError):
                 return None
 
-            if not PersonaDataManager.persona_exists(persona_id):
+            normalized, _ = PersonaDataManager._validate_persona_payload(
+                updated_persona_data
+            )
+            if normalized is None:
                 return None
-            stmt = db.select(Persona).where(Persona.persona_id == persona_id)
-            persona_to_update = db.session.execute(stmt).scalars().all()
-            if updated_persona_data.get("photo","") == "" and persona_to_update[0].image_url:
+
+            persona_to_update = db.session.get(Persona, persona_id)
+            if persona_to_update is None:
+                return None
+
+            old_image_url = persona_to_update.image_url or ""
+            new_image_url = old_image_url
+            created_image_file = False
+            try:
+                remove_image = updated_persona_data.get("remove_image") is True
+                image_was_submitted = (
+                    "image_url" in updated_persona_data
+                    or "photo" in updated_persona_data
+                )
+                if remove_image:
+                    new_image_url = ""
+                elif image_was_submitted:
+                    image_data = updated_persona_data.get(
+                        "image_url",
+                        updated_persona_data.get("photo"),
+                    )
+                    new_image_url, created_image_file = (
+                        PersonaDataManager._prepare_persona_image(image_data)
+                    )
+
+                persona_to_update.first_name = normalized["first_name"]
+                persona_to_update.last_name = normalized["last_name"]
+                persona_to_update.image_url = new_image_url
+                persona_to_update.age = normalized["age"]
+                persona_to_update.role = normalized["role"]
+                persona_to_update.nationality = normalized["nationality"]
+                persona_to_update.description = normalized["description"]
+                persona_to_update.gender = normalized["gender"]
+                db.session.commit()
+            except (OSError, RuntimeError, ValueError, SQLAlchemyError):
+                db.session.rollback()
+                if created_image_file and new_image_url:
+                    try:
+                        delete_saved_image(new_image_url, "Personas")
+                    except (OSError, RuntimeError, ValueError):
+                        logging.exception("Could not clean up an unused persona image")
+                return None
+
+            if (
+                old_image_url
+                and old_image_url != new_image_url
+                and not PersonaDataManager._image_is_still_referenced(old_image_url)
+            ):
                 try:
-                    os.remove(persona_to_update[0].image)
-                except FileNotFoundError:
-                    logging.error(f"Image {persona_to_update[0].image} not found")
-            if len(persona_to_update) != 1:
-                return None
-
-            if updated_persona_data.get("photo", ""):
-                saved_image_link = save_as_image(updated_persona_data.get("photo", ""), "Personas")
-            else:
-                saved_image_link = ""
-            persona_to_update[0].first_name = updated_persona_data.get("first_name",persona_to_update[0].first_name)
-            persona_to_update[0].last_name = updated_persona_data.get("last_name",persona_to_update[0].last_name)
-            persona_to_update[0].image_url =saved_image_link
-            persona_to_update[0].age = updated_persona_data.get("age", persona_to_update[0].age)
-            persona_to_update[0].role = updated_persona_data.get("role", persona_to_update[0].role)
-            persona_to_update[0].nationality = updated_persona_data.get("nationality", persona_to_update[0].nationality)
-            persona_to_update[0].description = updated_persona_data.get("description", persona_to_update[0].description)
-            persona_to_update[0].gender = updated_persona_data.get("gender", persona_to_update[0].gender)
-            persona_to_update[0].last_name = updated_persona_data.get("last_name", persona_to_update[0].last_name)
-            db.session.commit()
-            return persona_to_update[0]
+                    delete_saved_image(old_image_url, "Personas")
+                except (OSError, RuntimeError, ValueError):
+                    logging.exception("Could not delete the previous persona image")
+                    persona_to_update.image_url = old_image_url
+                    try:
+                        db.session.commit()
+                    except SQLAlchemyError:
+                        db.session.rollback()
+                    if created_image_file and new_image_url:
+                        try:
+                            delete_saved_image(new_image_url, "Personas")
+                        except (OSError, RuntimeError, ValueError):
+                            logging.exception(
+                                "Could not clean up the replacement persona image"
+                            )
+                    return None
+            return persona_to_update
 
 
         @staticmethod
@@ -1277,21 +1461,27 @@ class PersonaDataManager:
             persona_to_delete = db.session.execute(stmt).scalars().one_or_none()
             if persona_to_delete is None:
                 return None
-            image_to_delete = persona_to_delete.image_url
-            if image_to_delete:
-                try:
-                    os.remove(image_to_delete)
-                except FileNotFoundError:
-                    logging.error(f"Image {image_to_delete} not found")
+            image_to_delete = persona_to_delete.image_url or ""
             try:
                 db.session.delete(persona_to_delete)
                 if commit:
                     db.session.commit()
-            except OperationalError:
+            except SQLAlchemyError:
                 logging.error(
-                    f"Fatal error while deleting adventure {persona_id} from database")
+                    f"Fatal error while deleting persona {persona_id} from database")
                 db.session.rollback()
                 return None
+
+            if (
+                commit
+                and image_to_delete
+                and not PersonaDataManager._image_is_still_referenced(image_to_delete)
+            ):
+                try:
+                    delete_saved_image(image_to_delete, "Personas")
+                except (OSError, RuntimeError, ValueError):
+                    logging.exception("Could not delete the persona image")
+                    return None
 
             return persona_to_delete
 

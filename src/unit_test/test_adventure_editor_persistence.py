@@ -1,0 +1,291 @@
+import pytest
+from flask import Flask
+from sqlalchemy.exc import OperationalError
+from unittest.mock import patch
+
+from src.adventures.data_manager import AdventureDataManager
+from src.models import Adventure, Persona, Scene, db
+
+
+@pytest.fixture
+def adventure_editor_data():
+    app = Flask(__name__)
+    app.config.update(
+        SQLALCHEMY_DATABASE_URI="sqlite://",
+        TESTING=True,
+    )
+    db.init_app(app)
+
+    with app.app_context():
+        db.create_all()
+        personas = [
+            Persona(
+                first_name="Sofia",
+                last_name="Silva",
+                nationality="Portuguese",
+                description="A café owner",
+                gender="female",
+                age=35,
+                role="Café owner",
+                image_url="",
+            ),
+            Persona(
+                first_name="Miguel",
+                last_name="Costa",
+                nationality="Portuguese",
+                description="A station employee",
+                gender="male",
+                age=42,
+                role="Station employee",
+                image_url="",
+            ),
+        ]
+        db.session.add_all(personas)
+        db.session.flush()
+
+        adventure = Adventure(
+            title="Old Lisbon Adventure",
+            creator="admin@example.com",
+            language="Portuguese",
+            level="A1",
+            minutes=10,
+            setting="Lisbon",
+            image_url="/static/images/adventures/existing.jpg",
+            is_active=True,
+        )
+        db.session.add(adventure)
+        db.session.flush()
+        scenes = [
+            Scene(
+                adventure_id=adventure.adventure_id,
+                persona_id=personas[0].persona_id,
+                scene_order_nr=1,
+                title="Old café",
+                steps="Ask for coffee.",
+                intro="Old café intro",
+                must_not="Old café restriction",
+            ),
+            Scene(
+                adventure_id=adventure.adventure_id,
+                persona_id=personas[0].persona_id,
+                scene_order_nr=2,
+                title="Old station",
+                steps="Ask for a train.",
+                intro="Old station intro",
+                must_not="Old station restriction",
+            ),
+        ]
+        db.session.add_all(scenes)
+        db.session.commit()
+
+        yield adventure, scenes, personas
+
+        db.session.remove()
+        db.drop_all()
+
+
+def scene_payload(title, persona_id, **overrides):
+    payload = {
+        "title": title,
+        "persona_id": persona_id,
+        "steps": f"Steps for {title}",
+        "situation": f"Situation for {title}",
+        "goal": f"Goal for {title}",
+        "location": "Lisbon",
+        "intro": f"Intro for {title}",
+        "vocabulary": "olá;obrigado",
+        "grammar": "Present tense",
+        "must": "Stay helpful",
+        "must_not": f"Restriction for {title}",
+        "exit": "Goal achieved",
+        "ending": "Até logo",
+    }
+    payload.update(overrides)
+    return payload
+
+
+def test_create_adventure_saves_minutes_and_scene_must_not(adventure_editor_data):
+    _, _, personas = adventure_editor_data
+    payload = {
+        "title": "New Lisbon Adventure",
+        "language": "Portuguese",
+        "level": "A2",
+        "minutes": 25,
+        "setting": "Porto",
+        "scenes": [scene_payload("The market", personas[0].persona_id)],
+    }
+
+    created, reason = AdventureDataManager.create_adventure(
+        payload,
+        creator="admin@example.com",
+    )
+
+    assert created is not None, reason
+    db.session.refresh(created)
+    stored_scene = db.session.execute(
+        db.select(Scene).where(Scene.adventure_id == created.adventure_id)
+    ).scalars().one()
+    assert created.minutes == 25
+    assert stored_scene.must_not == "Restriction for The market"
+
+
+def test_update_adventure_reconciles_all_adventure_and_scene_fields(
+    adventure_editor_data,
+):
+    adventure, scenes, personas = adventure_editor_data
+    retained_scene = scenes[1]
+    removed_scene_id = scenes[0].scene_id
+    payload = {
+        "title": "Updated Lisbon Adventure",
+        "language": "Portuguese",
+        "level": "B1",
+        "minutes": 30,
+        "setting": "Porto",
+        "scenes": [
+            scene_payload(
+                "Updated station",
+                personas[1].persona_id,
+                scene_id=retained_scene.scene_id,
+                intro="The corrected station intro",
+            ),
+            scene_payload("New hotel", personas[0].persona_id),
+        ],
+    }
+
+    updated = AdventureDataManager.update_adventure(adventure.adventure_id, payload)
+
+    assert updated is not None
+    db.session.refresh(adventure)
+    stored_scenes = db.session.execute(
+        db.select(Scene)
+        .where(Scene.adventure_id == adventure.adventure_id)
+        .order_by(Scene.scene_order_nr)
+    ).scalars().all()
+    assert adventure.level == "B1"
+    assert adventure.setting == "Porto"
+    assert adventure.minutes == 30
+    assert adventure.image_url == "/static/images/adventures/existing.jpg"
+    assert len(stored_scenes) == 2
+    assert db.session.get(Scene, removed_scene_id) is None
+    assert stored_scenes[0].scene_id == retained_scene.scene_id
+    assert stored_scenes[0].scene_order_nr == 1
+    assert stored_scenes[0].intro == "The corrected station intro"
+    assert stored_scenes[0].persona_id == personas[1].persona_id
+    assert stored_scenes[0].must_not == "Restriction for Updated station"
+    assert stored_scenes[1].scene_order_nr == 2
+    assert stored_scenes[1].title == "New hotel"
+    assert stored_scenes[1].scene_id is not None
+
+
+def test_update_adventure_removes_poster_only_when_explicitly_requested(
+    adventure_editor_data,
+):
+    adventure, scenes, personas = adventure_editor_data
+    payload = {
+        "image_url": None,
+        "scenes": [
+            scene_payload(
+                scene.title,
+                personas[0].persona_id,
+                scene_id=scene.scene_id,
+            )
+            for scene in scenes
+        ],
+    }
+
+    updated = AdventureDataManager.update_adventure(adventure.adventure_id, payload)
+
+    assert updated is not None
+    db.session.refresh(adventure)
+    assert adventure.image_url == ""
+
+
+def test_failed_update_rolls_back_adventure_and_scene_changes(adventure_editor_data):
+    adventure, scenes, personas = adventure_editor_data
+    payload = {
+        "level": "C1",
+        "setting": "Coimbra",
+        "scenes": [
+            scene_payload(
+                "Changed before failure",
+                personas[1].persona_id,
+                scene_id=scenes[0].scene_id,
+            ),
+            scene_payload("Invalid new scene", personas[0].persona_id, steps=""),
+        ],
+    }
+
+    updated = AdventureDataManager.update_adventure(adventure.adventure_id, payload)
+
+    assert updated is None
+    db.session.expire_all()
+    stored_adventure = db.session.get(Adventure, adventure.adventure_id)
+    stored_scene = db.session.get(Scene, scenes[0].scene_id)
+    assert stored_adventure.level == "A1"
+    assert stored_adventure.setting == "Lisbon"
+    assert stored_scene.title == "Old café"
+    assert stored_scene.persona_id == personas[0].persona_id
+
+
+def test_failed_create_does_not_leave_partial_adventure(adventure_editor_data):
+    _, _, personas = adventure_editor_data
+    adventure_count_before = db.session.scalar(
+        db.select(db.func.count()).select_from(Adventure)
+    )
+    payload = {
+        "title": "Invalid adventure",
+        "scenes": [scene_payload("Invalid scene", personas[0].persona_id, steps="")],
+    }
+
+    created, _ = AdventureDataManager.create_adventure(
+        payload,
+        creator="admin@example.com",
+    )
+
+    assert created is None
+    db.session.expire_all()
+    adventure_count_after = db.session.scalar(
+        db.select(db.func.count()).select_from(Adventure)
+    )
+    assert adventure_count_after == adventure_count_before
+
+
+def test_database_failure_rolls_back_the_whole_adventure_update(
+    adventure_editor_data,
+):
+    adventure, scenes, personas = adventure_editor_data
+    payload = {
+        "level": "B2",
+        "setting": "Braga",
+        "scenes": [
+            scene_payload(
+                "Changed café",
+                personas[1].persona_id,
+                scene_id=scenes[0].scene_id,
+            ),
+            scene_payload(
+                "Changed station",
+                personas[1].persona_id,
+                scene_id=scenes[1].scene_id,
+            ),
+        ],
+    }
+
+    with patch.object(
+        db.session,
+        "commit",
+        side_effect=OperationalError("COMMIT", {}, Exception("database failure")),
+    ):
+        updated = AdventureDataManager.update_adventure(adventure.adventure_id, payload)
+
+    assert updated is None
+    db.session.expire_all()
+    stored_adventure = db.session.get(Adventure, adventure.adventure_id)
+    stored_scenes = db.session.execute(
+        db.select(Scene)
+        .where(Scene.adventure_id == adventure.adventure_id)
+        .order_by(Scene.scene_order_nr)
+    ).scalars().all()
+    assert stored_adventure.level == "A1"
+    assert stored_adventure.setting == "Lisbon"
+    assert [scene.title for scene in stored_scenes] == ["Old café", "Old station"]

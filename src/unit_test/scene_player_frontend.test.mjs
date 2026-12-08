@@ -39,6 +39,7 @@ function makeElement(id, handlers) {
         addEventListener(type, handler) {
             handlers.set(`${id}:${type}`, handler);
         },
+        append() {},
         appendChild() {},
         replaceChildren() {},
         scrollIntoView() {},
@@ -46,6 +47,69 @@ function makeElement(id, handlers) {
         showModal() {},
         close() {},
         requestSubmit() {},
+    };
+}
+
+async function loadPersonaLabels(persona) {
+    const handlers = new Map();
+    const elements = new Map();
+    const createdElements = [];
+
+    const getElement = (id) => {
+        if (!elements.has(id)) elements.set(id, makeElement(id, handlers));
+        return elements.get(id);
+    };
+
+    const response = {
+        ok: true,
+        status: 200,
+        async json() {
+            return {
+                adventure: {title: 'Lisbon Adventure'},
+                scene: {
+                    title: 'At the café',
+                    goal: 'Order a coffee',
+                    vocabulary: '',
+                    grammar: '',
+                },
+                persona,
+                can_play: true,
+                turns: [{role: 'persona', text: 'Bom dia!'}],
+            };
+        },
+        async text() {
+            return '';
+        },
+    };
+
+    const context = vm.createContext({
+        console,
+        navigator: {language: 'en-US'},
+        document: {
+            getElementById: getElement,
+            createElement: (tag) => {
+                const element = makeElement(tag, handlers);
+                createdElements.push(element);
+                return element;
+            },
+        },
+        fetch: async () => response,
+        window: {
+            location: {pathname: '/play_scene/1/1'},
+            addEventListener() {},
+        },
+    });
+
+    vm.runInContext(playerScript, context);
+    await new Promise((resolve) => setImmediate(resolve));
+
+    const personaTurnLabel = createdElements.find(
+        element => element.className.includes('font-semibold') &&
+            element.textContent === 'Miguel (Pereira)',
+    );
+    return {
+        heading: getElement('persona-name').textContent,
+        turnLabel: personaTurnLabel?.textContent,
     };
 }
 
@@ -115,4 +179,17 @@ async function clickRetake() {
 
 test('retaking a completed scene reloads it as a fresh conversation', async () => {
     assert.equal(await clickRetake(), 1);
+});
+
+test('persona first and last names label the scene and conversation', async () => {
+    const labels = await loadPersonaLabels({
+        first_name: 'Miguel',
+        last_name: 'Pereira',
+        role: 'Café owner',
+        description: 'A friendly café owner',
+        image_url: '',
+    });
+
+    assert.equal(labels.heading, 'Miguel (Pereira)');
+    assert.equal(labels.turnLabel, 'Miguel (Pereira)');
 });

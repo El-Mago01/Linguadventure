@@ -9,6 +9,57 @@ from src.models import Session, db
 from src.play.data_manager import SessionDataManager
 
 
+def test_scene_player_api_derives_persona_display_name():
+    from src.play import routes
+
+    app = Flask(__name__)
+    app.config.update(SECRET_KEY="test-secret", TESTING=True)
+    app.register_blueprint(routes.play)
+    adventure_data = {
+        "title": "Lisbon Adventure",
+        "language": "Portuguese",
+        "scenes": [
+            {
+                "scene_id": 1,
+                "title": "At the café",
+                "can_play": True,
+                "persona": {
+                    "persona_id": 7,
+                    "first_name": "Miguel",
+                    "last_name": "Pereira",
+                    "nationality": "Portuguese",
+                    "description": "A friendly café owner",
+                    "gender": "male",
+                    "age": 34,
+                    "role": "Café owner",
+                    "image_url": "",
+                },
+            }
+        ],
+    }
+
+    with (
+        patch.object(
+            routes,
+            "current_user",
+            SimpleNamespace(is_active=True, student_id=1),
+        ),
+        patch.object(
+            routes.dm,
+            "get_full_student_adventure_data",
+            return_value=(adventure_data, "OK"),
+        ),
+    ):
+        with app.test_client() as client:
+            response = client.get("/api/play_scene/1/1")
+
+    assert response.status_code == 200
+    persona = response.get_json()["persona"]
+    assert persona["name"] == "Miguel (Pereira)"
+    assert persona["first_name"] == "Miguel"
+    assert persona["last_name"] == "Pereira"
+
+
 def test_store_session_data_preserves_evaluated_words_and_phrases():
     app = Flask(__name__)
     app.config.update(
