@@ -22,6 +22,149 @@ from flask_login import  login_required, current_user
 play = Blueprint("play", __name__)
 
 
+def _reset_active_attempt() -> None:
+    """Discard the one temporary conversation owned by this browser session."""
+    session.pop("thread_id", None)
+    session.pop("thread_student_id", None)
+    session.pop("thread_adventure_id", None)
+    session.pop("thread_scene_id", None)
+    session.pop("retake_student_id", None)
+    session.pop("retake_adventure_id", None)
+    session.pop("retake_scene_id", None)
+    session["cycle_count"] = 0
+
+
+def _ensure_active_attempt(student_id: int, adventure_id: int, scene_id: int) -> str:
+    """Return a temporary LangGraph thread belonging to this exact scene."""
+    expected_context = (student_id, adventure_id, scene_id)
+    current_context = (
+        session.get("thread_student_id"),
+        session.get("thread_adventure_id"),
+        session.get("thread_scene_id"),
+    )
+    if session.get("thread_id") and current_context != expected_context:
+        _reset_active_attempt()
+
+    if "thread_id" not in session:
+        session["thread_id"] = str(uuid4())
+        session["thread_student_id"] = student_id
+        session["thread_adventure_id"] = adventure_id
+        session["thread_scene_id"] = scene_id
+        session["cycle_count"] = 0
+
+    return session["thread_id"]
+
+
+def _split_saved_list(value) -> list[str]:
+    if not value:
+        return []
+    if isinstance(value, list):
+        return [str(item).strip() for item in value if str(item).strip()]
+    return [item.strip() for item in str(value).split(";") if item.strip()]
+
+
+def _saved_attempt_response(
+    adventure_id: int,
+    scene_id: int,
+    student_id: int,
+    scenes: list[dict],
+) -> dict:
+    sessions = dm.get_all_session_data_for_scene(
+        adventure_id,
+        scene_id,
+        student_id,
+    ) or []
+    latest_successful = next(
+        (
+            saved_session
+            for saved_session in sessions
+            if saved_session.get("scene_status") == "Achieved"
+        ),
+        None,
+    )
+    selected_session = latest_successful or (sessions[0] if sessions else None)
+    if selected_session is None:
+        return {
+            "attempt_id": None,
+            "attempt_number": len(sessions) + 1,
+            "turns": [],
+            "scene_completed": False,
+            "feedback": None,
+            "next_scene_id": None,
+            "next_scene_unlocked": False,
+        }
+
+    saved_attempt, reason = dm.get_session_data_by_id(
+        selected_session["session_id"]
+    )
+    if not saved_attempt:
+        return {
+            "attempt_id": None,
+            "attempt_number": len(sessions) + 1,
+            "turns": [],
+            "scene_completed": False,
+            "feedback": None,
+            "next_scene_id": None,
+            "next_scene_unlocked": False,
+        }
+
+    turns = []
+    messages = sorted(
+        saved_attempt.get("messages") or [],
+        key=lambda message: message.get("sequence_nr", 0),
+    )
+    for message in messages:
+        turns.extend([
+            {
+                "role": "student",
+                "text": message.get("student_message", ""),
+                "correction": message.get("correction", ""),
+            },
+            {
+                "role": "persona",
+                "text": message.get("persona_message", ""),
+                "audio_url": None,
+            },
+        ])
+
+    next_scene_id = None
+    for index, scene in enumerate(scenes):
+        if scene.get("scene_id") == scene_id and index + 1 < len(scenes):
+            next_scene_id = scenes[index + 1].get("scene_id")
+            break
+    next_scene_unlocked = bool(
+        next_scene_id
+        and dm.scene_is_unlocked(adventure_id, student_id, next_scene_id)
+    )
+    goal_achieved = saved_attempt.get("scene_status") == "Achieved"
+
+    return {
+        "attempt_id": saved_attempt["session_id"],
+        "attempt_number": saved_attempt.get("sequence_nr", 0) + 1,
+        "turns": turns,
+        "scene_completed": True,
+        "feedback": {
+            "summary": saved_attempt.get("session_achievement", ""),
+            "goal_achieved": goal_achieved,
+            "estimated_CEFR_level": saved_attempt.get(
+                "estimated_CEFR_level", ""
+            ),
+            "words_used": _split_saved_list(saved_attempt.get("used_words")),
+            "phrases_well": _split_saved_list(
+                saved_attempt.get("used_phrases")
+            ),
+            # This value was not historically persisted on Session.
+            "phrases_to_improve": [],
+            "grammar_tips": _split_saved_list(
+                saved_attempt.get("grammar_tips")
+            ),
+            "practice_next": saved_attempt.get("improve_next", ""),
+        },
+        "next_scene_id": next_scene_id,
+        "next_scene_unlocked": next_scene_unlocked,
+    }
+
+
 @play.route("/api/all_adventures", methods=["GET"])
 @login_required
 def all_adventures():
@@ -205,7 +348,7 @@ def play_scene(adventure_id: int, scene_id: int):
     if not current_user.is_active:
         flash("You need to be logged in to play a scene.", "error")
         return redirect(url_for("site_landing.login"))
-    session['cycle_count'] = 0
+    _reset_active_attempt()
 
     return render_template("play/scene_player.html", adventure_id=adventure_id, scene_id=scene_id)
 
@@ -292,6 +435,12 @@ def scene_execution(adventure_id:int, scene_id:int):
     else:
         persona["name"] = first_name or last_name
     this_scene = {**this_scene, "persona": persona}
+    attempt_data = _saved_attempt_response(
+        adventure_id,
+        scene_id,
+        current_user.student_id,
+        scenes,
+    )
     scene_info = {
         "adventure" : {
             "adventure_id" : adventure_id,
@@ -300,12 +449,52 @@ def scene_execution(adventure_id:int, scene_id:int):
         "scene": this_scene,
         "can_play": can_play,
         "persona": persona,
-        "language": adventure_info["language"]
+        "language": adventure_info["language"],
+        "adventure_completed": adventure_info.get(
+            "adventure_completed", False
+        ),
+        **attempt_data,
     }
     print("====================================================================")
     print("Answer to the api call for /api/play_scene/<int:adventure_id>/<int:scene_id>:")
     print(json.dumps(scene_info, indent=4))
     return jsonify(scene_info), 200
+
+
+@play.route(
+    "/api/play_scene/<int:adventure_id>/<int:scene_id>/attempts",
+    methods=["POST"],
+)
+def start_scene_attempt(adventure_id: int, scene_id: int):
+    """Discard temporary state so the next learner turn starts fresh."""
+    if not current_user.is_active:
+        return jsonify({
+            "message": "You need to be logged in to retake a scene."
+        }), 403
+    if not dm.scene_is_unlocked(
+        adventure_id,
+        current_user.student_id,
+        scene_id,
+    ):
+        return jsonify({"message": "Scene is locked."}), 403
+
+    completed_attempts = dm.get_nr_of_sessions_for_scene(
+        adventure_id,
+        scene_id,
+        current_user.student_id,
+    )
+    if completed_attempts < 0:
+        return jsonify({"message": "Could not prepare a new attempt."}), 404
+
+    _reset_active_attempt()
+    session["retake_student_id"] = current_user.student_id
+    session["retake_adventure_id"] = adventure_id
+    session["retake_scene_id"] = scene_id
+    return jsonify({
+        "attempt_id": None,
+        "attempt_number": completed_attempts + 1,
+        "persona_turn": None,
+    }), 200
 
 
 def check_fields_in_state(state: State)-> tuple[bool, str]:
@@ -366,6 +555,8 @@ def receive_chat(adventure_id:int, scene_id:int):
         return jsonify({
             "message": "You need to be logged in to play a scene."
         }), 403
+    if "cycle_count" not in session:
+        session["cycle_count"] = 0
     # Differentiate between text and audio input
     print(f"CYCLE_COUNT {session['cycle_count']}")
     if request.is_json:
@@ -379,22 +570,51 @@ def receive_chat(adventure_id:int, scene_id:int):
 
     else:
         return jsonify({"message" : "Expected a text message or audio file."})
-    # If this is a new chat a new LangGraph schema will be initiated under a new memory 'key', i.e. thread_id
-    if "thread_id" not in session:
-        session["thread_id"] = str(uuid4())
-    if "cycle_count" not in session:
-        session["cycle_count"] = 0
-
     scene_unlocked = dm.scene_is_unlocked(adventure_id, current_user.student_id, scene_id)
     if not scene_unlocked:
         return jsonify({"message" : "Scene is locked. Unlock first previous scenes."}), 500
+    expected_context = (current_user.student_id, adventure_id, scene_id)
+    active_context = (
+        session.get("thread_student_id"),
+        session.get("thread_adventure_id"),
+        session.get("thread_scene_id"),
+    )
+    if session.get("thread_id") and active_context != expected_context:
+        _reset_active_attempt()
+    if "thread_id" not in session:
+        saved_sessions = dm.get_all_session_data_for_scene(
+            adventure_id,
+            scene_id,
+            current_user.student_id,
+        ) or []
+        has_completed_attempt = any(
+            saved_session.get("scene_status") == "Achieved"
+            for saved_session in saved_sessions
+        )
+        retake_context = (
+            session.get("retake_student_id"),
+            session.get("retake_adventure_id"),
+            session.get("retake_scene_id"),
+        )
+        if has_completed_attempt and retake_context != expected_context:
+            return jsonify({
+                "message": (
+                    "This scene already has a completed attempt. "
+                    "Start a retake first."
+                )
+            }), 409
     # ================================================================================================
     # get_persona_reply is the main call for this function. It gets an answer to the student's message,
     # analyzes the provided message from the students and corrects it. Then it is checked if the
     # goal of the scene is achieved, and if so, if this is the last scene for the adventure
     # If so, the adventure analyzes takes place. All the gathered feedback, insights and replies are
     # listed in state and in persona_reply.
-    state, reason = get_persona_reply(adventure_id, scene_id, message, session["thread_id"])
+    thread_id = _ensure_active_attempt(
+        current_user.student_id,
+        adventure_id,
+        scene_id,
+    )
+    state, reason = get_persona_reply(adventure_id, scene_id, message, thread_id)
     # field_list = [()]
     if state is None:
         return jsonify({"message" : f"Could not get persona information. Reason {reason}"}), 500
@@ -486,9 +706,14 @@ def receive_chat(adventure_id:int, scene_id:int):
         "next_scene_id": next_scene_id,
         "next_scene_unlocked": next_scene_unlocked,
         "scene_completed": scene_completed,
-        "adventure_completed" : adventure_completed
+        "adventure_completed" : adventure_completed,
+        "attempt_id": state.get("attempt_id"),
+        "attempt_number": state.get("attempt_number"),
     }
-    session["cycle_count"] = session["cycle_count"] + 1
+    if scene_completed:
+        _reset_active_attempt()
+    else:
+        session["cycle_count"] = session["cycle_count"] + 1
 
     print("====================================================================")
     print("Answer to the api call for /api/play_scene/adventure_id/scene_id:")
@@ -587,7 +812,7 @@ def get_adventure_session_data(adventure_id):
     return jsonify(adventure_session_data), 200
 
 
-@play.route("/api/learning_journey/", methods=["GET"])
+@play.route("/api/learning_journey", methods=["GET"], strict_slashes=False)
 def learning_journey():
     """
     Calls for the data that enables an overview of all the adventures a user made. Here the student can find
@@ -599,24 +824,22 @@ def learning_journey():
     """
     print("GET: /api/learning_journey/")
 
-    if not current_user.is_authenticated or not current_user.is_active:
-        return jsonify({"message" : "User not authenticated or active"})
+    if not current_user.is_authenticated:
+        return jsonify({"message": "User not authenticated"}), 401
+    if not current_user.is_active:
+        return jsonify({"message": "User is not active"}), 403
 
     student_adventures, reason = dm.get_all_student_adventures(student_id=current_user.student_id)
-    if not student_adventures:
-        return jsonify({"message": f"No adventures found. Reason: {reason}"}), 500
-    adventures_data = []
-    for adventure in student_adventures:
-        if not "adventure_id" in adventure:
-            return jsonify({"message": f"Adventure found without a valid adventure_id "}), 500
-        student_adventure_session_data, reason = dm.get_full_student_adventure_sessions_data(adventure["adventure_id"], student_id=current_user.student_id)
-        if student_adventure_session_data:
-            adventure["session_data"] = student_adventure_session_data
-        else:
-            adventure["session_data"] = None
-        adventures_data.append(adventure)
+    if student_adventures is None:
+        return jsonify({"message": f"Could not fetch adventures. Reason: {reason}"}), 500
+    sessions, reason = dm.get_sessions_data(student_id=current_user.student_id)
+    if sessions is None:
+        return jsonify({"message": f"Could not fetch scene attempts. Reason: {reason}"}), 500
 
-    learning_journey_data, reason = fetch_learning_journey_data(adventures_data)
+    learning_journey_data, reason = fetch_learning_journey_data(
+        student_adventures,
+        sessions,
+    )
     if not learning_journey_data:
         return jsonify({"message": f"Could not fetch learning journey data. Reason {reason}"}), 500
     print("====================================================================")

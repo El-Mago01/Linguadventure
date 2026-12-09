@@ -49,6 +49,11 @@ def test_scene_player_api_derives_persona_display_name():
             "get_full_student_adventure_data",
             return_value=(adventure_data, "OK"),
         ),
+        patch.object(
+            routes.dm,
+            "get_all_session_data_for_scene",
+            return_value=None,
+        ),
     ):
         with app.test_client() as client:
             response = client.get("/api/play_scene/1/1")
@@ -144,6 +149,8 @@ def test_scene_completion_returns_evaluated_words_and_phrases(
         "adventure_completed": False,
         "next_scene_unlocked": True,
         "goal_achieved": True,
+        "attempt_id": 41,
+        "attempt_number": 2,
         "session_evaluation": {
             "session_achievement": "Asked for directions.",
             "estimated_CEFR_level": "A1",
@@ -164,6 +171,11 @@ def test_scene_completion_returns_evaluated_words_and_phrases(
         patch.object(routes.dm, "scene_is_unlocked", return_value=True),
         patch.object(
             routes.dm,
+            "get_all_session_data_for_scene",
+            return_value=None,
+        ),
+        patch.object(
+            routes.dm,
             "get_all_scenes",
             return_value=([{"scene_id": 1}], "OK"),
         ),
@@ -178,6 +190,8 @@ def test_scene_completion_returns_evaluated_words_and_phrases(
 
     assert response.status_code == 200
     feedback = response.get_json()["feedback"]
+    assert response.get_json()["attempt_id"] == 41
+    assert response.get_json()["attempt_number"] == 2
     assert feedback["estimated_CEFR_level"] == "A1"
     assert feedback["words_used"] == expected_words
     assert feedback["phrases_well"] == expected_phrases

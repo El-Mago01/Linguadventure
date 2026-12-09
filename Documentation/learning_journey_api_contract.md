@@ -44,34 +44,52 @@ GET /api/learning_journey
 
 {
     "summary": {
-        "adventures_started": 3,
-        "adventures_completed": 2,
-        "scenes_completed": 5,
-        "average_score": null
+        "adventures_started": 2,
+        "adventures_completed": 1,
+        "scenes_completed": 3,
+        "highest_estimated_CEFR_level": "B1"
     },
     "recent_feedback": [
         {
-            "scene_title": "The Café",
-            "completed_at": "2026-11-29T19:15:00Z",
+            "adventure_id": 1,
+            "adventure_title": "Lisbon Adventure",
+            "scene_id": 11,
+            "scene_title": "At the café",
+            "attempt_id": 8,
+            "attempt_number": 2,
+            "summary": "Ordered a drink and asked for the price.",
+            "estimated_CEFR_level": "B1",
+            "completed_at": "2026-12-03T10:00:00Z",
             "score": null,
             "strengths": [
-                "Good use of vocabulary",
-                "Polite expressions"
+                "Quanto custa?",
+                "obrigado"
             ],
             "improvements": [
-                "Correct use of verb conjugations",
-                "Use of accents"
+                "Add por favor",
+                "Practise accents"
             ]
         }
     ],
     "learned_vocabulary": {
-        "implemented": false,
-        "total_words": 0,
-        "items": []
+        "implemented": true,
+        "total_words": 2,
+        "items": ["café", "obrigado"]
     },
     "learned_grammar": {
-        "implemented": false,
-        "total_topics": 0,
-        "items": []
+        "implemented": true,
+        "total_topics": 1,
+        "items": ["Practise accents"]
     }
 }
+
+`recent_feedback` contains at most five different scenes. For each scene it
+uses the latest successful attempt. `completed_at` is an ISO-8601 timestamp for
+new attempts and is `null` for historical rows that predate timestamp storage.
+`score` is also `null` because the application does not currently calculate a
+scene score.
+
+Vocabulary contains words actually used in those latest successful attempts.
+Grammar contains the associated grammar practice tips; neither section claims
+that the learner has permanently mastered an item. A learner with no progress
+receives the same structure with zero counts and empty lists (HTTP 200).

@@ -378,20 +378,25 @@ def session_evaluator(state:State):
     evaluation = evaluator_llm.invoke(evaluations)
     evaluation_dict = evaluation.model_dump()
 
-    # Prepare the state for storage. State is only updated on return. We'd like to
-    # store the updated state in the DB, including the evaluation_dict
-    # 1. Prepare state updates
-    updates = {
-        "session_evaluation": evaluation_dict
-    }
+    result = {"session_evaluation": evaluation_dict}
+    if not goal_achieved:
+        return result
 
-    # 3. Create an updated copy of the state
-    updated_state = {**state, **updates}
-    session_data, reason = dm.store_session_data(state["adventure_id"], state["scene_id"], state["student_id"], updated_state)
+    updated_state = {**state, **result}
+    session_data, reason = dm.store_session_data(
+        state["adventure_id"],
+        state["scene_id"],
+        state["student_id"],
+        updated_state,
+    )
     if not session_data:
         return {}
 
-    return {"session_evaluation": evaluation_dict}
+    return {
+        **result,
+        "attempt_id": session_data.session_id,
+        "attempt_number": session_data.sequence_nr + 1,
+    }
 
 
 @observe(name="check_adventure_is_completed")

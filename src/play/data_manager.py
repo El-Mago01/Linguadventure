@@ -156,8 +156,10 @@ class SessionDataManager:
         scene_status = "Started"
         sequence_nr = SessionDataManager.get_nr_of_sessions_for_scene(adventure_id, scene_id, student_id)
 
-        if goal_achieved or max_cycle_achieved:
+        if goal_achieved:
             scene_status = "Achieved"
+        elif max_cycle_achieved:
+            scene_status = "Needs retry"
         try:
 
             new_session = Session(
@@ -297,6 +299,8 @@ class SessionDataManager:
             ("adventure_completed", bool),
             ("strengths", str),
             ("areas_to_improve", str),
+            ("practice_tips", str),
+            ("missing_to_next_level", str),
             ("title", str),
             ("description", str),
             ("image_url", str),
@@ -329,13 +333,15 @@ class SessionDataManager:
         student_adventure["adventure"]["title"] = student_adventure["title"]
         student_adventure["adventure"]["completed_scenes"] = student_adventure["completed_scenes"]
         student_adventure["adventure"]["total_scenes"] = student_adventure["total_scenes"]
-        student_adventure["adventure"]["completed_at"] = "Not implemented"
+        student_adventure["adventure"]["completed_at"] = None
 
         student_adventure["evaluation"] = {
             "summary" : student_adventure["adventure_achievement"],
             "estimated_CEFR_level" : student_adventure["estimated_CEFR_level"],
             "strengths" : student_adventure["strengths"],
             "areas_to_improve" : student_adventure["areas_to_improve"],
+            "practice_tips" : student_adventure["practice_tips"],
+            "missing_to_next_level" : student_adventure["missing_to_next_level"],
         }
 
         sessions_data, result = SessionDataManager.get_session_data(adventure_id, student_id)

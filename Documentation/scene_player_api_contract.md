@@ -1,6 +1,6 @@
 # LinguAdventure — scene player API interface (proposed)
 
-This is an **interface contract**, not a backend implementation. Existing backend endpoints must be adapted to match. `attempt_id` is a persistent identifier; `attempt_number` is a user-facing ordinal.
+This is the scene-player interface contract. A database `Session` row represents one successfully completed attempt. `attempt_id` is that row's persistent identifier, while `attempt_number` is the one-based ordinal shown to the learner. An unfinished attempt is temporary and therefore has `attempt_id: null`.
 
 ## GET `/play_scene/<adventure_id>/<scene_id>`
 
@@ -22,11 +22,11 @@ Returns the scene and persona fields already used by the current player, plus:
 }
 ```
 
-For a completed latest attempt, return `scene_completed: true`, its saved `turns`, the saved `feedback`, `next_scene_id`, and `next_scene_unlocked` (Boolean). The frontend renders the saved conversation read-only and displays the evaluation. For a scene never attempted, `attempt_id` may be null, `turns` empty, and `scene_completed` false. The backend must establish an initial attempt before processing the first turn (e.g. automatically on the first PUT).
+Return the latest successful saved attempt when one exists. If historical data contains only unsuccessful saved attempts, return the latest finished one. Return `scene_completed: true`, its saved `turns`, saved `feedback`, `next_scene_id`, and `next_scene_unlocked` (Boolean). The frontend renders the saved conversation read-only and displays the evaluation. For a scene without a saved attempt, `attempt_id` is null, `turns` is empty, and `scene_completed` is false. GET is read-only and does not start an attempt.
 
 ## PUT `/api/play_scene/<adventure_id>/<scene_id>`
 
-Existing text JSON `{ "message": "..." }` and voice multipart `audio` remain unchanged. Backend identifies the current active attempt from the authenticated session or its own storage, and appends the turn to it. Return:
+Existing text JSON `{ "message": "..." }` and voice multipart `audio` remain unchanged. The backend identifies the one temporary conversation belonging to the authenticated student, adventure, and scene, and appends the turn to it. Return:
 
 ```json
 {
@@ -48,7 +48,7 @@ Existing text JSON `{ "message": "..." }` and voice multipart `audio` remain unc
 }
 ```
 
-For ordinary turns, `scene_completed` is false and feedback may be omitted. On the final turn, generate the persona's natural closing reply, evaluate the scene, persist the completed attempt and feedback, and only then return `scene_completed: true`. **A goal achieved is not a language pass/fail test.** Prevent further PUTs to a completed attempt on the server.
+For ordinary turns, `scene_completed` is false and `attempt_id` remains null. On a goal-achieving final turn, generate the persona's natural closing reply, evaluate the scene, persist the completed attempt and feedback, and return its `attempt_id` and one-based `attempt_number`. If the turn limit ends the conversation without achieving the goal, return feedback but do not save an attempt or unlock the next scene. **A goal achieved is not a language pass/fail test.** Further PUTs to a scene with a successful saved attempt are rejected until the retake endpoint is called.
 
 ## POST `/api/play_scene/<adventure_id>/<scene_id>/attempts`
 
@@ -56,18 +56,22 @@ Starts a **new** attempt and returns:
 
 ```json
 {
-  "attempt_id": 43,
+  "attempt_id": null,
   "attempt_number": 3,
-  "persona_turn": {"role": "persona", "text": "Bom dia!"}
+  "persona_turn": null
 }
 ```
 
-The frontend clears the currently displayed transcript and evaluation **only after this request succeeds**, and then displays the new attempt. Existing completed attempts are retained. The frontend does not yet implement browsing previous attempts. The backend must handle any existing in-progress attempt consistently (reuse or replace/abandon it), enforce authorization and scene access, and avoid creating duplicates on repeated requests.
+The endpoint authorizes and prepares a fresh temporary conversation; it does not create a database row and does not generate an automatic persona greeting. The frontend clears the currently displayed transcript and evaluation **only after this request succeeds**. Existing completed attempts and learner progress are retained. Repeated requests create no duplicate rows. The frontend does not yet implement browsing previous attempts.
 
 ## Important lifecycle choices
 
-- The initial attempt can be created on first PUT; a retake is created explicitly with POST `/attempts`.
+- The initial temporary conversation starts on the first PUT; a retake is authorized explicitly with POST `/attempts`.
 - GET is read-only and does not create attempts.
+- Refreshing or leaving the page discards an unfinished conversation. It is not restored later.
+- Only one temporary conversation per login/browser session is supported; simultaneous scene tabs are not guaranteed.
+- User-facing attempt numbers start at 1. Existing zero-based `sequence_nr` database values are not migrated.
+- Existing historical records are not rewritten.
 - The existing POST `/complete` is no longer used by the updated frontend; remove it only after the backend migration.
 - Next-scene unlock is a backend authorization decision, not just a frontend button.
 - No new previous-attempt browsing route is defined yet.

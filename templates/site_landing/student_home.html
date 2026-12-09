@@ -128,16 +128,16 @@
                 <div class="grid gap-6 md:grid-cols-2">
                     <section class="rounded-2xl border border-white/10 bg-white/5 p-6">
                         <div class="mb-4 flex items-center justify-between gap-3">
-                            <h3 class="text-lg font-semibold">Learned vocabulary</h3>
-                            <span id="vocab-status" class="rounded-full bg-white/10 px-3 py-1 text-xs text-slate-400">Coming soon</span>
+                            <h3 class="text-lg font-semibold">Vocabulary used successfully</h3>
+                            <span id="vocab-status" class="rounded-full bg-white/10 px-3 py-1 text-xs text-slate-400">Loading...</span>
                         </div>
                         <p id="vocab-total" class="mb-3 text-sm text-slate-400"></p>
                         <div id="vocab-items" class="space-y-2"></div>
                     </section>
                     <section class="rounded-2xl border border-white/10 bg-white/5 p-6">
                         <div class="mb-4 flex items-center justify-between gap-3">
-                            <h3 class="text-lg font-semibold">Learned grammar</h3>
-                            <span id="grammar-status" class="rounded-full bg-white/10 px-3 py-1 text-xs text-slate-400">Coming soon</span>
+                            <h3 class="text-lg font-semibold">Grammar to practise</h3>
+                            <span id="grammar-status" class="rounded-full bg-white/10 px-3 py-1 text-xs text-slate-400">Loading...</span>
                         </div>
                         <p id="grammar-total" class="mb-3 text-sm text-slate-400"></p>
                         <div id="grammar-items" class="space-y-2"></div>
@@ -377,7 +377,9 @@
 
             function renderLearningList(section, items, implemented, total, label) {
                 $(`${section}-status`).textContent = implemented ? 'Tracking enabled' : 'Coming soon · sample data';
-                $(`${section}-total`).textContent = implemented ? `${total ?? items.length} ${label}` : 'Placeholder for future learning tracking';
+                const itemCount = total ?? items.length;
+                const itemLabel = Number(itemCount) === 1 ? label.replace(/s$/, '') : label;
+                $(`${section}-total`).textContent = implemented ? `${itemCount} ${itemLabel}` : 'Placeholder for future learning tracking';
                 $(`${section}-items`).innerHTML = items.length
                     ? items.slice(0, 6).map((item) => {
                         const name = typeof item === 'string' ? item : (item.word ?? item.term ?? item.topic ?? item.name ?? item.title ?? 'Untitled');
@@ -407,6 +409,8 @@
                         <p class="font-medium">${escapeHtml(item.scene_title ?? 'Scene feedback')}</p>
                         <span class="text-xs text-slate-400">${escapeHtml(formatDate(item.completed_at))}${item.score == null ? '' : ` · Score: ${escapeHtml(item.score)}`}</span>
                     </div>
+                    <p class="mt-1 text-xs text-slate-400">${escapeHtml(item.adventure_title ?? '')}${item.estimated_CEFR_level ? ` · CEFR ${escapeHtml(item.estimated_CEFR_level)}` : ''}</p>
+                    ${item.summary ? `<p class="mt-2 text-sm text-slate-300">${escapeHtml(item.summary)}</p>` : ''}
                     ${Array.isArray(item.strengths) && item.strengths.length ? `<p class="mt-2 text-sm text-teal-300">✓ ${escapeHtml(item.strengths[0])}</p>` : ''}
                     ${Array.isArray(item.improvements) && item.improvements.length ? `<p class="mt-1 text-sm text-slate-400">Practice: ${escapeHtml(item.improvements[0])}</p>` : ''}
                 </div>`).join('') : `<p class="text-sm text-slate-400">Your feedback will appear after completing your first scene.</p>`;

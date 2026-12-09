@@ -1,4 +1,4 @@
-from flask import Blueprint, render_template
+from flask import Blueprint, redirect, url_for
 
 learning = Blueprint("learning", __name__)
 
@@ -7,6 +7,6 @@ def index():
     """
     The student would like to see how he is progressing in his learning journey
     """
-    return render_template("learning.html")
+    return redirect(f"{url_for('site_landing.student_home')}#journey")
 
 
