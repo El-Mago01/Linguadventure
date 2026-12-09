@@ -6,18 +6,42 @@ GET /login
 """
 
 
-from flask import Blueprint, render_template, jsonify, abort
+from functools import wraps
+
+from flask import Blueprint, render_template, jsonify, session
 from src.data_manager import DataManager, StudentStorageError
 from src.helper_functions import is_valid_email_address, check_admin_user
 from werkzeug.security import generate_password_hash, check_password_hash
 from flask import request, redirect, url_for, flash
 from flask_login import login_user, logout_user, login_required, current_user
-from models import Student
 import json
 
 
 site_landing = Blueprint("site_landing", __name__, static_folder="static", template_folder="../templates")
 dm = DataManager()
+
+
+def active_student_required(api: bool = False):
+    """Require an authenticated, active learner for a route."""
+    def decorator(view):
+        @wraps(view)
+        def protected_view(*args, **kwargs):
+            if current_user.is_anonymous:
+                if api:
+                    return jsonify({"message": "Authentication required"}), 401
+                return redirect(url_for("site_landing.index"))
+            if not current_user.is_active:
+                logout_user()
+                session.clear()
+                if api:
+                    return jsonify({"message": "Account is inactive"}), 403
+                flash("This account is inactive.", "login_error")
+                return redirect(url_for("site_landing.index"))
+            return view(*args, **kwargs)
+        return protected_view
+    return decorator
+
+
 @site_landing.route("/", methods=["GET"])
 def index():
     """
@@ -72,7 +96,7 @@ def register():
     """
     if request.method == "GET":
         return render_template("site_landing/registration.html")
-    email = request.form.get("email","")
+    email = request.form.get("email", "").strip().lower()
     if not is_valid_email_address(email):
         return render_template("site_landing/registration.html", message="Invalid email address")
     password = request.form.get("password", "")
@@ -95,7 +119,7 @@ def register():
     new_student["gender"] = request.form.get("gender")
     new_student["occupation"] = request.form.get("occupation")
     new_student["current_level"] = request.form.get("current_level")
-    if check_admin_user(email,at_registration=True):
+    if check_admin_user(email):
         new_student["is_admin"] = True
     try:
         stored_student = dm.add_student(new_student)
@@ -119,6 +143,7 @@ def logout():
 
 
 @site_landing.route("/student_home", methods=["POST", "GET"])
+@active_student_required()
 def student_home():
     """
     A confirmed registered student will gain access via this route to the students home page
@@ -129,6 +154,7 @@ def student_home():
 
 
 @site_landing.route("/view_profile/", methods=["GET"])
+@active_student_required()
 def view_profile():
     """
     Student gets the possibility to view her/his profile page and the possibility to click change profile.
@@ -140,6 +166,7 @@ def view_profile():
 
 
 @site_landing.route("/api/student_profile_data/", methods=["GET"])
+@active_student_required(api=True)
 def get_student_profile_data():
     print(f"GET /api/student_profile_data/")
     student_id = current_user.student_id
@@ -151,6 +178,7 @@ def get_student_profile_data():
     return jsonify(serialized_student_data)
 
 @site_landing.route("/api/student_profile_data/", methods=["PUT"])
+@active_student_required(api=True)
 def put_student_profile_data():
     print(f"PUT /api/student_profile_data/")
 
@@ -163,6 +191,7 @@ def put_student_profile_data():
     return "", 204
 
 @site_landing.route("/api/student_profile_data/", methods=["DELETE"])
+@active_student_required(api=True)
 def delete_student_profile_data():
     print(f"DELETE /api/student_profile_data/")
 
@@ -176,32 +205,6 @@ def delete_student_profile_data():
     if delete_profile_result is None:
         return jsonify({"message": f"Could not delete student data for student_id: {student_id}. Reason: {reason}"}), 404
 
+    logout_user()
+    session.clear()
     return "", 204
-
-@site_landing.route("/update_profile/<user_id>", methods=["POST"])
-def update_profile(user_id:int):
-    """
-    The student or admin can change the items in the profile (e.g. profession, email-address etc)
-    :param user_id:
-    :return:
-    """
-    return render_template("site_landing/student_home.html")
-
-
-@site_landing.route("/delete_user/<int:user_id>/", methods=["DELETE"])
-def delete_profile(user_id:int):
-    """
-    In case the user wants to de-register her/him-self. Or in case an admin chooses to de-register a student.
-    All progress is lost
-    :param user_id:
-    :return:
-    """
-
-    if not isinstance(user_id, int):
-        abort(400)
-
-    if user_id < 0:
-        abort(404)
-
-    dm.delete_student(user_id)
-    return render_template("site_landing/index.html")
