@@ -6,11 +6,10 @@ GET /login
 """
 
 
-from functools import wraps
-
 from flask import Blueprint, render_template, jsonify, session
 from src.data_manager import DataManager, StudentStorageError
-from src.helper_functions import is_valid_email_address, check_admin_user
+from src.helper_functions import is_valid_email_address
+from src.authorization import active_student_required
 from werkzeug.security import generate_password_hash, check_password_hash
 from flask import request, redirect, url_for, flash
 from flask_login import login_user, logout_user, login_required, current_user
@@ -19,27 +18,6 @@ import json
 
 site_landing = Blueprint("site_landing", __name__, static_folder="static", template_folder="../templates")
 dm = DataManager()
-
-
-def active_student_required(api: bool = False):
-    """Require an authenticated, active learner for a route."""
-    def decorator(view):
-        @wraps(view)
-        def protected_view(*args, **kwargs):
-            if current_user.is_anonymous:
-                if api:
-                    return jsonify({"message": "Authentication required"}), 401
-                return redirect(url_for("site_landing.index"))
-            if not current_user.is_active:
-                logout_user()
-                session.clear()
-                if api:
-                    return jsonify({"message": "Account is inactive"}), 403
-                flash("This account is inactive.", "login_error")
-                return redirect(url_for("site_landing.index"))
-            return view(*args, **kwargs)
-        return protected_view
-    return decorator
 
 
 @site_landing.route("/", methods=["GET"])
@@ -119,8 +97,6 @@ def register():
     new_student["gender"] = request.form.get("gender")
     new_student["occupation"] = request.form.get("occupation")
     new_student["current_level"] = request.form.get("current_level")
-    if check_admin_user(email):
-        new_student["is_admin"] = True
     try:
         stored_student = dm.add_student(new_student)
     except StudentStorageError as e:
@@ -143,7 +119,7 @@ def logout():
 
 
 @site_landing.route("/student_home", methods=["POST", "GET"])
-@active_student_required()
+@active_student_required(user_getter=lambda: current_user)
 def student_home():
     """
     A confirmed registered student will gain access via this route to the students home page
@@ -154,7 +130,7 @@ def student_home():
 
 
 @site_landing.route("/view_profile/", methods=["GET"])
-@active_student_required()
+@active_student_required(user_getter=lambda: current_user)
 def view_profile():
     """
     Student gets the possibility to view her/his profile page and the possibility to click change profile.
@@ -166,7 +142,7 @@ def view_profile():
 
 
 @site_landing.route("/api/student_profile_data/", methods=["GET"])
-@active_student_required(api=True)
+@active_student_required(api=True, user_getter=lambda: current_user)
 def get_student_profile_data():
     print(f"GET /api/student_profile_data/")
     student_id = current_user.student_id
@@ -178,7 +154,7 @@ def get_student_profile_data():
     return jsonify(serialized_student_data)
 
 @site_landing.route("/api/student_profile_data/", methods=["PUT"])
-@active_student_required(api=True)
+@active_student_required(api=True, user_getter=lambda: current_user)
 def put_student_profile_data():
     print(f"PUT /api/student_profile_data/")
 
@@ -191,11 +167,18 @@ def put_student_profile_data():
     return "", 204
 
 @site_landing.route("/api/student_profile_data/", methods=["DELETE"])
-@active_student_required(api=True)
+@active_student_required(api=True, user_getter=lambda: current_user)
 def delete_student_profile_data():
     print(f"DELETE /api/student_profile_data/")
 
     student_id = current_user.student_id
+    payload = request.get_json(silent=True) or {}
+    current_password = payload.get("password", "")
+    if not current_password or not check_password_hash(
+        current_user.password_hash,
+        current_password,
+    ):
+        return jsonify({"message": "Current password is incorrect"}), 403
 
     deleted_adventures_for_student, reason = dm.delete_student_adventures(student_id)
     if deleted_adventures_for_student is None:

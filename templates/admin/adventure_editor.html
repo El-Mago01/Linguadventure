@@ -170,13 +170,7 @@
                             <label for="scenePersona">Persona</label>
                             <select class="field" id="scenePersona">
                             </select>
-                            <form method="POST" action="{{ url_for('admin.persona_admin') }}">
-                                <input type="hidden" name="email" value="{{ student.email }}">
-                                <button type="submit" class="inline-block text-teal-300 hover:text-teal-200 text-sm mt-2">Manage personas separately ↗
-                                </button>
-                            </form>
-<!--                        <a href="{{ url_for('admin.persona_admin') }}" class="inline-block text-teal-300 hover:text-teal-200 text-sm mt-2">Manage personas separately ↗
-                            </a> -->
+                            <a href="{{ url_for('admin.persona_admin') }}" class="inline-block text-teal-300 hover:text-teal-200 text-sm mt-2">Manage personas separately ↗</a>
                         </div>
                             <p class="hint">Personas are maintained independently of adventures.</p>
 

@@ -11,10 +11,12 @@ PATCH	    /api/adventures/<id>	        Update activation status
 DELETE	    /api/adventures/<id>	        Delete adventure
 """
 
-from flask import Blueprint, render_template, request, abort, jsonify, url_for
+from flask import Blueprint, render_template, request, abort, jsonify
 from src.data_manager import DataManager as dm
 from helper_functions import is_valid_email_address
-from flask_login import  login_required, current_user
+from flask_login import current_user
+from src.authorization import admin_required
+from src.security_audit import record_admin_action
 admin = Blueprint("admin", __name__)
 
 
@@ -26,7 +28,7 @@ admin = Blueprint("admin", __name__)
 
 
 @admin.route("/admin/adventure_admin/", methods=["GET"])
-@login_required
+@admin_required(user_getter=lambda: current_user)
 def adventure_admin():
     """
     Upon request, the admin is presented with an adventure administration page where adventures can be added, changed,
@@ -36,8 +38,6 @@ def adventure_admin():
     :param user_id:
     :return:
     """
-    if not current_user.is_admin:
-        abort(403, description="You are not authorized to access this page")
     email = current_user.email
     if is_valid_email_address(email):
         if dm.student_exists(email):
@@ -49,7 +49,7 @@ def adventure_admin():
 
 
 @admin.route("/admin/adventures/new", methods=["GET"])
-@login_required
+@admin_required(user_getter=lambda: current_user)
 def add_adventure():
     """
     After the admin filled out a form to register a new adventure in the system, this function is called to
@@ -59,8 +59,6 @@ def add_adventure():
     :return:
     """
 
-    if not current_user.is_admin:
-        abort(404, description="method not allowed by this user")
     email = current_user.email
 
     if is_valid_email_address(email):
@@ -71,7 +69,7 @@ def add_adventure():
 
 
 @admin.route("/api/adventures/", methods=["POST"])
-@login_required
+@admin_required(api=True, user_getter=lambda: current_user)
 def create_adventure():
     """
     After the admin filled out a form to register a new adventure in the system, this function is called to
@@ -80,47 +78,46 @@ def create_adventure():
     :param :
     :return:
     """
-    if not current_user.is_admin:
-        return jsonify({"id": -1,
-                        "message": "User not authorized to perform this action"
-                        }), 404
     if is_valid_email_address(current_user.email):
         adventure_data = request.get_json()
 
         adventure, message = dm.create_adventure(adventure_data, current_user.email)
         if adventure:
+            record_admin_action(
+                actor_id=current_user.student_id,
+                action="adventure.create",
+                target=f"adventure:{adventure.adventure_id}",
+                success=True,
+            )
             return jsonify({
                 "id": adventure.adventure_id,
                 "message": f"Adventure saved successfully: {message}"
             }), 201
         else:
+            record_admin_action(
+                actor_id=current_user.student_id,
+                action="adventure.create",
+                target="adventure:new",
+                success=False,
+            )
             return jsonify({
                 "id": -1,
                 "message": f"Could not save adventure due to internal issues: {message}"
             }),404
 
-    abort(404, description="wrong email address used in session") #XXXX FIND THE RIGHT ERROR CODE
+    abort(400, description="Invalid administrator email address")
 
 
 @admin.route("/api/adventures", methods=["GET"])
-@login_required
+@admin_required(api=True, user_getter=lambda: current_user)
 def list_adventures():
-    if not current_user.is_admin:
-        return jsonify({"id": -1,
-                        "message": "User not authorized to perform this action"
-                        }), 404
     all_adventures = dm.get_all_adventures()
     return jsonify(all_adventures)
 
 
 @admin.route("/api/adventures/<int:adventure_id>", methods=["GET"])
-@login_required
+@admin_required(api=True, user_getter=lambda: current_user)
 def fetch_adventure(adventure_id:int):
-
-    if not current_user.is_admin:
-        return jsonify({"id": -1,
-                        "message": "User not authorized to perform this action"
-                        }), 404
     if not isinstance(adventure_id, int):
         return jsonify({"id": -1,
                         "message": "wrong adventure_id received"
@@ -143,17 +140,13 @@ def fetch_adventure(adventure_id:int):
 
 
 @admin.route("/api/adventures/<adventure_id>", methods=["PATCH"])
-@login_required
+@admin_required(api=True, user_getter=lambda: current_user)
 def act_deact_adventure(adventure_id:str):
     """
     The administrator decided to deactivate or activate an adventure
     :param adventure_id:
     :return:
     """
-    if not current_user.is_admin:
-        return jsonify({"id": -1,
-                        "message": "User not authorized to perform this action"
-                        }), 404
     if not isinstance(adventure_id, str):
         return jsonify({"id": -1,
                         "message": "wrong adventure_id received"
@@ -172,6 +165,18 @@ def act_deact_adventure(adventure_id:str):
             }), 404
 
     adventure = dm.act_deact_adventure(adventure_id, act_deact_order)
+    success = adventure is not None
+    record_admin_action(
+        actor_id=current_user.student_id,
+        action="adventure.activation_update",
+        target=f"adventure:{adventure_id}",
+        success=success,
+    )
+    if not success:
+        return jsonify({
+            "id": adventure_id,
+            "message": "Adventure activation was not updated",
+        }), 404
     return jsonify({
                 "id": adventure_id,
                 "message": "Activation / deactivation was successful"
@@ -179,7 +184,7 @@ def act_deact_adventure(adventure_id:str):
 
 
 @admin.route("/admin/adventures/<adventure_id>/edit", methods=["GET"])
-@login_required
+@admin_required(user_getter=lambda: current_user)
 def edit_adventure(adventure_id:str):
     """
     The admin indicated that an adventure needs an update. The admin first receive a pre-filled form (GET) where-after
@@ -189,10 +194,6 @@ def edit_adventure(adventure_id:str):
     :param user_id:
     :return:
     """
-    if not current_user.is_admin:
-        return jsonify({"id": -1,
-                        "message": "User not authorized to perform this action"
-                        }), 404
     if not isinstance(adventure_id, str):
         return jsonify({"id": -1,
                         "message": "wrong adventure_id received"
@@ -203,7 +204,7 @@ def edit_adventure(adventure_id:str):
 
 
 @admin.route("/api/adventures/<adventure_id>", methods=["PUT"])
-@login_required
+@admin_required(api=True, user_getter=lambda: current_user)
 def update_adventure(adventure_id:str):
     """
     The admin indicated that an adventure needs an update. The admin first receive a pre-filled form (GET) where-after
@@ -213,10 +214,6 @@ def update_adventure(adventure_id:str):
     :return:
     """
 
-    if not current_user.is_admin:
-        return jsonify({"id": -1,
-                        "message": "User not authorized to perform this action"
-                        }), 404
     if not isinstance(adventure_id, str):
         return jsonify({"id": -1,
                         "message": "wrong adventure_id received"
@@ -227,17 +224,29 @@ def update_adventure(adventure_id:str):
     adventure_data = request.get_json()
     adventure = dm.update_adventure(adventure_id, adventure_data)
     if adventure is None:
+        record_admin_action(
+            actor_id=current_user.student_id,
+            action="adventure.update",
+            target=f"adventure:{adventure_id}",
+            success=False,
+        )
         return jsonify({
             "id": -1,
             "message": "Adventure not updated due to internal error"
         }), 404
+    record_admin_action(
+        actor_id=current_user.student_id,
+        action="adventure.update",
+        target=f"adventure:{adventure_id}",
+        success=True,
+    )
     return jsonify({
         "id": adventure.adventure_id,
         "message": "Adventure updated successfully"
     }), 200
 
 @admin.route("/api/adventures/<adventure_id>", methods=["DELETE"])
-@login_required
+@admin_required(api=True, user_getter=lambda: current_user)
 def delete_adventure(adventure_id:str):
     """
     The admin indicated that an adventure needs an update. The admin first receive a pre-filled form (GET) where-after
@@ -246,10 +255,6 @@ def delete_adventure(adventure_id:str):
     :param adventure_id:
     :return:
     """
-    if not current_user.is_admin:
-        return jsonify({"id": -1,
-                        "message": "User not authorized to perform this action"
-                        }), 404
     if not isinstance(adventure_id, str):
         return jsonify({"id": -1,
                         "message": "wrong adventure_id received"
@@ -257,6 +262,18 @@ def delete_adventure(adventure_id:str):
 
     adventure_id = int(adventure_id)
     deleted_adventure = dm.delete_adventure(adventure_id)
+    success = deleted_adventure is not None
+    record_admin_action(
+        actor_id=current_user.student_id,
+        action="adventure.delete",
+        target=f"adventure:{adventure_id}",
+        success=success,
+    )
+    if not success:
+        return jsonify({
+            "id": adventure_id,
+            "message": "Adventure not found",
+        }), 404
     return jsonify({"id": adventure_id,
                     "message": "Adventure deleted"
                     }), 200
@@ -266,8 +283,8 @@ def delete_adventure(adventure_id:str):
 =========****************** Persona Administration **************************===========
 ========================================================================================
 """
-@admin.route("/admin/persona_admin", methods=["POST"])
-@login_required
+@admin.route("/admin/persona_admin", methods=["GET"])
+@admin_required(user_getter=lambda: current_user)
 def persona_admin():
     """
     After the admin filled out a form to register a new adventure in the system, this function is called to
@@ -276,54 +293,66 @@ def persona_admin():
     :param adventure:
     :return:
     """
-    email = request.form.get("email","")
-    if is_valid_email_address(email):
-        if dm.student_exists(email):
-            student = dm.get_student(email)
-            return render_template("admin/persona_admin.html", student=student)
+    return render_template("admin/persona_admin.html", student=current_user)
 
-    abort(404, message="Invalid email address") #XXXX FIND THE RIGHT ERROR CODE
+@admin.route("/admin/personas/new", methods=["GET"])
+@admin_required(user_getter=lambda: current_user)
+def create_persona_page():
+    return render_template("admin/persona_admin.html", student=current_user)
 
-@admin.route("/admin/personas/new", methods=["GET","POST"])
-@login_required
+
+@admin.route("/admin/personas/new", methods=["POST"])
+@admin_required(api=True, user_getter=lambda: current_user)
 def create_persona():
-    if not current_user.is_admin:
-        abort(403)
-    if request.method == "POST":
-        persona_data = request.get_json()
+    persona_data = request.get_json()
+    persona, result = dm.create_persona(persona_data)
+    if persona is None:
+        record_admin_action(
+            actor_id=current_user.student_id,
+            action="persona.create",
+            target="persona:new",
+            success=False,
+        )
+        return jsonify({"message": result}), 400
 
-        persona, result = dm.create_persona(persona_data)
-        if persona is None:
-            return jsonify({"message": result}), 400
-
-        return jsonify({
-            "id": persona.persona_id,
-            "message": "Persona saved successfully"
-        }), 201
-    else:
-        return render_template("admin/persona_admin.html")
+    record_admin_action(
+        actor_id=current_user.student_id,
+        action="persona.create",
+        target=f"persona:{persona.persona_id}",
+        success=True,
+    )
+    return jsonify({
+        "id": persona.persona_id,
+        "message": "Persona saved successfully"
+    }), 201
 
 
 @admin.route("/api/personas", methods=["GET"])
-@login_required
+@admin_required(api=True, user_getter=lambda: current_user)
 def list_personas():
-    if not current_user.is_admin:
-        abort(403)
-
     all_personas = dm.get_all_personas()
     serialized_personas = [persona.serialize() for persona in all_personas]
     return jsonify(serialized_personas)
 
 @admin.route("/api/personas/<int:persona_id>", methods=["PUT"])
-@login_required
+@admin_required(api=True, user_getter=lambda: current_user)
 def update_persona(persona_id:int):
-    if not current_user.is_admin:
-        abort(403)
-
     persona_data = request.get_json()
     persona = dm.update_persona(persona_id, persona_data)
     if persona is None:
+        record_admin_action(
+            actor_id=current_user.student_id,
+            action="persona.update",
+            target=f"persona:{persona_id}",
+            success=False,
+        )
         abort(404, message="Persona not found")
+    record_admin_action(
+        actor_id=current_user.student_id,
+        action="persona.update",
+        target=f"persona:{persona_id}",
+        success=True,
+    )
     return jsonify({
         "id": persona.persona_id,
         "message": "Persona updated successfully"
@@ -331,14 +360,23 @@ def update_persona(persona_id:int):
 
 
 @admin.route("/api/personas/<int:persona_id>", methods=["DELETE"])
-@login_required
+@admin_required(api=True, user_getter=lambda: current_user)
 def delete_persona(persona_id:int):
-    if not current_user.is_admin:
-        abort(403)
-
     persona = dm.delete_persona(persona_id)
     if persona is None:
+        record_admin_action(
+            actor_id=current_user.student_id,
+            action="persona.delete",
+            target=f"persona:{persona_id}",
+            success=False,
+        )
         abort(404, message="Persona not found")
+    record_admin_action(
+        actor_id=current_user.student_id,
+        action="persona.delete",
+        target=f"persona:{persona_id}",
+        success=True,
+    )
     return jsonify({
         "id": persona.persona_id,
         "message": "Persona updated successfully"

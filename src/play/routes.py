@@ -14,10 +14,13 @@ import json
 from werkzeug import Response
 from src.support_functions import field_check, fetch_learning_journey_data
 from src.play.session import get_persona_reply, State, dm
-import logging
-
+from src.authorization import (
+    active_student_required,
+    evaluation_access_failure,
+    scene_access_failure,
+)
 from flask import Blueprint, render_template, request, jsonify, url_for, redirect, flash, session
-from flask_login import  login_required, current_user
+from flask_login import current_user
 
 play = Blueprint("play", __name__)
 
@@ -166,17 +169,13 @@ def _saved_attempt_response(
 
 
 @play.route("/api/all_adventures", methods=["GET"])
-@login_required
+@active_student_required(api=True, user_getter=lambda: current_user)
 def all_adventures():
     """
     Fetch all the adventures
     :return:
     """
     print("GET /api/all_adventures")
-    if not current_user.is_active:
-        return jsonify({"id": -1,
-                        "message": "User not active."
-                        }), 404
     target_language, reason = dm.get_student_language(current_user.student_id)
     if target_language is None:
         return jsonify({"id": -1,
@@ -190,7 +189,7 @@ def all_adventures():
 
 
 @play.route("/api/student_adventures", methods=["GET"])
-@login_required
+@active_student_required(api=True, user_getter=lambda: current_user)
 def all_student_adventures():
     """
     Fetches all the full adventure data for all the adventures that are registered to this
@@ -212,12 +211,6 @@ def all_student_adventures():
     :return:
     """
     print("GET /api/student_adventures")
-    if not current_user.is_active:
-
-        return jsonify({"id": -1,
-                        "message": "User not active."
-                        }), 404
-
     # Get all the adventure/scene data for the current student
     # This is not yet with the session data. This will be handled
     # in the next step where per adventure the session data is fetched.
@@ -269,7 +262,7 @@ def all_student_adventures():
 
 
 @play.route("/start_adventure/<int:adventure_id>", methods=["GET"])
-@login_required
+@active_student_required(user_getter=lambda: current_user)
 def start_adventure(adventure_id:int):
     """
     Method	Endpoint	        Purpose
@@ -291,10 +284,6 @@ def start_adventure(adventure_id:int):
        scenes are available for the student.
     """
     print("GET: /start_adventure/<int:adventure_id>")
-
-    if not current_user.is_active:
-        flash("Can't roll the adventure. Student is not active", "login_error")
-        return redirect(url_for("site_landing.login"))
 
     this_student_adventure, reason = dm.reserve_adventure(adventure_id, current_user.student_id)
     if this_student_adventure is None or len(this_student_adventure) < 1:
@@ -332,6 +321,7 @@ def start_adventure(adventure_id:int):
 
 
 @play.route("/play_scene/<int:adventure_id>/<int:scene_id>", methods=["GET"])
+@active_student_required(user_getter=lambda: current_user)
 def play_scene(adventure_id: int, scene_id: int):
     """
     requests the scene_player.html file. This scene_player consists of 2 parts:
@@ -345,15 +335,22 @@ def play_scene(adventure_id: int, scene_id: int):
     :return:
     """
     print("GET /play_scene/<int:adventure_id>/<int:scene_id>")
-    if not current_user.is_active:
-        flash("You need to be logged in to play a scene.", "error")
-        return redirect(url_for("site_landing.login"))
+    access_failure = scene_access_failure(
+        dm,
+        current_user,
+        adventure_id,
+        scene_id,
+        api=False,
+    )
+    if access_failure:
+        return access_failure
     _reset_active_attempt()
 
     return render_template("play/scene_player.html", adventure_id=adventure_id, scene_id=scene_id)
 
 
 @play.route("/api/play_scene/<int:adventure_id>/<int:scene_id>", methods=["GET"])
+@active_student_required(api=True, user_getter=lambda: current_user)
 def scene_execution(adventure_id:int, scene_id:int):
     """
     Fetches all relevant information for the use of a scene and displays this to the adventure_start.html before
@@ -400,10 +397,15 @@ def scene_execution(adventure_id:int, scene_id:int):
     """
     print("GET: /api/play_scene/<int:adventure_id>/<int:scene_id>/")
 
-    if not current_user.is_active:
-        return jsonify({
-            "message": "You need to be logged in to play a scene"
-        }), 403
+    access_failure = scene_access_failure(
+        dm,
+        current_user,
+        adventure_id,
+        scene_id,
+        api=True,
+    )
+    if access_failure:
+        return access_failure
     print(f"adventure_id: {adventure_id}, type: {type(adventure_id)} scene_id: {scene_id}, type: {type(scene_id)}")
     adventure_info, result = dm.get_full_student_adventure_data(adventure_id, current_user.student_id)
     if adventure_info is None or len(adventure_info) < 1:
@@ -465,18 +467,18 @@ def scene_execution(adventure_id:int, scene_id:int):
     "/api/play_scene/<int:adventure_id>/<int:scene_id>/attempts",
     methods=["POST"],
 )
+@active_student_required(api=True, user_getter=lambda: current_user)
 def start_scene_attempt(adventure_id: int, scene_id: int):
     """Discard temporary state so the next learner turn starts fresh."""
-    if not current_user.is_active:
-        return jsonify({
-            "message": "You need to be logged in to retake a scene."
-        }), 403
-    if not dm.scene_is_unlocked(
+    access_failure = scene_access_failure(
+        dm,
+        current_user,
         adventure_id,
-        current_user.student_id,
         scene_id,
-    ):
-        return jsonify({"message": "Scene is locked."}), 403
+        api=True,
+    )
+    if access_failure:
+        return access_failure
 
     completed_attempts = dm.get_nr_of_sessions_for_scene(
         adventure_id,
@@ -524,6 +526,7 @@ def check_fields_in_state(state: State)-> tuple[bool, str]:
 
 
 @play.route("/api/play_scene/<int:adventure_id>/<int:scene_id>", methods=["PUT"])
+@active_student_required(api=True, user_getter=lambda: current_user)
 def receive_chat(adventure_id:int, scene_id:int):
     """
     Trigger to play a scene.
@@ -551,10 +554,15 @@ def receive_chat(adventure_id:int, scene_id:int):
     """
     print("PUT: /api/play_scene/<int:adventure_id>/<int:scene_id>")
 
-    if not current_user.is_active:
-        return jsonify({
-            "message": "You need to be logged in to play a scene."
-        }), 403
+    access_failure = scene_access_failure(
+        dm,
+        current_user,
+        adventure_id,
+        scene_id,
+        api=True,
+    )
+    if access_failure:
+        return access_failure
     if "cycle_count" not in session:
         session["cycle_count"] = 0
     # Differentiate between text and audio input
@@ -570,9 +578,6 @@ def receive_chat(adventure_id:int, scene_id:int):
 
     else:
         return jsonify({"message" : "Expected a text message or audio file."})
-    scene_unlocked = dm.scene_is_unlocked(adventure_id, current_user.student_id, scene_id)
-    if not scene_unlocked:
-        return jsonify({"message" : "Scene is locked. Unlock first previous scenes."}), 500
     expected_context = (current_user.student_id, adventure_id, scene_id)
     active_context = (
         session.get("thread_student_id"),
@@ -721,6 +726,7 @@ def receive_chat(adventure_id:int, scene_id:int):
     return jsonify(answer), 200
 
 @play.route("/adventure_evaluation/<int:adventure_id>/", methods=["GET"])
+@active_student_required(user_getter=lambda: current_user)
 def adventure_evaluation(adventure_id):
     """
     Enables the data collection to establish the view of the full adventure evaluation after the last
@@ -731,12 +737,14 @@ def adventure_evaluation(adventure_id):
     """
     print("GET: /adventure_evaluation/<int:adventure_id>/")
 
-    if not current_user.is_authenticated or not current_user.is_active:
-        flash("Can't evaluate the adventure. Student is not active or authenticated", "login_error")
-        return redirect(url_for('login'))
-    if not dm.adventure_exists(adventure_id):
-        flash("Can't evaluate the adventure. The adventure identify is not known.", "error")
-        return redirect(url_for("site_landing.student_home"))
+    access_failure = evaluation_access_failure(
+        dm,
+        current_user,
+        adventure_id,
+        api=False,
+    )
+    if access_failure:
+        return access_failure
     return render_template("play/adventure_evaluation.html", adventure_id=adventure_id)
 
 
@@ -756,6 +764,7 @@ def split_field(field) -> list[str] | list[Any] | Response:
     return redirect(url_for("site_landing.student_home"))
 
 @play.route("/api/adventure_evaluation/<int:adventure_id>/", methods=["GET"])
+@active_student_required(api=True, user_getter=lambda: current_user)
 def get_adventure_session_data(adventure_id):
     """
     Is called when the last scene of the adventure was completed.
@@ -766,14 +775,14 @@ def get_adventure_session_data(adventure_id):
     """
     print("GET: /api/adventure_evaluation/<int:adventure_id>/")
 
-    if not current_user.is_authenticated or not current_user.is_active:
-        return jsonify({
-            "message": "Can't load the adventure data. Student is not active or authenticated"
-        }), 500
-    if not dm.adventure_exists(adventure_id):
-        return jsonify({
-            "message": "Can't load the adventure data. The adventure identify is not known. "
-        }), 500
+    access_failure = evaluation_access_failure(
+        dm,
+        current_user,
+        adventure_id,
+        api=True,
+    )
+    if access_failure:
+        return access_failure
 
     adventure_session_data, reason = dm.get_full_student_adventure_sessions_data(adventure_id, student_id=current_user.student_id)
     if adventure_session_data is None:
@@ -781,7 +790,7 @@ def get_adventure_session_data(adventure_id):
             "message": "Can't load the adventure data. "
                        "Could not fetch the full adventure "
                        f"frame and session data.\n{reason}"
-        }), 500
+        }), 404
 
     # A possible answer
     # {
@@ -813,6 +822,7 @@ def get_adventure_session_data(adventure_id):
 
 
 @play.route("/api/learning_journey", methods=["GET"], strict_slashes=False)
+@active_student_required(api=True, user_getter=lambda: current_user)
 def learning_journey():
     """
     Calls for the data that enables an overview of all the adventures a user made. Here the student can find
@@ -823,11 +833,6 @@ def learning_journey():
     :return:
     """
     print("GET: /api/learning_journey/")
-
-    if not current_user.is_authenticated:
-        return jsonify({"message": "User not authenticated"}), 401
-    if not current_user.is_active:
-        return jsonify({"message": "User is not active"}), 403
 
     student_adventures, reason = dm.get_all_student_adventures(student_id=current_user.student_id)
     if student_adventures is None:

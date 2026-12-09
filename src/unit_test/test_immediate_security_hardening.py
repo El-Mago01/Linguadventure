@@ -5,6 +5,7 @@ import runpy
 import pytest
 import dotenv
 from flask import Flask
+from werkzeug.security import generate_password_hash
 
 from src import helper_functions
 from src.models import Student, db, login_manager
@@ -83,7 +84,7 @@ def profile_app():
             first_name="First",
             last_name="Learner",
             email="first@example.com",
-            password_hash="test-hash",
+            password_hash=generate_password_hash("first-password"),
             original_language="English",
             target_language="Portuguese",
             is_active=True,
@@ -92,7 +93,7 @@ def profile_app():
             first_name="Second",
             last_name="Learner",
             email="second@example.com",
-            password_hash="test-hash",
+            password_hash=generate_password_hash("second-password"),
             original_language="English",
             target_language="Portuguese",
             is_active=True,
@@ -101,7 +102,7 @@ def profile_app():
             first_name="Inactive",
             last_name="Learner",
             email="inactive@example.com",
-            password_hash="test-hash",
+            password_hash=generate_password_hash("inactive-password"),
             original_language="English",
             target_language="Portuguese",
             is_active=False,
@@ -186,7 +187,10 @@ def test_profile_deletion_logs_out_only_the_current_student(profile_app):
 
     with app.test_client() as client:
         _log_in(client, student_ids["first"])
-        response = client.delete("/api/student_profile_data/")
+        response = client.delete(
+            "/api/student_profile_data/",
+            json={"password": "first-password"},
+        )
         with client.session_transaction() as flask_session:
             assert "_user_id" not in flask_session
 
@@ -194,6 +198,54 @@ def test_profile_deletion_logs_out_only_the_current_student(profile_app):
     with app.app_context():
         assert db.session.get(Student, student_ids["first"]) is None
         assert db.session.get(Student, student_ids["second"]) is not None
+
+
+@pytest.mark.parametrize("payload", [{}, {"password": "wrong-password"}])
+def test_profile_deletion_requires_the_current_password(profile_app, payload):
+    app, student_ids = profile_app
+
+    with app.test_client() as client:
+        _log_in(client, student_ids["first"])
+        response = client.delete("/api/student_profile_data/", json=payload)
+
+    assert response.status_code == 403
+    assert response.get_json() == {"message": "Current password is incorrect"}
+    with app.app_context():
+        assert db.session.get(Student, student_ids["first"]) is not None
+
+
+def test_allowlisted_email_registration_still_creates_a_learner(
+    profile_app,
+    tmp_path,
+    monkeypatch,
+):
+    app, _student_ids = profile_app
+    admin_file, _source_directory = _write_temporary_admin_file(
+        tmp_path,
+        "new-admin@example.com\n",
+    )
+    monkeypatch.setattr(helper_functions, "ADMIN_FILE_PATH", admin_file)
+    monkeypatch.setattr(routes, "render_template", lambda *_args, **_kwargs: "page")
+
+    with app.test_client() as client:
+        response = client.post(
+            "/register",
+            data={
+                "email": "new-admin@example.com",
+                "password": "registration-password",
+                "first_name": "New",
+                "last_name": "Learner",
+                "original_language": "English",
+                "target_language": "Portuguese",
+            },
+        )
+
+    assert response.status_code == 200
+    with app.app_context():
+        registered = db.session.execute(
+            db.select(Student).where(Student.email == "new-admin@example.com")
+        ).scalar_one()
+        assert registered.is_admin is False
 
 
 def test_legacy_id_based_profile_routes_are_not_registered(profile_app):
@@ -211,7 +263,11 @@ def test_legacy_id_based_profile_routes_are_not_registered(profile_app):
     assert delete_response.status_code == 404
 
 
-def _execute_app_module(monkeypatch, run_name="security_config_test"):
+def _execute_app_module(
+    monkeypatch,
+    run_name="security_config_test",
+    promotion_callback=None,
+):
     monkeypatch.delenv("FLASK_SECRET_KEY", raising=False)
     monkeypatch.setenv("OPENAI_API_KEY", "openai-only-secret")
 
@@ -221,8 +277,51 @@ def _execute_app_module(monkeypatch, run_name="security_config_test"):
 
     monkeypatch.setattr(dotenv, "load_dotenv", load_test_environment)
     monkeypatch.setattr(db, "create_all", lambda: None)
-    monkeypatch.setattr(helper_functions, "promote_admin_users", lambda: None)
+    monkeypatch.setattr(
+        helper_functions,
+        "promote_admin_users",
+        promotion_callback or (lambda: None),
+    )
     return runpy.run_path(str(APP_PATH), run_name=run_name)
+
+
+def test_app_startup_does_not_promote_allowlisted_accounts(monkeypatch):
+    def fail_if_called():
+        raise AssertionError("application startup must not promote administrators")
+
+    _execute_app_module(monkeypatch, promotion_callback=fail_if_called)
+
+
+def test_promote_admin_cli_is_the_explicit_promotion_path(monkeypatch):
+    namespace = _execute_app_module(monkeypatch)
+    app = namespace["create_app"](
+        "sqlite://",
+        config={"TESTING": True, "SECRET_KEY": "test-only-secret"},
+    )
+    with app.app_context():
+        db.metadata.create_all(db.engine)
+        student = Student(
+            first_name="Future",
+            last_name="Admin",
+            email="future-admin@example.com",
+            password_hash=generate_password_hash("admin-password"),
+            is_admin=False,
+        )
+        db.session.add(student)
+        db.session.commit()
+
+    result = app.test_cli_runner().invoke(
+        args=["promote-admin", "future-admin@example.com"]
+    )
+
+    assert result.exit_code == 0
+    with app.app_context():
+        promoted = db.session.execute(
+            db.select(Student).where(
+                Student.email == "future-admin@example.com"
+            )
+        ).scalar_one()
+        assert promoted.is_admin is True
 
 
 def test_default_app_uses_only_the_flask_secret(monkeypatch):
