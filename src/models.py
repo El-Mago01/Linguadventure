@@ -233,6 +233,7 @@ class Student_Adventure(db.Model):
             student_adventure["strengths"] = self.strengths
             student_adventure["areas_to_improve"] = self.areas_to_improve
             student_adventure["practice_tips"] = self.practice_tips
+            student_adventure["missing_to_next_level"] = self.missing_to_next_level
             student_adventure["status"] = self.status
             student_adventure["progress_percent"] = self.progress_percent
             student_adventure["total_scenes"] = self.total_scenes
@@ -351,6 +352,11 @@ class Session(db.Model):
     # sessions can be repeated. sequence_nr will indicate how many sessions exists for this scene/student/adventure
     sequence_nr = db.Column(db.Integer, nullable=False)
     estimated_CEFR_level = db.Column(db.String)
+    completed_at = db.Column(
+        db.DateTime(timezone=True),
+        nullable=True,
+        default=lambda: datetime.datetime.now(datetime.UTC),
+    )
 
     def serialize(self)->dict:
         session_data = {}
@@ -366,6 +372,9 @@ class Session(db.Model):
         session_data["scene_status"] = self.scene_status
         session_data["sequence_nr"] = self.sequence_nr
         session_data["estimated_CEFR_level"] = self.estimated_CEFR_level
+        session_data["completed_at"] = (
+            self.completed_at.isoformat() if self.completed_at else None
+        )
         return session_data
 
 

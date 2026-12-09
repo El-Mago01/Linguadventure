@@ -378,7 +378,7 @@
         $('reflection').scrollIntoView({behavior:'smooth', block:'start'});
     }
 
-    function resetForAttempt(id) {
+    function resetForAttempt(id, number = id) {
         attemptId = id;
         finished = false;
         nextSceneId = null;
@@ -390,7 +390,7 @@
         $('closed-note').classList.add('hidden');
         $('reflection').classList.add('hidden');
         $('scene-progress').textContent = 'Conversation in progress';
-        $('attempt-label').textContent = id != null ? `· Attempt ${id}` : '';
+        $('attempt-label').textContent = number != null ? `· Attempt ${number}` : '';
         $('conversation').classList.remove('hidden');
         $('preparation').classList.add('hidden');
     }
@@ -398,7 +398,21 @@
     async function startNewAttempt() {
         if (busy || paused) return;
         if (!window.confirm('Start a new attempt? Your completed attempt remains saved, but this page will show a fresh conversation.')) return;
-        window.location.reload();
+        setBusy(true);
+        try {
+            const response = await fetch(`${API_URL}/attempts`, {
+                method: 'POST',
+                headers: {'Accept': 'application/json'},
+            });
+            if (!response.ok) throw new Error(`HTTP ${response.status}: ${(await response.text()).slice(0, 180)}`);
+            const result = await response.json();
+            resetForAttempt(result.attempt_id ?? null, result.attempt_number ?? null);
+            if (result.persona_turn) appendTurn(result.persona_turn, 'persona', true);
+        } catch (error) {
+            notify(`Could not start a new attempt: ${error.message}`, true);
+        } finally {
+            setBusy(false);
+        }
     }
 
     async function loadScene() {

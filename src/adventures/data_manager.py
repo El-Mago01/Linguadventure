@@ -870,11 +870,10 @@ class AdventureDataManager:
 
         student_adventure_to_update.adventure_achievement = evaluation.get("adventure_achievement","")
         student_adventure_to_update.estimated_CEFR_level = evaluation.get("estimated_CEFR_level","")
-        student_adventure_to_update.strengths = evaluation.get("strengths", "")
-        student_adventure_to_update.phrases_successfully_used = evaluation.get("areas_to_improve", "")
-        student_adventure_to_update.practice_tips = evaluation.get("practice_tips", "")
-        student_adventure_to_update.areas_to_improve = evaluation.get("areas_to_improve", "")
-        student_adventure_to_update.missing_to_next_level = evaluation.get("missing_to_next_level","")
+        student_adventure_to_update.strengths = evaluation.get("strengths") or ""
+        student_adventure_to_update.practice_tips = evaluation.get("practice_tips") or ""
+        student_adventure_to_update.areas_to_improve = evaluation.get("areas_to_improve") or ""
+        student_adventure_to_update.missing_to_next_level = evaluation.get("missing_to_next_level") or ""
         status_code = student_adventure_to_update.status_code
         student_adventure_to_update.progress_percent = calculate_progress_percent(status_code)
         student_adventure_to_update.total_scenes = len(status_code)

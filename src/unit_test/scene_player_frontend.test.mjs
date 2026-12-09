@@ -116,38 +116,11 @@ async function loadPersonaLabels(persona) {
 async function clickRetake() {
     const handlers = new Map();
     const elements = new Map();
-    let reloadCount = 0;
+    const requests = [];
 
     const getElement = (id) => {
         if (!elements.has(id)) elements.set(id, makeElement(id, handlers));
         return elements.get(id);
-    };
-
-    const response = {
-        ok: true,
-        status: 200,
-        async json() {
-            return {
-                adventure: { title: 'Lisbon Adventure' },
-                scene: {
-                    title: 'At the station',
-                    goal: 'Ask for directions',
-                    vocabulary: '',
-                    grammar: '',
-                },
-                persona: {},
-                can_play: true,
-                scene_completed: true,
-                adventure_completed: false,
-                next_scene_id: null,
-                next_scene_unlocked: false,
-                feedback: {},
-                attempt_id: 2,
-            };
-        },
-        async text() {
-            return '';
-        },
     };
 
     const context = vm.createContext({
@@ -157,14 +130,50 @@ async function clickRetake() {
             getElementById: getElement,
             createElement: (tag) => makeElement(tag, handlers),
         },
-        fetch: async () => response,
-        window: {
-            location: {
-                pathname: '/play_scene/1/2',
-                reload() {
-                    reloadCount += 1;
+        fetch: async (url, options = {}) => {
+            requests.push({url, method: options.method ?? 'GET'});
+            if (options.method === 'POST') {
+                return {
+                    ok: true,
+                    status: 200,
+                    async json() {
+                        return {
+                            attempt_id: null,
+                            attempt_number: 3,
+                            persona_turn: null,
+                        };
+                    },
+                    async text() { return ''; },
+                };
+            }
+            return {
+                ok: true,
+                status: 200,
+                async json() {
+                    return {
+                        adventure: { title: 'Lisbon Adventure' },
+                        scene: {
+                            title: 'At the station',
+                            goal: 'Ask for directions',
+                            vocabulary: '',
+                            grammar: '',
+                        },
+                        persona: {},
+                        can_play: true,
+                        scene_completed: true,
+                        adventure_completed: false,
+                        next_scene_id: null,
+                        next_scene_unlocked: false,
+                        feedback: {},
+                        attempt_id: 2,
+                        attempt_number: 2,
+                    };
                 },
-            },
+                async text() { return ''; },
+            };
+        },
+        window: {
+            location: { pathname: '/play_scene/1/2' },
             confirm: () => true,
             addEventListener() {},
         },
@@ -174,11 +183,24 @@ async function clickRetake() {
     await new Promise((resolve) => setImmediate(resolve));
     await handlers.get('retake-button:click')();
 
-    return reloadCount;
+    return {
+        requests,
+        attemptLabel: getElement('attempt-label').textContent,
+        reflectionHidden: getElement('reflection').classList.contains('hidden'),
+        messageFormHidden: getElement('message-form').classList.contains('hidden'),
+    };
 }
 
-test('retaking a completed scene reloads it as a fresh conversation', async () => {
-    assert.equal(await clickRetake(), 1);
+test('retaking a completed scene explicitly starts a fresh temporary attempt', async () => {
+    const result = await clickRetake();
+
+    assert.deepEqual(result.requests.map(({url, method}) => ({url, method})), [
+        {url: '/api/play_scene/1/2', method: 'GET'},
+        {url: '/api/play_scene/1/2/attempts', method: 'POST'},
+    ]);
+    assert.equal(result.attemptLabel, '· Attempt 3');
+    assert.equal(result.reflectionHidden, true);
+    assert.equal(result.messageFormHidden, false);
 });
 
 test('persona first and last names label the scene and conversation', async () => {

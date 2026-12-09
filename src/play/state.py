@@ -1,4 +1,4 @@
-from typing_extensions import TypedDict
+from typing_extensions import NotRequired, TypedDict
 from typing import Annotated, Literal
 from langgraph.graph.message import add_messages
 
@@ -16,3 +16,5 @@ class State(TypedDict):
     adventure_id: int
     scene_id: int
     student_id: int
+    attempt_id: NotRequired[int]
+    attempt_number: NotRequired[int]

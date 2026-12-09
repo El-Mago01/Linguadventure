@@ -48,7 +48,10 @@
           <div class="rounded-2xl border border-white/10 bg-white/5 p-6"><h2 class="text-lg font-bold text-amber-300">↗ Opportunities to improve</h2><ul id="improvements" class="mt-3 space-y-2 text-sm text-slate-300"></ul></div>
         </div>
       </section>
-      <section class="rounded-2xl border border-white/10 bg-white/5 p-6"><h2 class="text-lg font-bold">💡 Tips for next session</h2><p id="practice-tips" class="mt-3 whitespace-pre-line text-slate-300"></p></section>
+      <section class="grid gap-5 lg:grid-cols-2">
+        <div class="rounded-2xl border border-white/10 bg-white/5 p-6"><h2 class="text-lg font-bold">💡 Tips for next practice</h2><p id="practice-tips" class="mt-3 whitespace-pre-line text-slate-300"></p></div>
+        <div class="rounded-2xl border border-white/10 bg-white/5 p-6"><h2 class="text-lg font-bold">↗ Path to the next CEFR level</h2><p id="missing-next-level" class="mt-3 whitespace-pre-line text-slate-300"></p></div>
+      </section>
       <section id="scene-details" class="rounded-2xl border border-white/10 bg-white/5 p-5 sm:p-7">
         <div class="flex flex-wrap items-center justify-between gap-3"><div><h2 class="text-2xl font-bold">Scene-by-scene feedback</h2><p class="mt-1 text-sm text-slate-400">Select a scene to review its most recent completed attempt.</p></div></div>
         <div id="scene-tabs" role="tablist" aria-label="Completed scenes" class="mt-6 flex flex-wrap gap-2"></div>
@@ -144,7 +147,8 @@
     display('summary', e['summary']);
     renderList('strengths', e.strengths);
     renderList('improvements', e.areas_to_improve);
-    display('practice-tips', parts(e.practice_tips ?? data.practice_tips).join('\n'));
+    display('practice-tips', parts(e.practice_tips).join('\n'));
+    display('missing-next-level', parts(e.missing_to_next_level).join('\n'));
     const generatedDate = dateLabel(e.generated_at);
     display('generated-at', generatedDate ? `Evaluation updated ${generatedDate}` : '', '');
     const tabs = $('scene-tabs'); tabs.replaceChildren();
