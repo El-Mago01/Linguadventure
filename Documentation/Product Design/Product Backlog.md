@@ -1,0 +1,149 @@
+Most importantly, I found three immediate security issues:
+
+- If .admin exists, registration currently makes every new registrant an administrator because the email is not checked in helper_functions.py.
+- Profile routes and /delete_user/<id> lack authentication/ownership protection in routes.py.
+- The Flask session secret is overwritten with the OpenAI API key, while the development debugger is enabled in app.py.
+
+These should be corrected even before a small external test.
+
+The estimates below represent approximate coding-agent tokens, including implementation, tests, and basic documentation. They exclude legal advice, design work, manual penetration testing, cloud costs, and operational work performed outside the repository.
+
+## Product-readiness backlog
+
+| Priority | Topic | Impact estimate | Current status | Effort estimate |
+|---:|---|---|---|---:|
+| P0-1 | Authorization and ownership enforcement | Critical — prevents unauthorized profile access, deletion, and admin takeover | 🔴 Critical gaps | 12–18k |
+| P0-2 | Configuration, secrets, and session security | Critical — prevents forged sessions and secret exposure | 🔴 Unsafe configuration | 10–16k |
+| P0-3 | CSRF, rate limiting, security headers, and request limits | Critical — prevents forged actions, brute force, and resource exhaustion | 🔴 Missing | 16–24k |
+| P0-4 | Privacy, consent, retention, and minors policy | Critical — required for handling profiles, transcripts, evaluations, and possibly audio | 🔴 Missing | 22–38k |
+| P0-5 | AI safety and educational guardrails | Critical — reduces harmful, inappropriate, misleading, or manipulated AI responses | 🟠 Partial | 20–32k |
+| P0-6 | PostgreSQL, schema migrations, and database constraints | Critical for many users — enables safe concurrent writes and repeatable upgrades | 🟡 SQLite POC | 28–45k |
+| P0-7 | Durable multi-worker conversation state | Critical for scaling — conversations must survive restarts and work across servers | 🟡 In-memory only | 22–36k |
+| P0-8 | Production deployment baseline | Critical — secure HTTPS deployment, production WSGI server, health checks, and controlled configuration | 🔴 Missing | 20–32k |
+| P0-9 | Reliable isolated tests and CI pipeline | Critical — prevents broken or unsafe releases | 🟠 Partial | 28–45k |
+| P1-10 | LLM reliability, retries, timeouts, fallbacks, and cost limits | High — prevents hanging conversations, uncontrolled cost, and poor recovery | 🟠 Partial | 20–34k |
+| P1-11 | Observability, monitoring, and incident response | High — makes production problems detectable and diagnosable | 🟠 Partial | 16–26k |
+| P1-12 | Backups and disaster recovery | High — protects learner progress and content | 🔴 Missing | 12–20k |
+| P1-13 | Production image/audio storage | High — local files do not work reliably across multiple servers | 🟡 Local filesystem | 14–24k |
+| P1-14 | Complete account lifecycle | High — verification, password reset, session revocation, and admin MFA | 🟠 Basic login only | 22–36k |
+| P1-15 | Performance, pagination, caching, and query optimization | High at scale — prevents slow pages and excessive database/AI work | 🟠 Not scale-tested | 18–30k |
+| P1-16 | Explicit API schemas and service boundaries | High maintainability — prevents frontend/backend contract drift | 🟠 Partial | 20–34k |
+| P2-17 | Accessibility, mobile UX, and production audio experience | Medium–High — determines whether the learning experience is broadly usable | 🟠 Partial/experimental | 28–50k |
+| P2-18 | Adventure publishing, versioning, and content QA | Medium–High — prevents broken content from affecting active learners | 🟠 Basic CRUD only | 18–30k |
+| P2-19 | Product analytics, support tools, and operational administration | Medium — supports product decisions and user assistance | 🔴 Missing | 16–28k |
+| P2-20 | Billing, subscriptions, and entitlements | Commercial impact — required only for a paid product | 🔴 Missing/optional | 28–45k |
+
+## What each major topic includes
+
+### P0-1: Authorization
+
+- Fix the registration-time admin escalation.
+- Require login on every learner page and API.
+- Verify that the current user owns the requested profile, adventure progress, session, and evaluation.
+- Remove or secure /delete_user/<id>.
+- Use consistent 401, 403, and 404 responses.
+- Add authorization regression tests for every sensitive endpoint.
+
+### P0-2 and P0-3: Web security
+
+- Keep FLASK_SECRET_KEY completely separate from OPENAI_API_KEY.
+- Fail startup when required configuration is missing.
+- Rotate any key that may have been used for more than one purpose.
+- Secure cookies with Secure, HttpOnly, and SameSite.
+- Add CSRF tokens to forms and authenticated JSON mutations.
+- Rate-limit login, registration, AI turns, uploads, and administration.
+- Add CSP, HSTS, clickjacking, and MIME-sniffing protections.
+- Configure maximum JSON, form, and upload sizes.
+
+Flask explicitly recommends secure cookie settings, security headers, resource limits, and CSRF protection for cookie-authenticated applications. Flask security guidance (https://flask.palletsprojects.com/en/stable/web-security/) OWASP also recommends CSRF tokens and layered rate limits for login and signup flows. OWASP CSRF guidance (https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html), OWASP anti-automation guidance (https://cheatsheetseries.owasp.org/cheatsheets/Bot_Management_and_Anti-Automation_Cheat_Sheet.html)
+
+### P0-4: Privacy and data lifecycle
+
+You store identity data, learner history, conversation text, AI evaluations, and potentially voice recordings. The product needs:
+
+- A documented purpose and legal basis for every collected field.
+- A privacy notice and terms.
+- Explicit consent where required.
+- Data retention periods.
+- Account export, correction, and complete deletion.
+- Pseudonymous IDs in AI and observability providers.
+- Data-processing agreements and international-transfer review.
+- A decision on whether minors may register; if so, appropriate age and parental controls.
+- A review of which conversation data is sent to OpenAI and Langfuse.
+
+EU guidance requires data minimisation, retention limits, security, transparency, and privacy by design. European Commission GDPR principles (https://commission.europa.eu/law/law-topic/data-protection/information-business-and-organisations/principles-gdpr_en)
+
+OpenAI states that API data is not used for training by default, but abuse-monitoring logs may retain inputs and outputs for up to 30 days unless other approved controls apply. This still needs to be disclosed and reflected in your data design. OpenAI API data controls (https://developers.openai.com/api/docs/guides/your-data?product=service)
+
+### P0-5: AI safety and learning quality
+
+- Moderate learner input and persona output.
+- Defend story prompts against prompt injection.
+- Prevent sexual, abusive, discriminatory, self-harm, or otherwise inappropriate persona behavior.
+- Add stricter policies if minors are allowed.
+- Treat CEFR estimates as guidance, not certified assessments.
+- Validate all structured model responses before persistence.
+- Create automated conversation-quality and story-consistency evaluations.
+- Add a learner reporting mechanism and administrator review workflow.
+- Version prompts and models so regressions are traceable.
+
+The existing Pydantic output validation is a good starting point, but it does not cover content safety or educational validity.
+
+### P0-6 and P0-7: Multi-user persistence
+
+The application currently uses SQLite and LangGraph’s InMemorySaver in session.py. For many concurrent users:
+
+- Move application data to managed PostgreSQL.
+- Introduce Alembic/Flask-Migrate migrations.
+- Add foreign-key rules, indexes, uniqueness constraints, and optimistic locking where needed.
+- Move conversation checkpoints to a persistent store such as PostgreSQL or Redis.
+- Ensure two application workers can process different learners without losing or mixing state.
+- Make scene completion idempotent so retries cannot create duplicate progress.
+
+### P0-8: Production deployment
+
+- Run behind Gunicorn or another production WSGI server.
+- Containerize the application.
+- Use HTTPS and a reverse proxy/load balancer.
+- Add /health and /ready checks.
+- Separate development, test, staging, and production configuration.
+- Use a managed secrets system.
+- Automate deployment and rollback.
+- Disable debug mode, reloader, startup db.create_all(), and automatic admin promotion.
+
+Flask explicitly says its built-in development server and debugger must not be used in production. Flask production deployment guidance (https://flask.palletsprojects.com/en/stable/deploying/)
+
+### P0-9: Testing and delivery
+
+The current 51 isolated Python tests and five browser test files are a valuable base. Product readiness still requires:
+
+- A CI pipeline for every change.
+- Isolated PostgreSQL integration tests.
+- Authorization and CSRF tests.
+- End-to-end registration, login, adventure, retake, evaluation, and deletion tests.
+- Mocked AI contract tests plus controlled AI evaluation runs.
+- Dependency, secret, and static-security scanning.
+- Migration upgrade/rollback tests.
+- Load tests for concurrent scene conversations.
+- A staging deployment gate.
+
+The current root tests still have database and import side effects, and pyproject.toml does not declare every runtime/test dependency.
+
+## Overall estimate
+
+- Security and public-beta foundation, P0: approximately 178–286k tokens
+- Reliable scalable product foundation, P0 + P1: approximately 300–490k tokens
+- Complete product backlog including P2: approximately 390–643k tokens
+
+A sensible implementation order is:
+
+1. Fix P0-1 through P0-3 immediately.
+2. Decide privacy, age policy, and AI-safety requirements before expanding data collection.
+3. Move to PostgreSQL and durable conversation storage.
+4. Establish deployment and CI.
+5. Invite a small controlled beta.
+6. Add P1 operational reliability.
+7. Only then invest heavily in audio, analytics, publishing workflows, and billing.
+
+The codebase does not need to be discarded. The existing Flask/SQLAlchemy structure, learner flows, admin tools, 
+structured AI outputs, and alignment tests can be evolved into the product foundation.

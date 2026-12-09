@@ -11,8 +11,15 @@ Important clarification. The jargon in this application distinguishes 3 types of
 3. ADMIN: An entity that has a valid profile which has "is_admin" set as True, and logged-on
 """
 import os
+from pathlib import Path
+
 from dotenv import load_dotenv
 from flask import Flask
+
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+load_dotenv(dotenv_path=PROJECT_ROOT / ".env", override=False)
+
 from src.data_manager import DataManager, db, login_manager
 from src.site_landing.routes import site_landing
 from src.adventures import adventures
@@ -26,7 +33,7 @@ from src.helper_functions import promote_admin_users
 
 
 dm = DataManager()
-def create_app(database_uri=None):
+def create_app(database_uri=None, config=None):
     """
     This turns the app creation into an app-factory. E.g. For testing you'd like to use a different database
     then for a production environment. Therefor, using create_app("sqlite:///test_db.db") will create a specific
@@ -35,12 +42,25 @@ def create_app(database_uri=None):
     :return:
     """
     this_app = Flask(__name__, template_folder="../templates", static_folder="../static")
-    if database_uri:
-        this_app.config["SQLALCHEMY_DATABASE_URI"] = database_uri
-    else:
-        this_app.config["SQLALCHEMY_DATABASE_URI"] = "sqlite:///../../data/linguadventure.sqlite"
-    print("DB inside create_app:", id(db))
-    this_app.config["SECRET_KEY"] = os.getenv("FLASK_SECRET_KEY")
+    this_app.config.from_mapping(
+        SQLALCHEMY_DATABASE_URI=(
+            database_uri or "sqlite:///../../data/linguadventure.sqlite"
+        ),
+        SECRET_KEY=os.getenv("FLASK_SECRET_KEY"),
+        DEBUG=False,
+    )
+    if config:
+        this_app.config.update(config)
+
+    flask_secret = this_app.config.get("SECRET_KEY")
+    if not flask_secret:
+        raise RuntimeError("FLASK_SECRET_KEY is required")
+    openai_secret = os.getenv("OPENAI_API_KEY")
+    if openai_secret and flask_secret == openai_secret:
+        raise RuntimeError(
+            "FLASK_SECRET_KEY and OPENAI_API_KEY must be different"
+        )
+
     db.init_app(this_app)
     login_manager.init_app(this_app)
     # Blueprints
@@ -57,11 +77,7 @@ def create_app(database_uri=None):
     return this_app
 
 app = create_app()
-print("Static folder: ", app.static_folder)
 basedir = os.path.abspath(os.path.dirname(__file__))
-
-load_dotenv()  # Load environment variables from .env file
-app.secret_key = os.getenv("OPENAI_API_KEY")
 
 with app.app_context():
     db.create_all()
@@ -69,5 +85,10 @@ with app.app_context():
     promote_admin_users()
 
 if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=5000, debug=True, use_reloader=True)
+    app.run(
+        host="127.0.0.1",
+        port=5000,
+        debug=False,
+        use_reloader=False,
+    )
 

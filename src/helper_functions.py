@@ -1,8 +1,9 @@
 import re
-import os
+from pathlib import Path
 from src.data_manager import DataManager, logging
 
 dm = DataManager()
+ADMIN_FILE_PATH = Path(__file__).resolve().parents[1] / ".admin"
 
 def is_valid_email_address(email:str) -> bool:
     """
@@ -13,7 +14,18 @@ def is_valid_email_address(email:str) -> bool:
     pattern = r"\w+([-+.']\w+)*@\w+([-.]\w+)*\.\w+([-.]\w+)*"
     return re.fullmatch(pattern, email) is not None
 
-def check_admin_user(email:str,at_registration:bool=False) -> bool:
+def _admin_email_addresses() -> set[str]:
+    if not ADMIN_FILE_PATH.is_file():
+        return set()
+    with ADMIN_FILE_PATH.open("r", encoding="utf-8") as admin_file:
+        return {
+            line.strip().lower()
+            for line in admin_file
+            if is_valid_email_address(line.strip().lower())
+        }
+
+
+def check_admin_user(email: str, at_registration: bool = False) -> bool:
     """
     This function checks if this user's email address is located in the .admin file.
     If it is, True is returned, otherwise False. Typically, the client application can then use
@@ -21,17 +33,11 @@ def check_admin_user(email:str,at_registration:bool=False) -> bool:
     :param email:
     :return:
     """
-    if not is_valid_email_address(email):
+    del at_registration  # Kept temporarily for backwards-compatible callers.
+    normalized_email = email.strip().lower() if isinstance(email, str) else ""
+    if not is_valid_email_address(normalized_email):
         return False
-    if os.path.exists("../.admin"):
-        with open("../.admin", 'r') as file:
-            admin_mail_addresses = file.readlines()
-            if at_registration:
-                return True
-            if email in admin_mail_addresses:
-                return True
-            return False
-    return False
+    return normalized_email in _admin_email_addresses()
 
 def promote_admin_users(email:str=""):
     """
@@ -40,21 +46,13 @@ def promote_admin_users(email:str=""):
     a student with that email address exists. If it does, it is promoted to admin
     :return:
     """
-    print("This is the current directory: ",os.getcwd())
-    if os.path.exists("../.admin"):
-        with open("../.admin", 'r') as file:
-            admin_mail_addresses = file.read().splitlines()
-            list_valid_admin_addresses = []
-            for email in admin_mail_addresses:
-                if is_valid_email_address(email.strip()):
-                    list_valid_admin_addresses.append(email)
-            if len(list_valid_admin_addresses) > 0:
-                for email in list_valid_admin_addresses:
-                    if email == "":
-                        dm.make_admin(email)
-                    if dm.student_exists(email):
-                        dm.make_admin(email)
-                        logging.info(f"User with {email} has been promoted to admin")
+    del email
+    for admin_email in _admin_email_addresses():
+        if dm.student_exists(admin_email):
+            dm.make_admin(admin_email)
+            logging.info(
+                f"User with {admin_email} has been promoted to admin"
+            )
 
 
 def promote_to_admin(email):
