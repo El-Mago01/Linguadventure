@@ -201,7 +201,15 @@ def test_create_persona_route_returns_validation_message():
     app.register_blueprint(routes.admin)
 
     with (
-        patch.object(routes, "current_user", SimpleNamespace(is_admin=True)),
+        patch.object(
+            routes,
+            "current_user",
+            SimpleNamespace(
+                is_admin=True,
+                is_active=True,
+                student_id=1,
+            ),
+        ),
         patch.object(
             routes.dm,
             "create_persona",

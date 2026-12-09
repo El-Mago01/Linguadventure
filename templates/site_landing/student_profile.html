@@ -71,6 +71,10 @@
         <dialog id="delete-dialog" aria-labelledby="delete-title" class="m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl border border-white/15 bg-slate-900 p-6 text-white backdrop:bg-slate-950/80">
             <h2 id="delete-title" class="text-xl font-semibold">Delete your profile?</h2>
             <p class="mt-2 text-sm text-slate-300">This action cannot be undone.</p>
+            <label for="delete-password" class="mt-4 grid gap-2 text-sm font-medium">
+                Enter your current password to confirm
+                <input id="delete-password" type="password" autocomplete="current-password" class="rounded-lg border border-white/20 bg-slate-950 px-3 py-2.5 focus:outline-teal-400">
+            </label>
             <p id="delete-error" role="alert" class="mt-2 text-sm text-rose-300" hidden></p>
             <form method="dialog" class="mt-6 flex flex-wrap justify-end gap-3">
                 <button id="cancel-delete" autofocus class="rounded-lg border border-white/20 px-4 py-2">Cancel</button>
@@ -173,6 +177,7 @@
         $('retry-profile').addEventListener('click', loadProfile);
         $('open-delete').addEventListener('click', () => {
             showError('delete-error');
+            $('delete-password').value = '';
             dialog.showModal();
         });
         dialog.addEventListener('cancel', (event) => {
@@ -184,7 +189,7 @@
             $('cancel-delete').disabled = $('confirm-delete').disabled = true;
             showError('delete-error');
             try {
-                await request('DELETE');
+                await request('DELETE', {password: $('delete-password').value});
                 window.location.replace('/');
             } catch (error) {
                 showError('delete-error', error.message);

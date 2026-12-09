@@ -26,6 +26,7 @@ async function runDelete(deleteResponse) {
     const handlers = new Map();
     const elements = new Map();
     const redirects = [];
+    const requests = [];
     const fieldNames = [
         'first_name',
         'last_name',
@@ -62,6 +63,7 @@ async function runDelete(deleteResponse) {
         'delete-section',
         'cancel-delete',
         'confirm-delete',
+        'delete-password',
     ]) {
         elements.set(id, makeElement(id));
     }
@@ -72,6 +74,7 @@ async function runDelete(deleteResponse) {
         },
     };
     elements.get('delete-dialog').showModal = () => {};
+    elements.get('delete-password').value = 'current-password';
 
     const profileResponse = response(200, {
         first_name: 'Ada',
@@ -93,9 +96,10 @@ async function runDelete(deleteResponse) {
                 return null;
             },
         },
-        fetch: async (_url, options) => (
-            options.method === 'GET' ? profileResponse : deleteResponse
-        ),
+        fetch: async (url, options) => {
+            requests.push({url, options});
+            return options.method === 'GET' ? profileResponse : deleteResponse;
+        },
         window: {
             location: {
                 assign(url) {
@@ -112,7 +116,7 @@ async function runDelete(deleteResponse) {
     await new Promise((resolve) => setImmediate(resolve));
     await handlers.get('confirm-delete:click')();
 
-    return { elements, redirects };
+    return { elements, redirects, requests };
 }
 
 test('delete displays the backend JSON message when the request fails', async () => {
@@ -136,8 +140,12 @@ test('delete retains the unavailable fallback for a non-JSON 404 response', asyn
 });
 
 test('delete redirects to the landing page after a successful 204 response', async () => {
-    const { elements, redirects } = await runDelete(response(204, null));
+    const { elements, redirects, requests } = await runDelete(response(204, null));
 
     assert.equal(elements.get('delete-error').hidden, true);
+    const deleteRequest = requests.find(({options}) => options.method === 'DELETE');
+    assert.deepEqual(JSON.parse(deleteRequest.options.body), {
+        password: 'current-password',
+    });
     assert.deepEqual(redirects, [['replace', '/']]);
 });

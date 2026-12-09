@@ -1,5 +1,6 @@
 from types import SimpleNamespace
 from unittest.mock import patch
+from contextlib import contextmanager
 
 from flask import Flask
 from langchain_core.messages import AIMessage, HumanMessage
@@ -38,10 +39,25 @@ def _adventure_data():
     }
 
 
+@contextmanager
+def _authorized_scene(routes):
+    with (
+        patch.object(
+            routes.dm,
+            "student_adventure_exists",
+            return_value=True,
+        ),
+        patch.object(routes.dm, "scene_exists", return_value=True),
+        patch.object(routes.dm, "scene_is_unlocked", return_value=True),
+    ):
+        yield
+
+
 def test_opening_scene_discards_unfinished_conversation_state():
     app, routes = _scene_app()
 
     with (
+        _authorized_scene(routes),
         patch.object(
             routes,
             "current_user",
@@ -67,12 +83,12 @@ def test_retake_resets_temporary_state_without_creating_an_attempt():
     app, routes = _scene_app()
 
     with (
+        _authorized_scene(routes),
         patch.object(
             routes,
             "current_user",
             SimpleNamespace(is_active=True, student_id=7),
         ),
-        patch.object(routes.dm, "scene_is_unlocked", return_value=True),
         patch.object(
             routes.dm,
             "get_nr_of_sessions_for_scene",
@@ -133,6 +149,7 @@ def test_scene_get_restores_latest_successful_attempt_read_only():
     }
 
     with (
+        _authorized_scene(routes),
         patch.object(
             routes,
             "current_user",
@@ -153,7 +170,6 @@ def test_scene_get_restores_latest_successful_attempt_read_only():
             "get_session_data_by_id",
             return_value=(saved_attempt, "OK"),
         ),
-        patch.object(routes.dm, "scene_is_unlocked", return_value=True),
     ):
         with app.test_client() as client:
             response = client.get("/api/play_scene/1/1")
@@ -331,13 +347,13 @@ def test_first_turn_initializes_temporary_counter_without_page_get():
     }
 
     with (
+        _authorized_scene(routes),
         patch.object(
             routes,
             "current_user",
             SimpleNamespace(is_active=True, student_id=7),
         ),
         patch.object(routes, "get_persona_reply", return_value=(state, "OK")),
-        patch.object(routes.dm, "scene_is_unlocked", return_value=True),
         patch.object(
             routes.dm,
             "get_all_session_data_for_scene",
@@ -375,13 +391,13 @@ def test_direct_turn_for_another_scene_cannot_reuse_hidden_conversation():
         return state, "OK"
 
     with (
+        _authorized_scene(routes),
         patch.object(
             routes,
             "current_user",
             SimpleNamespace(is_active=True, student_id=7),
         ),
         patch.object(routes, "get_persona_reply", side_effect=reply),
-        patch.object(routes.dm, "scene_is_unlocked", return_value=True),
         patch.object(
             routes.dm,
             "get_all_session_data_for_scene",
@@ -421,6 +437,7 @@ def test_completed_scene_requires_explicit_retake_before_another_turn():
         raise AssertionError("a completed attempt must remain read-only")
 
     with (
+        _authorized_scene(routes),
         patch.object(
             routes,
             "current_user",
@@ -435,7 +452,6 @@ def test_completed_scene_requires_explicit_retake_before_another_turn():
                 "scene_status": "Achieved",
             }],
         ),
-        patch.object(routes.dm, "scene_is_unlocked", return_value=True),
         patch.object(
             routes,
             "get_persona_reply",

@@ -1,5 +1,6 @@
 from types import SimpleNamespace
 from unittest.mock import patch
+from contextlib import contextmanager
 
 import pytest
 from flask import Flask
@@ -7,6 +8,20 @@ from langchain_core.messages import AIMessage, HumanMessage
 
 from src.models import Session, db
 from src.play.data_manager import SessionDataManager
+
+
+@contextmanager
+def _authorized_scene(routes):
+    with (
+        patch.object(
+            routes.dm,
+            "student_adventure_exists",
+            return_value=True,
+        ),
+        patch.object(routes.dm, "scene_exists", return_value=True),
+        patch.object(routes.dm, "scene_is_unlocked", return_value=True),
+    ):
+        yield
 
 
 def test_scene_player_api_derives_persona_display_name():
@@ -39,6 +54,7 @@ def test_scene_player_api_derives_persona_display_name():
     }
 
     with (
+        _authorized_scene(routes),
         patch.object(
             routes,
             "current_user",
@@ -162,13 +178,13 @@ def test_scene_completion_returns_evaluated_words_and_phrases(
     }
 
     with (
+        _authorized_scene(routes),
         patch.object(
             routes,
             "current_user",
             SimpleNamespace(is_active=True, student_id=1),
         ),
         patch.object(routes, "get_persona_reply", return_value=(state, "OK")),
-        patch.object(routes.dm, "scene_is_unlocked", return_value=True),
         patch.object(
             routes.dm,
             "get_all_session_data_for_scene",

@@ -29,7 +29,7 @@ from src.play.routes import play
 from src.learning import learning
 from src.wrapup import wrapup
 from src.errors import register_error_handlers
-from src.helper_functions import promote_admin_users
+from src.admin_cli import promote_admin_command
 
 
 dm = DataManager()
@@ -72,6 +72,7 @@ def create_app(database_uri=None, config=None):
     this_app.register_blueprint(wrapup)
     this_app.register_blueprint(learning)
     this_app.register_blueprint(admin)
+    this_app.cli.add_command(promote_admin_command)
 
     register_error_handlers(this_app)
     return this_app
@@ -81,8 +82,6 @@ basedir = os.path.abspath(os.path.dirname(__file__))
 
 with app.app_context():
     db.create_all()
-
-    promote_admin_users()
 
 if __name__ == "__main__":
     app.run(
