@@ -115,12 +115,13 @@ def test_create_adventure_saves_minutes_and_scene_must_not(adventure_editor_data
         "scenes": [scene_payload("The market", personas[0].persona_id)],
     }
 
-    created, reason = AdventureDataManager.create_adventure(
+    created, reason, error_kind = AdventureDataManager.create_adventure(
         payload,
         creator="admin@example.com",
     )
 
     assert created is not None, reason
+    assert error_kind is None
     db.session.refresh(created)
     stored_scene = db.session.execute(
         db.select(Scene).where(Scene.adventure_id == created.adventure_id)
@@ -152,9 +153,13 @@ def test_update_adventure_reconciles_all_adventure_and_scene_fields(
         ],
     }
 
-    updated = AdventureDataManager.update_adventure(adventure.adventure_id, payload)
+    updated, reason, error_kind = AdventureDataManager.update_adventure(
+        adventure.adventure_id,
+        payload,
+    )
 
-    assert updated is not None
+    assert updated is not None, reason
+    assert error_kind is None
     db.session.refresh(adventure)
     stored_scenes = db.session.execute(
         db.select(Scene)
@@ -193,9 +198,13 @@ def test_update_adventure_removes_poster_only_when_explicitly_requested(
         ],
     }
 
-    updated = AdventureDataManager.update_adventure(adventure.adventure_id, payload)
+    updated, reason, error_kind = AdventureDataManager.update_adventure(
+        adventure.adventure_id,
+        payload,
+    )
 
-    assert updated is not None
+    assert updated is not None, reason
+    assert error_kind is None
     db.session.refresh(adventure)
     assert adventure.image_url == ""
 
@@ -215,9 +224,17 @@ def test_failed_update_rolls_back_adventure_and_scene_changes(adventure_editor_d
         ],
     }
 
-    updated = AdventureDataManager.update_adventure(adventure.adventure_id, payload)
+    updated, reason, error_kind = AdventureDataManager.update_adventure(
+        adventure.adventure_id,
+        payload,
+    )
 
     assert updated is None
+    assert error_kind == "validation"
+    assert reason == (
+        "Please correct the following before saving: "
+        "Scene 2: enter the conversation steps."
+    )
     db.session.expire_all()
     stored_adventure = db.session.get(Adventure, adventure.adventure_id)
     stored_scene = db.session.get(Scene, scenes[0].scene_id)
@@ -237,12 +254,13 @@ def test_failed_create_does_not_leave_partial_adventure(adventure_editor_data):
         "scenes": [scene_payload("Invalid scene", personas[0].persona_id, steps="")],
     }
 
-    created, _ = AdventureDataManager.create_adventure(
+    created, _reason, error_kind = AdventureDataManager.create_adventure(
         payload,
         creator="admin@example.com",
     )
 
     assert created is None
+    assert error_kind == "validation"
     db.session.expire_all()
     adventure_count_after = db.session.scalar(
         db.select(db.func.count()).select_from(Adventure)
@@ -276,9 +294,17 @@ def test_database_failure_rolls_back_the_whole_adventure_update(
         "commit",
         side_effect=OperationalError("COMMIT", {}, Exception("database failure")),
     ):
-        updated = AdventureDataManager.update_adventure(adventure.adventure_id, payload)
+        updated, reason, error_kind = AdventureDataManager.update_adventure(
+            adventure.adventure_id,
+            payload,
+        )
 
     assert updated is None
+    assert error_kind == "storage"
+    assert reason == (
+        "The adventure could not be saved because of a storage error. "
+        "Try again. If it continues, contact support."
+    )
     db.session.expire_all()
     stored_adventure = db.session.get(Adventure, adventure.adventure_id)
     stored_scenes = db.session.execute(
@@ -289,3 +315,76 @@ def test_database_failure_rolls_back_the_whole_adventure_update(
     assert stored_adventure.level == "A1"
     assert stored_adventure.setting == "Lisbon"
     assert [scene.title for scene in stored_scenes] == ["Old café", "Old station"]
+
+
+def test_update_reports_every_required_field_that_needs_attention(
+    adventure_editor_data,
+):
+    adventure, _scenes, _personas = adventure_editor_data
+    payload = {
+        "title": "",
+        "language": "",
+        "level": "",
+        "minutes": "0",
+        "scenes": [{"title": "", "persona_id": "", "steps": ""}],
+    }
+
+    result = AdventureDataManager.update_adventure(
+        adventure.adventure_id,
+        payload,
+    )
+
+    assert result == (
+        None,
+        "Please correct the following before saving: "
+        "Adventure title is required; Target language is required; "
+        "Target level is required; Approximate minutes must be between 1 and 120; "
+        "Scene 1: select a persona; Scene 1: enter a scene title; "
+        "Scene 1: enter the conversation steps.",
+        "validation",
+    )
+
+
+def test_update_reports_when_adventure_no_longer_exists(adventure_editor_data):
+    _adventure, _scenes, personas = adventure_editor_data
+    payload = {
+        "title": "Updated adventure",
+        "language": "Portuguese",
+        "level": "A2",
+        "scenes": [scene_payload("Scene", personas[0].persona_id)],
+    }
+
+    result = AdventureDataManager.update_adventure(9999, payload)
+
+    assert result == (
+        None,
+        "Adventure 9999 no longer exists. Return to Adventure Administration and reopen it.",
+        "not_found",
+    )
+
+
+def test_update_reports_stale_scene_id(adventure_editor_data):
+    adventure, _scenes, personas = adventure_editor_data
+    payload = {
+        "title": "Updated adventure",
+        "language": "Portuguese",
+        "level": "A2",
+        "scenes": [
+            scene_payload(
+                "Scene",
+                personas[0].persona_id,
+                scene_id=9999,
+            )
+        ],
+    }
+
+    result = AdventureDataManager.update_adventure(
+        adventure.adventure_id,
+        payload,
+    )
+
+    assert result == (
+        None,
+        "Scene 1 no longer belongs to this adventure. Reload the editor and apply your changes again.",
+        "conflict",
+    )

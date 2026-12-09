@@ -147,7 +147,7 @@ def test_successful_admin_mutation_writes_structured_audit_event(
     monkeypatch.setattr(
         admin_routes.dm,
         "create_adventure",
-        lambda _payload, _email: (saved, "OK"),
+        lambda _payload, _email: (saved, "OK", None),
     )
 
     with app.test_client() as client, caplog.at_level(
@@ -167,6 +167,26 @@ def test_successful_admin_mutation_writes_structured_audit_event(
         "success": True,
         "target": "adventure:17",
     }
+
+
+def test_adventure_update_returns_actionable_validation_message(
+    admin_app,
+    monkeypatch,
+):
+    app, ids = admin_app
+    message = "Scene 2: select a persona."
+    monkeypatch.setattr(
+        admin_routes.dm,
+        "update_adventure",
+        lambda _adventure_id, _payload: (None, message, "validation"),
+    )
+
+    with app.test_client() as client:
+        _log_in(client, ids["admin"])
+        response = client.put("/api/adventures/12", json={"scenes": []})
+
+    assert response.status_code == 400
+    assert response.get_json() == {"id": 12, "message": message}
 
 
 def _play_app():

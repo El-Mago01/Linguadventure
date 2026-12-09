@@ -111,8 +111,8 @@
                             <p class="hint">Set the planned number; scene slots will be added or removed. Reducing the count requires confirmation.</p></div>
                         <div class="md:col-span-2">
                             <label for="adventurePoster">Adventure poster (optional)</label>
-                            <input class="field" id="adventurePoster" type="file" accept="image/png,image/jpeg,image/webp">
-                            <p class="hint">PNG, JPEG or WebP, maximum 2 MB. Included as a Base64 data URL when saving to the API.</p>
+                            <input class="field" id="adventurePoster" type="file" accept="image/jpeg">
+                            <p class="hint">JPEG, maximum 2 MB. Included as a Base64 data URL when saving to the API.</p>
                             <img id="adventurePosterPreview" alt="Adventure poster preview" class="hidden mt-3 max-h-72 rounded-xl border border-slate-600 object-contain">
                             <button type="button" id="removeAdventurePosterBtn" class="btn btn-ghost mt-3 text-sm">Remove poster</button>
                         </div>
@@ -232,7 +232,7 @@
                     </div>
                 </section>
                 <div class="flex flex-wrap items-center justify-between gap-3 px-1">
-                    <span id="status" class="text-sm text-slate-400" role="status">Example data loaded. Changes are not yet saved to a server.</span>
+                    <span id="status" class="text-sm text-slate-400" role="status" aria-live="polite">Example data loaded. Changes are not yet saved to a server.</span>
                     <div class="flex flex-wrap items-center gap-2">
                         <a class="btn btn-ghost" href="/admin/adventure_admin/" id="backToAdventuresBtn">← Back to Adventures</a>
                         <button class="btn btn-ghost" id="saveBtn" type="button">Save draft in browser</button>
@@ -331,8 +331,8 @@
     el('adventurePoster').addEventListener('change', event => {
         const file = event.target.files?.[0];
         if (!file) return;
-        if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 2 * 1024 * 1024) {
-            el('status').textContent = 'Choose a PNG, JPEG or WebP image of 2 MB or less.';
+        if (file.type !== 'image/jpeg' || file.size > 2 * 1024 * 1024) {
+            el('status').textContent = 'Choose a JPEG image of 2 MB or less.';
             event.target.value = '';
             return;
         }
@@ -533,6 +533,62 @@
     const editRouteMatch = window.location.pathname.match(/^\/admin\/adventures\/([^/]+)\/edit\/?$/);
     const editingId = editRouteMatch ? decodeURIComponent(editRouteMatch[1]) : null;
 
+    function validateBeforeSave(adventure) {
+        const issues = [];
+        if (!String(adventure.title ?? '').trim()) {
+            issues.push('Adventure title is required');
+        }
+        if (!String(adventure.language ?? '').trim()) {
+            issues.push('Target language is required');
+        }
+        if (!String(adventure.level ?? '').trim()) {
+            issues.push('Target level is required');
+        }
+        if (adventure.minutes !== '' && adventure.minutes != null) {
+            const minutes = Number(adventure.minutes);
+            if (!Number.isInteger(minutes) || minutes < 1 || minutes > 120) {
+                issues.push('Approximate minutes must be between 1 and 120');
+            }
+        }
+        if (!Array.isArray(adventure.scenes) || adventure.scenes.length === 0) {
+            issues.push('Add at least one scene');
+        } else if (adventure.scenes.length > 30) {
+            issues.push('An adventure can contain at most 30 scenes');
+        } else {
+            adventure.scenes.forEach((scene, index) => {
+                const sceneNumber = index + 1;
+                if (!String(scene?.persona_id ?? '').trim()) {
+                    issues.push(`Scene ${sceneNumber}: select a persona`);
+                }
+                if (!String(scene?.title ?? '').trim()) {
+                    issues.push(`Scene ${sceneNumber}: enter a scene title`);
+                }
+                if (!String(scene?.steps ?? '').trim()) {
+                    issues.push(`Scene ${sceneNumber}: enter the conversation steps`);
+                }
+            });
+        }
+        return issues;
+    }
+
+    async function responseErrorMessage(response) {
+        const rawBody = await response.text().catch(() => '');
+        let message = '';
+        if (rawBody) {
+            try {
+                const parsed = JSON.parse(rawBody);
+                message = parsed?.message || parsed?.error || '';
+            } catch (_error) {
+                const plainText = rawBody.trim();
+                message = plainText.startsWith('<') ? '' : plainText;
+            }
+        }
+        if (!message) {
+            message = 'The server could not complete the request. Try again.';
+        }
+        return `${message} (HTTP ${response.status})`;
+    }
+
     el('saveAdventureBtn').addEventListener('click', async () => {
         capture();
 
@@ -541,8 +597,11 @@
             return;
         }
 
-        if (!data.title.trim()) {
-            el('status').textContent = 'Please enter an adventure title first.';
+        const validationIssues = validateBeforeSave(data);
+        if (validationIssues.length) {
+            el('status').textContent =
+                'Please correct the following before saving: ' +
+                validationIssues.join('; ') + '.';
             return;
         }
 
@@ -569,8 +628,7 @@
             );
 
             if (!response.ok) {
-                const detail = await response.text();
-                throw new Error(`HTTP ${response.status}: ${detail.slice(0, 250)}`);
+                throw new Error(await responseErrorMessage(response));
             }
 
             const result = await response.json();
@@ -595,7 +653,7 @@
                 : 'Adventure saved to SQLite. The API did not return an adventure ID.';
         } catch (error) {
             console.error('Could not save adventure:', error);
-            el('status').textContent = `Save failed: ${error.message}`;
+            el('status').textContent = error.message;
         } finally {
             button.disabled = false;
             button.textContent = savedAdventureId === null ? 'Save Adventure' : 'Update Adventure';
@@ -793,9 +851,7 @@
         const response = await fetch('/api/personas');
 
         if (!response.ok) {
-            throw new Error(
-                `Could not load personas: HTTP ${response.status}`
-            );
+            throw new Error(await responseErrorMessage(response));
         }
 
         const result = await response.json();
@@ -818,7 +874,9 @@
         const response = await fetch(`${ADVENTURE_API_URL}/${encodeURIComponent(String(id))}`, {
             headers: {'Accept': 'application/json'}
         });
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        if (!response.ok) {
+            throw new Error(await responseErrorMessage(response));
+        }
         const adventure = await response.json();
         if (!adventure || typeof adventure !== 'object' || Array.isArray(adventure)) {
             throw new Error('Expected a single adventure JSON object');
@@ -853,7 +911,7 @@
         el('status').textContent = `Loading adventure #${editingId}...`;
         loadExistingAdventure(editingId).catch(error => {
             console.error('Could not load adventure:', error);
-            el('status').textContent = `Could not load adventure: ${error.message}`;
+            el('status').textContent = error.message;
             el('saveAdventureBtn').disabled = true;
         });
     }
@@ -862,8 +920,7 @@
     loadPersonas().catch(error => {
         console.error('Error loading personas:', error);
 
-        el('status').textContent =
-            'Could not load personas from the database.';
+        el('status').textContent = error.message;
     });
 </script>
 

@@ -105,8 +105,22 @@ class DataManager:
         return AdventureDataManager.get_adventure(adventure_id)
 
     @staticmethod
-    def create_adventure(adventure: dict, creator) -> tuple[Adventure|None, str]:
+    def create_adventure(
+        adventure: dict,
+        creator,
+    ) -> tuple[Adventure | None, str, str | None]:
         return AdventureDataManager.create_adventure(adventure,creator)
+
+    @staticmethod
+    def validate_adventure_payload(
+        adventure: dict,
+        *,
+        require_overview_fields: bool,
+    ) -> tuple[bool, str]:
+        return AdventureDataManager.validate_adventure_payload(
+            adventure,
+            require_overview_fields=require_overview_fields,
+        )
 
     @staticmethod
     def adventure_exists(adventure_id: int) -> bool:
@@ -119,7 +133,10 @@ class DataManager:
 
 
     @staticmethod
-    def update_adventure(adventure_id: int, updated_adventure_data: dict) -> Adventure | None:
+    def update_adventure(
+        adventure_id: int,
+        updated_adventure_data: dict,
+    ) -> tuple[Adventure | None, str, str | None]:
         return AdventureDataManager.update_adventure(adventure_id, updated_adventure_data)
 
 

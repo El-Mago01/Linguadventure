@@ -20,6 +20,14 @@ from src.security_audit import record_admin_action
 admin = Blueprint("admin", __name__)
 
 
+ADVENTURE_WRITE_STATUS = {
+    "validation": 400,
+    "not_found": 404,
+    "conflict": 409,
+    "storage": 500,
+}
+
+
 """
 ========================================================================================
 =========****************** Adventure Administration ************************===========
@@ -79,9 +87,12 @@ def create_adventure():
     :return:
     """
     if is_valid_email_address(current_user.email):
-        adventure_data = request.get_json()
+        adventure_data = request.get_json(silent=True)
 
-        adventure, message = dm.create_adventure(adventure_data, current_user.email)
+        adventure, message, error_kind = dm.create_adventure(
+            adventure_data,
+            current_user.email,
+        )
         if adventure:
             record_admin_action(
                 actor_id=current_user.student_id,
@@ -102,8 +113,8 @@ def create_adventure():
             )
             return jsonify({
                 "id": -1,
-                "message": f"Could not save adventure due to internal issues: {message}"
-            }),404
+                "message": message,
+            }), ADVENTURE_WRITE_STATUS.get(error_kind, 500)
 
     abort(400, description="Invalid administrator email address")
 
@@ -214,15 +225,22 @@ def update_adventure(adventure_id:str):
     :return:
     """
 
-    if not isinstance(adventure_id, str):
-        return jsonify({"id": -1,
-                        "message": "wrong adventure_id received"
-                        }), 404
+    try:
+        adventure_id = int(adventure_id)
+    except (TypeError, ValueError):
+        return jsonify({
+            "id": -1,
+            "message": (
+                "Adventure ID is invalid. Return to Adventure "
+                "Administration and reopen the adventure."
+            ),
+        }), 400
 
-    adventure_id = int(adventure_id)
-
-    adventure_data = request.get_json()
-    adventure = dm.update_adventure(adventure_id, adventure_data)
+    adventure_data = request.get_json(silent=True)
+    adventure, message, error_kind = dm.update_adventure(
+        adventure_id,
+        adventure_data,
+    )
     if adventure is None:
         record_admin_action(
             actor_id=current_user.student_id,
@@ -231,9 +249,9 @@ def update_adventure(adventure_id:str):
             success=False,
         )
         return jsonify({
-            "id": -1,
-            "message": "Adventure not updated due to internal error"
-        }), 404
+            "id": adventure_id,
+            "message": message,
+        }), ADVENTURE_WRITE_STATUS.get(error_kind, 500)
     record_admin_action(
         actor_id=current_user.student_id,
         action="adventure.update",

@@ -45,33 +45,113 @@ class AdventureDataManager:
     @staticmethod
     def _validate_scene_payloads(scenes: list[dict]) -> tuple[bool, str]:
         if not isinstance(scenes, list) or not scenes:
-            return False, "An adventure must contain at least one scene"
+            return False, "Add at least one scene"
+        if len(scenes) > 30:
+            return False, "An adventure can contain at most 30 scenes"
 
         scene_ids = set()
+        issues = []
         for index, scene in enumerate(scenes, start=1):
             if not isinstance(scene, dict):
-                return False, f"Scene {index} is not a valid object"
+                issues.append(
+                    f"Scene {index} is invalid; remove it and add it again"
+                )
+                continue
             if not scene.get("persona_id"):
-                return False, f"Persona ID not provided for scene {index}"
-            try:
-                int(scene["persona_id"])
-            except (TypeError, ValueError):
-                return False, f"Persona ID is invalid for scene {index}"
+                issues.append(f"Scene {index}: select a persona")
+            else:
+                try:
+                    persona_id = int(scene["persona_id"])
+                    if persona_id < 1:
+                        raise ValueError
+                    if db.session.get(Persona, persona_id) is None:
+                        issues.append(
+                            f"Scene {index}: the selected persona no longer exists; choose another persona"
+                        )
+                except (TypeError, ValueError):
+                    issues.append(f"Scene {index}: select a valid persona")
             if not str(scene.get("title", "")).strip():
-                return False, f"No title provided for scene {index}"
+                issues.append(f"Scene {index}: enter a scene title")
             if not str(scene.get("steps", "")).strip():
-                return False, f"No steps provided for scene {index}"
+                issues.append(f"Scene {index}: enter the conversation steps")
 
             scene_id = scene.get("scene_id")
             if scene_id not in (None, ""):
                 try:
                     scene_id = int(scene_id)
+                    if scene_id < 1:
+                        raise ValueError
                 except (TypeError, ValueError):
-                    return False, f"Scene ID is invalid for scene {index}"
-                if scene_id in scene_ids:
-                    return False, f"Scene ID {scene_id} occurs more than once"
-                scene_ids.add(scene_id)
+                    issues.append(
+                        f"Scene {index} has an invalid database ID; reload the editor and try again"
+                    )
+                else:
+                    if scene_id in scene_ids:
+                        issues.append(
+                            f"Scene {index} repeats scene ID {scene_id}; reload the editor and try again"
+                        )
+                    scene_ids.add(scene_id)
 
+        if issues:
+            return False, "; ".join(issues)
+
+        return True, "OK"
+
+    @staticmethod
+    def validate_adventure_payload(
+        adventure: dict,
+        *,
+        require_overview_fields: bool,
+    ) -> tuple[bool, str]:
+        """Return all corrections an administrator can make before saving."""
+        if not isinstance(adventure, dict):
+            return False, "Adventure data must be a JSON object"
+
+        issues = []
+        required_fields = (
+            ("title", "Adventure title is required"),
+            ("language", "Target language is required"),
+            ("level", "Target level is required"),
+        )
+        for field, message in required_fields:
+            if require_overview_fields or field in adventure:
+                if not str(adventure.get(field, "")).strip():
+                    issues.append(message)
+
+        if "minutes" in adventure and adventure["minutes"] not in (None, ""):
+            try:
+                minutes = int(adventure["minutes"])
+                if minutes < 1 or minutes > 120:
+                    raise ValueError
+            except (TypeError, ValueError):
+                issues.append(
+                    "Approximate minutes must be between 1 and 120"
+                )
+
+        scenes_are_valid, scene_reason = (
+            AdventureDataManager._validate_scene_payloads(
+                adventure.get("scenes")
+            )
+        )
+        if not scenes_are_valid:
+            issues.extend(scene_reason.split("; "))
+
+        image_data = adventure.get("image_url")
+        if image_data and not (
+            isinstance(image_data, str)
+            and image_data.startswith("data:image/jpeg;base64,")
+        ):
+            issues.append(
+                "Adventure poster must be a JPEG image; choose the poster again"
+            )
+
+        if issues:
+            return (
+                False,
+                "Please correct the following before saving: "
+                + "; ".join(issues)
+                + ".",
+            )
         return True, "OK"
 
     @staticmethod
@@ -100,7 +180,10 @@ class AdventureDataManager:
     # =========================================================================
 
     @staticmethod
-    def create_adventure(adventure: dict, creator:str) -> tuple[Adventure|None, str]:
+    def create_adventure(
+        adventure: dict,
+        creator: str,
+    ) -> tuple[Adventure | None, str, str | None]:
         """
         The received adventure needs to be split apart and then stored in the various databases.
 
@@ -108,14 +191,26 @@ class AdventureDataManager:
         :return: 
         """
 
-        if not isinstance(adventure, dict) or len(adventure) == 0:
-            return None, "Error: Invalid adventure details"
-
-        scenes = adventure.get("scenes", [])
-        scenes_are_valid, reason = AdventureDataManager._validate_scene_payloads(scenes)
-        if not scenes_are_valid:
+        try:
+            payload_is_valid, reason = (
+                AdventureDataManager.validate_adventure_payload(
+                    adventure,
+                    require_overview_fields=True,
+                )
+            )
+        except SQLAlchemyError:
             db.session.rollback()
-            return None, reason
+            logging.exception("Could not validate adventure creation data")
+            return (
+                None,
+                "The adventure could not be validated because the database is unavailable. Try again.",
+                "storage",
+            )
+        if not payload_is_valid:
+            db.session.rollback()
+            return None, reason, "validation"
+
+        scenes = adventure["scenes"]
 
         try:
             if adventure.get("image_url", ""):
@@ -145,7 +240,7 @@ class AdventureDataManager:
         # db.session.commit
             db.session.flush()
             if not new_adventure.adventure_id:
-                raise ValueError("Adventure ID not generated")
+                raise RuntimeError("Adventure ID not generated")
 
             for scene_order_nr, scene_data in enumerate(scenes, start=1):
                 new_scene = Scene(adventure_id=new_adventure.adventure_id)
@@ -157,12 +252,27 @@ class AdventureDataManager:
                 db.session.add(new_scene)
 
             db.session.commit()
-        except (ValueError, TypeError, SQLAlchemyError) as e:
+        except (ValueError, TypeError):
             db.session.rollback()
-            return None, str(e)
+            return (
+                None,
+                "The adventure poster could not be read. Choose a valid JPEG image and try again.",
+                "validation",
+            )
+        except (OSError, RuntimeError, SQLAlchemyError):
+            db.session.rollback()
+            logging.exception("Could not create adventure")
+            return (
+                None,
+                "The adventure could not be saved because of a storage error. Try again. If it continues, contact support.",
+                "storage",
+            )
 
         return (
-            new_adventure, f"Adventure {new_adventure.adventure_id}: {new_adventure.title} created successfully!",)
+            new_adventure,
+            f"Adventure {new_adventure.adventure_id}: {new_adventure.title} created successfully!",
+            None,
+        )
 
 
     @staticmethod
@@ -346,7 +456,10 @@ class AdventureDataManager:
 
 
     @staticmethod
-    def update_adventure(adventure_id: int, updated_adventure_data:dict) -> Adventure | None:
+    def update_adventure(
+        adventure_id: int,
+        updated_adventure_data: dict,
+    ) -> tuple[Adventure | None, str, str | None]:
         """
         Update the user_name of the User object that has the provided user_id
         :param adventure_id:
@@ -357,24 +470,42 @@ class AdventureDataManager:
         try:
             adventure_id = int(adventure_id)
         except (TypeError, ValueError):
-            return None
+            return (
+                None,
+                "Adventure ID is invalid. Return to Adventure Administration and reopen the adventure.",
+                "validation",
+            )
 
-        if not isinstance(updated_adventure_data, dict):
-            return None
-
-        updated_scene_data = updated_adventure_data.get("scenes")
-        scenes_are_valid, _ = AdventureDataManager._validate_scene_payloads(
-            updated_scene_data
-        )
-        if not scenes_are_valid:
+        try:
+            payload_is_valid, reason = (
+                AdventureDataManager.validate_adventure_payload(
+                    updated_adventure_data,
+                    require_overview_fields=False,
+                )
+            )
+        except SQLAlchemyError:
             db.session.rollback()
-            return None
+            logging.exception("Could not validate adventure update data")
+            return (
+                None,
+                "The adventure could not be validated because the database is unavailable. Try again.",
+                "storage",
+            )
+        if not payload_is_valid:
+            db.session.rollback()
+            return None, reason, "validation"
+
+        updated_scene_data = updated_adventure_data["scenes"]
 
         try:
             stmt = db.select(Adventure).where(Adventure.adventure_id == adventure_id)
             adventure_to_update = db.session.execute(stmt).scalars().one_or_none()
             if adventure_to_update is None:
-                return None
+                return (
+                    None,
+                    f"Adventure {adventure_id} no longer exists. Return to Adventure Administration and reopen it.",
+                    "not_found",
+                )
 
             adventure_fields = {
                 "title": "title",
@@ -422,8 +553,11 @@ class AdventureDataManager:
                     scene_id = int(scene_id)
                     scene_to_update = existing_scenes_by_id.get(scene_id)
                     if scene_to_update is None:
-                        raise ValueError(
-                            f"Scene {scene_id} does not belong to adventure {adventure_id}"
+                        db.session.rollback()
+                        return (
+                            None,
+                            f"Scene {scene_order_nr} no longer belongs to this adventure. Reload the editor and apply your changes again.",
+                            "conflict",
                         )
                     retained_scene_ids.add(scene_id)
 
@@ -438,10 +572,22 @@ class AdventureDataManager:
                     db.session.delete(scene)
 
             db.session.commit()
-            return adventure_to_update
-        except (ValueError, TypeError, SQLAlchemyError):
+            return adventure_to_update, "Adventure updated successfully", None
+        except (ValueError, TypeError):
             db.session.rollback()
-            return None
+            return (
+                None,
+                "The adventure contains a value that could not be processed. Review the fields and try again.",
+                "validation",
+            )
+        except (OSError, RuntimeError, SQLAlchemyError):
+            db.session.rollback()
+            logging.exception("Could not update adventure %s", adventure_id)
+            return (
+                None,
+                "The adventure could not be saved because of a storage error. Try again. If it continues, contact support.",
+                "storage",
+            )
 
 
     @staticmethod

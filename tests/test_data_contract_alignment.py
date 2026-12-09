@@ -97,16 +97,18 @@ class AdventureIntroRoundTripTests(unittest.TestCase):
     def test_create_and_fetch_preserves_adventure_intro(self):
         expected_intro = "You arrive in Lisbon and discover that your backpack is missing."
 
-        adventure, reason = self.create_adventure(expected_intro)
+        adventure, reason, error_kind = self.create_adventure(expected_intro)
 
         self.assertIsNotNone(adventure, reason)
+        self.assertIsNone(error_kind)
         fetched = self.adventure_data_manager.get_adventure(adventure.adventure_id)
         self.assertEqual(fetched.get("intro"), expected_intro)
 
     def test_create_without_intro_returns_empty_intro(self):
-        adventure, reason = self.create_adventure(None)
+        adventure, reason, error_kind = self.create_adventure(None)
 
         self.assertIsNotNone(adventure, reason)
+        self.assertIsNone(error_kind)
         fetched = self.adventure_data_manager.get_adventure(adventure.adventure_id)
         self.assertEqual(fetched.get("intro"), "")
 
