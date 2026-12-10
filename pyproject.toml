@@ -14,8 +14,10 @@ dependencies = [
     "flask-sqlalchemy>=3.1.1",
     "langchain>=1.5.0",
     "langchain-openai>=1.8.0",
+    "langfuse>=3,<4",
     "langgraph>=1.2.22",
     "openai>=3.42.1",
+    "pydantic>=2.14,<3",
     "sqlalchemy>=2.1.6",
 ]
 
@@ -29,3 +31,8 @@ build-backend = "uv_build"
 [tool.pytest.ini_options]
 pythonpath = ["src"]
 testpaths = ["src/unit_test"]
+
+[dependency-groups]
+dev = [
+    "pytest>=9,<10",
+]

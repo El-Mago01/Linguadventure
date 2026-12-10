@@ -12495,3 +12495,29 @@
 10-Dec-26 13:53:00 - werkzeug - INFO - 127.0.0.1 - - [10/Dec/2026 13:53:00] "[36mGET /static/images/adventures/969a9fe472654f81aac636cf4013e726.jpg HTTP/1.1[0m" 304 -
 10-Dec-26 13:53:00 - werkzeug - INFO - 127.0.0.1 - - [10/Dec/2026 13:53:00] "[36mGET /static/images/adventures/9ae23872387a499eaf7c6f0be02a3576.jpg HTTP/1.1[0m" 304 -
 10-Dec-26 13:53:00 - werkzeug - INFO - 127.0.0.1 - - [10/Dec/2026 13:53:00] "[36mGET /static/images/adventures/fbe57d0bfb10499283e894c68bf4dd76.jpg HTTP/1.1[0m" 304 -
+10-Dec-26 15:46:38 - werkzeug - INFO - [31m[1mWARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.[0m
+ * Running on http://127.0.0.1:5000
+10-Dec-26 15:46:38 - werkzeug - INFO - [33mPress CTRL+C to quit[0m
+10-Dec-26 15:46:55 - werkzeug - INFO - 127.0.0.1 - - [10/Dec/2026 15:46:55] "GET / HTTP/1.1" 200 -
+10-Dec-26 15:47:00 - werkzeug - INFO - 127.0.0.1 - - [10/Dec/2026 15:47:00] "POST /login HTTP/1.1" 200 -
+10-Dec-26 15:47:00 - werkzeug - INFO - 127.0.0.1 - - [10/Dec/2026 15:47:00] "GET /api/learning_journey HTTP/1.1" 200 -
+10-Dec-26 15:47:00 - werkzeug - INFO - 127.0.0.1 - - [10/Dec/2026 15:47:00] "GET /api/all_adventures HTTP/1.1" 200 -
+10-Dec-26 15:47:00 - werkzeug - INFO - 127.0.0.1 - - [10/Dec/2026 15:47:00] "GET /api/student_adventures HTTP/1.1" 200 -
+10-Dec-26 15:47:00 - werkzeug - INFO - 127.0.0.1 - - [10/Dec/2026 15:47:00] "[36mGET /static/images/adventures/fbe57d0bfb10499283e894c68bf4dd76.jpg HTTP/1.1[0m" 304 -
+10-Dec-26 15:47:00 - werkzeug - INFO - 127.0.0.1 - - [10/Dec/2026 15:47:00] "[36mGET /static/images/adventures/969a9fe472654f81aac636cf4013e726.jpg HTTP/1.1[0m" 304 -
+10-Dec-26 15:47:00 - werkzeug - INFO - 127.0.0.1 - - [10/Dec/2026 15:47:00] "[36mGET /static/images/adventures/9ae23872387a499eaf7c6f0be02a3576.jpg HTTP/1.1[0m" 304 -
+10-Dec-26 15:47:06 - werkzeug - INFO - 127.0.0.1 - - [10/Dec/2026 15:47:06] "GET /admin/adventure_admin/ HTTP/1.1" 200 -
+10-Dec-26 15:47:06 - werkzeug - INFO - 127.0.0.1 - - [10/Dec/2026 15:47:06] "GET /api/adventures HTTP/1.1" 200 -
+10-Dec-26 15:47:18 - werkzeug - INFO - 127.0.0.1 - - [10/Dec/2026 15:47:18] "GET /admin/adventures/1/edit HTTP/1.1" 200 -
+10-Dec-26 15:47:18 - werkzeug - INFO - 127.0.0.1 - - [10/Dec/2026 15:47:18] "GET /api/personas HTTP/1.1" 200 -
+10-Dec-26 15:47:18 - werkzeug - INFO - 127.0.0.1 - - [10/Dec/2026 15:47:18] "GET /api/adventures/1 HTTP/1.1" 200 -
+10-Dec-26 15:47:18 - werkzeug - INFO - 127.0.0.1 - - [10/Dec/2026 15:47:18] "[36mGET /static/images/adventures/9ae23872387a499eaf7c6f0be02a3576.jpg HTTP/1.1[0m" 304 -
+10-Dec-26 15:47:26 - werkzeug - INFO - 127.0.0.1 - - [10/Dec/2026 15:47:26] "GET /admin/adventure_admin/ HTTP/1.1" 200 -
+10-Dec-26 15:47:26 - werkzeug - INFO - 127.0.0.1 - - [10/Dec/2026 15:47:26] "GET /api/adventures HTTP/1.1" 200 -
+10-Dec-26 15:47:43 - werkzeug - INFO - 127.0.0.1 - - [10/Dec/2026 15:47:43] "GET /student_home HTTP/1.1" 200 -
+10-Dec-26 15:47:43 - werkzeug - INFO - 127.0.0.1 - - [10/Dec/2026 15:47:43] "GET /api/learning_journey HTTP/1.1" 200 -
+10-Dec-26 15:47:43 - werkzeug - INFO - 127.0.0.1 - - [10/Dec/2026 15:47:43] "GET /api/all_adventures HTTP/1.1" 200 -
+10-Dec-26 15:47:43 - werkzeug - INFO - 127.0.0.1 - - [10/Dec/2026 15:47:43] "GET /api/student_adventures HTTP/1.1" 200 -
+10-Dec-26 15:47:43 - werkzeug - INFO - 127.0.0.1 - - [10/Dec/2026 15:47:43] "[36mGET /static/images/adventures/9ae23872387a499eaf7c6f0be02a3576.jpg HTTP/1.1[0m" 304 -
+10-Dec-26 15:47:43 - werkzeug - INFO - 127.0.0.1 - - [10/Dec/2026 15:47:43] "[36mGET /static/images/adventures/fbe57d0bfb10499283e894c68bf4dd76.jpg HTTP/1.1[0m" 304 -
+10-Dec-26 15:47:43 - werkzeug - INFO - 127.0.0.1 - - [10/Dec/2026 15:47:43] "[36mGET /static/images/adventures/969a9fe472654f81aac636cf4013e726.jpg HTTP/1.1[0m" 304 -

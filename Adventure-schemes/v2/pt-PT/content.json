@@ -1,0 +1,67 @@
+{
+  "schema_version": 2,
+  "bundle_version": 1,
+  "target_locale": "pt-PT",
+  "authoring_locale": "en-GB",
+  "personas": [
+    {
+      "content_id": "10000000-0000-4000-8000-000000000001",
+      "family_id": "20000000-0000-4000-8000-000000000001",
+      "slug": "antonio-ferreira",
+      "target_locale": "pt-PT",
+      "source_content_id": null,
+      "version": 1,
+      "status": "published",
+      "first_name": "António",
+      "last_name": "Ferreira",
+      "nationality": "Portuguese",
+      "description": "A practical and helpful street worker who gives the learner time to ask for directions.",
+      "gender": "male",
+      "age": 57,
+      "role": "Street maintenance worker",
+      "asset_ref": null
+    }
+  ],
+  "adventures": [
+    {
+      "content_id": "30000000-0000-4000-8000-000000000001",
+      "family_id": "40000000-0000-4000-8000-000000000001",
+      "slug": "lost-in-lisbon-example",
+      "target_locale": "pt-PT",
+      "authoring_locale": "en-GB",
+      "source_content_id": null,
+      "version": 1,
+      "status": "published",
+      "title": "Lost in Lisbon — Contract Example",
+      "level": "A1-A2",
+      "minutes": 10,
+      "setting": "Lisbon, Portugal, near Praça da Figueira.",
+      "description": "The learner asks a local worker where to find help.",
+      "intro": "Your phone is out of battery and you need directions.",
+      "objectives": "Ask politely for help and understand a simple direction.",
+      "story_outline": "Ask António for help and learn where to go next.",
+      "cliff_hanger": "A new clue points toward Rossio.",
+      "asset_ref": null,
+      "scenes": [
+        {
+          "scene_key": "wrong-direction",
+          "persona_ref": "10000000-0000-4000-8000-000000000001",
+          "title": "The Wrong Direction",
+          "situation": "The learner approaches António while he is finishing work.",
+          "goal": "Explain the dead phone and ask where to find help.",
+          "steps": "Greet the learner, let them explain the problem, and point them toward Rossio.",
+          "location": "Praça da Figueira, Lisbon",
+          "intro": "A worker in a reflective vest is packing away his tools.",
+          "learning_focus": "Polite requests and asking for directions",
+          "vocabulary": "desculpe; ajuda; onde; perto",
+          "grammar": "Pode ajudar-me?; Onde fica...?",
+          "must": "António admits when he does not know the hotel.",
+          "must_not": "Do not invent a complete route.",
+          "exit": "The learner understands that Rossio is the next destination.",
+          "ending": "António points toward Rossio and wishes the learner luck."
+        }
+      ]
+    }
+  ]
+}
+

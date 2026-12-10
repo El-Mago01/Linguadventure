@@ -1,0 +1,440 @@
+{
+  "$defs": {
+    "AdventureContentV2": {
+      "additionalProperties": false,
+      "properties": {
+        "content_id": {
+          "format": "uuid",
+          "title": "Content Id",
+          "type": "string"
+        },
+        "family_id": {
+          "format": "uuid",
+          "title": "Family Id",
+          "type": "string"
+        },
+        "slug": {
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+          "title": "Slug",
+          "type": "string"
+        },
+        "target_locale": {
+          "enum": [
+            "en-GB",
+            "nl-NL",
+            "de-DE",
+            "pt-PT",
+            "es-ES",
+            "it-IT",
+            "pl-PL"
+          ],
+          "title": "Target Locale",
+          "type": "string"
+        },
+        "authoring_locale": {
+          "default": "en-GB",
+          "enum": [
+            "en-GB",
+            "nl-NL",
+            "de-DE",
+            "pt-PT",
+            "es-ES",
+            "it-IT",
+            "pl-PL"
+          ],
+          "title": "Authoring Locale",
+          "type": "string"
+        },
+        "source_content_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Content Id"
+        },
+        "version": {
+          "minimum": 1,
+          "title": "Version",
+          "type": "integer"
+        },
+        "status": {
+          "$ref": "#/$defs/LifecycleStatus"
+        },
+        "title": {
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        },
+        "level": {
+          "minLength": 1,
+          "title": "Level",
+          "type": "string"
+        },
+        "minutes": {
+          "maximum": 120,
+          "minimum": 1,
+          "title": "Minutes",
+          "type": "integer"
+        },
+        "setting": {
+          "default": "",
+          "title": "Setting",
+          "type": "string"
+        },
+        "description": {
+          "default": "",
+          "title": "Description",
+          "type": "string"
+        },
+        "intro": {
+          "default": "",
+          "title": "Intro",
+          "type": "string"
+        },
+        "objectives": {
+          "default": "",
+          "title": "Objectives",
+          "type": "string"
+        },
+        "story_outline": {
+          "default": "",
+          "title": "Story Outline",
+          "type": "string"
+        },
+        "cliff_hanger": {
+          "default": "",
+          "title": "Cliff Hanger",
+          "type": "string"
+        },
+        "asset_ref": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Asset Ref"
+        },
+        "scenes": {
+          "items": {
+            "$ref": "#/$defs/SceneContentV2"
+          },
+          "maxItems": 30,
+          "minItems": 1,
+          "title": "Scenes",
+          "type": "array"
+        }
+      },
+      "required": [
+        "content_id",
+        "family_id",
+        "slug",
+        "target_locale",
+        "version",
+        "status",
+        "title",
+        "level",
+        "minutes",
+        "scenes"
+      ],
+      "title": "AdventureContentV2",
+      "type": "object"
+    },
+    "LifecycleStatus": {
+      "enum": [
+        "draft",
+        "review",
+        "published",
+        "retired"
+      ],
+      "title": "LifecycleStatus",
+      "type": "string"
+    },
+    "PersonaContentV2": {
+      "additionalProperties": false,
+      "properties": {
+        "content_id": {
+          "format": "uuid",
+          "title": "Content Id",
+          "type": "string"
+        },
+        "family_id": {
+          "format": "uuid",
+          "title": "Family Id",
+          "type": "string"
+        },
+        "slug": {
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+          "title": "Slug",
+          "type": "string"
+        },
+        "target_locale": {
+          "enum": [
+            "en-GB",
+            "nl-NL",
+            "de-DE",
+            "pt-PT",
+            "es-ES",
+            "it-IT",
+            "pl-PL"
+          ],
+          "title": "Target Locale",
+          "type": "string"
+        },
+        "source_content_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Content Id"
+        },
+        "version": {
+          "minimum": 1,
+          "title": "Version",
+          "type": "integer"
+        },
+        "status": {
+          "$ref": "#/$defs/LifecycleStatus"
+        },
+        "first_name": {
+          "minLength": 1,
+          "title": "First Name",
+          "type": "string"
+        },
+        "last_name": {
+          "minLength": 1,
+          "title": "Last Name",
+          "type": "string"
+        },
+        "nationality": {
+          "default": "",
+          "title": "Nationality",
+          "type": "string"
+        },
+        "description": {
+          "minLength": 1,
+          "title": "Description",
+          "type": "string"
+        },
+        "gender": {
+          "minLength": 1,
+          "title": "Gender",
+          "type": "string"
+        },
+        "age": {
+          "maximum": 130,
+          "minimum": 4,
+          "title": "Age",
+          "type": "integer"
+        },
+        "role": {
+          "minLength": 1,
+          "title": "Role",
+          "type": "string"
+        },
+        "asset_ref": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Asset Ref"
+        }
+      },
+      "required": [
+        "content_id",
+        "family_id",
+        "slug",
+        "target_locale",
+        "version",
+        "status",
+        "first_name",
+        "last_name",
+        "description",
+        "gender",
+        "age",
+        "role"
+      ],
+      "title": "PersonaContentV2",
+      "type": "object"
+    },
+    "SceneContentV2": {
+      "additionalProperties": false,
+      "properties": {
+        "scene_key": {
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+          "title": "Scene Key",
+          "type": "string"
+        },
+        "persona_ref": {
+          "format": "uuid",
+          "title": "Persona Ref",
+          "type": "string"
+        },
+        "title": {
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        },
+        "situation": {
+          "default": "",
+          "title": "Situation",
+          "type": "string"
+        },
+        "goal": {
+          "default": "",
+          "title": "Goal",
+          "type": "string"
+        },
+        "steps": {
+          "minLength": 1,
+          "title": "Steps",
+          "type": "string"
+        },
+        "location": {
+          "default": "",
+          "title": "Location",
+          "type": "string"
+        },
+        "intro": {
+          "default": "",
+          "title": "Intro",
+          "type": "string"
+        },
+        "learning_focus": {
+          "default": "",
+          "title": "Learning Focus",
+          "type": "string"
+        },
+        "vocabulary": {
+          "default": "",
+          "title": "Vocabulary",
+          "type": "string"
+        },
+        "grammar": {
+          "default": "",
+          "title": "Grammar",
+          "type": "string"
+        },
+        "must": {
+          "default": "",
+          "title": "Must",
+          "type": "string"
+        },
+        "must_not": {
+          "default": "",
+          "title": "Must Not",
+          "type": "string"
+        },
+        "exit": {
+          "default": "",
+          "title": "Exit",
+          "type": "string"
+        },
+        "ending": {
+          "default": "",
+          "title": "Ending",
+          "type": "string"
+        }
+      },
+      "required": [
+        "scene_key",
+        "persona_ref",
+        "title",
+        "steps"
+      ],
+      "title": "SceneContentV2",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": 2,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "bundle_version": {
+      "minimum": 1,
+      "title": "Bundle Version",
+      "type": "integer"
+    },
+    "target_locale": {
+      "enum": [
+        "en-GB",
+        "nl-NL",
+        "de-DE",
+        "pt-PT",
+        "es-ES",
+        "it-IT",
+        "pl-PL"
+      ],
+      "title": "Target Locale",
+      "type": "string"
+    },
+    "authoring_locale": {
+      "default": "en-GB",
+      "enum": [
+        "en-GB",
+        "nl-NL",
+        "de-DE",
+        "pt-PT",
+        "es-ES",
+        "it-IT",
+        "pl-PL"
+      ],
+      "title": "Authoring Locale",
+      "type": "string"
+    },
+    "personas": {
+      "items": {
+        "$ref": "#/$defs/PersonaContentV2"
+      },
+      "minItems": 1,
+      "title": "Personas",
+      "type": "array"
+    },
+    "adventures": {
+      "items": {
+        "$ref": "#/$defs/AdventureContentV2"
+      },
+      "minItems": 1,
+      "title": "Adventures",
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "bundle_version",
+    "target_locale",
+    "personas",
+    "adventures"
+  ],
+  "title": "LocaleBundleV2",
+  "type": "object"
+}

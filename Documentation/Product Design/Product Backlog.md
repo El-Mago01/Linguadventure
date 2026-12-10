@@ -129,6 +129,41 @@ The current 51 isolated Python tests and five browser test files are a valuable 
 
 The current root tests still have database and import side effects, and pyproject.toml does not declare every runtime/test dependency.
 
+## Multilingual content and AI authoring initiative
+
+This initiative makes target locale a first-class property of adventures and
+personas and prepares controlled AI-assisted authoring. The phases use `MC-*`
+identifiers so the existing product-readiness priorities do not need to be
+renumbered.
+
+| Phase | Activity | Description | Status |
+|---:|---|---|---|
+| MC-1 | Multilingual content contract | Define locale terminology, family/variant lineage, lifecycle, portable UUID references, the v2 locale-bundle format, and executable validation. | 🟢 Complete |
+| MC-2 | Static-content preservation | Update JSON export, generate and validate a v2 bundle for every populated locale, and inspect the result before deleting development data. | ⚪ Planned after MC-1 |
+| MC-3 | Locale-aware persistence and clean reset | Recreate the development database with adventure/persona families, localized variants, versions, source relationships, and lifecycle status. No legacy data migration is required. | ⚪ Planned after MC-2 |
+| MC-4 | Locale-aware administration and learner selection | Filter administration by locale, expose only same-locale personas to an adventure, enforce the rule server-side, and route learners to suitable content. | ⚪ Planned after MC-3 |
+| MC-5 | V2 import/export and static reseeding | Import a locale bundle atomically, map portable references to SQL IDs, export portable bundles, and repopulate the clean database. Do not retain a legacy runtime importer. | ⚪ Planned after MC-4 |
+| MC-6 | AI adventure creator | Generate structured adventure/persona drafts from locale, CEFR level, learning objectives, scenario, duration, and safety constraints. Validate and review every draft before publication. | ⚪ Planned after MC-5 |
+| MC-7 | AI converter/localizer | Create related target-locale variants while preserving family lineage, pedagogical intent, narrative roles, and safety rules. Localization is the default; translation is optional. | ⚪ Planned after MC-6 |
+| MC-8 | Quality and publishing gates | Add linguistic, CEFR, continuity, safety, provenance, native-speaker review, versioning, and controlled publishing checks. | ⚪ Planned alongside MC-6/MC-7 |
+
+### MC-1: Multilingual content contract
+
+- Register the initial locales `en-GB`, `nl-NL`, `de-DE`, `pt-PT`, `es-ES`, `it-IT`, and `pl-PL`; use `en-GB` as the default authoring locale.
+- Keep adventure/persona family identity separate from a locale-specific content identity and optional source identity.
+- Store one atomic v2 JSON content bundle per locale, with relative assets alongside it.
+- Use portable UUID persona references inside scenes and forbid SQL database IDs in static data.
+- Replace the ambiguous scene `language` field with `learning_focus`.
+- Treat the executable Pydantic model as authoritative and commit its generated JSON Schema plus a validated `pt-PT` example.
+- Make no database, endpoint, or admin-interface change during this phase.
+
+### Reset and legacy-data decision
+
+The application has no real learner data to preserve. After MC-2 produces and
+validates the v2 static-data checkpoint, the entire development database may be
+recreated. Existing JSON formats will not receive permanent importer support;
+the content will be regenerated through the updated v2 exporter.
+
 ## Overall estimate
 
 - Security and public-beta foundation, P0: approximately 178–286k tokens
