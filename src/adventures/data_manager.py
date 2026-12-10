@@ -52,11 +52,6 @@ class AdventureDataManager:
         scene_ids = set()
         issues = []
         for index, scene in enumerate(scenes, start=1):
-            if not isinstance(scene, dict):
-                issues.append(
-                    f"Scene {index} is invalid; remove it and add it again"
-                )
-                continue
             if not scene.get("persona_id"):
                 issues.append(f"Scene {index}: select a persona")
             else:
@@ -104,9 +99,6 @@ class AdventureDataManager:
         require_overview_fields: bool,
     ) -> tuple[bool, str]:
         """Return all corrections an administrator can make before saving."""
-        if not isinstance(adventure, dict):
-            return False, "Adventure data must be a JSON object"
-
         issues = []
         required_fields = (
             ("title", "Adventure title is required"),
@@ -922,8 +914,8 @@ class AdventureDataManager:
         :param scene_id:
         :return:
         """
-        scene_status = AdventureDataManager.get_scene_status(adventure_id, student_id, scene_id)
-        return scene_status[0]
+        scene_status, reason = AdventureDataManager.get_scene_status(adventure_id, student_id, scene_id)
+        return scene_status
 
 
     @staticmethod
@@ -1362,7 +1354,7 @@ class PersonaDataManager:
                 normalized[field] = value
 
             try:
-                age = int(persona.get("age"))
+                age = int(persona.get("age", "-1"))
             except (TypeError, ValueError):
                 return None, "age must be a whole number between 4 and 130"
             if isinstance(persona.get("age"), bool) or not 4 <= age <= 130:

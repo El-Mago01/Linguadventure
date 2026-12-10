@@ -12,7 +12,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 load_dotenv()  # Load environment variables from .env file
 
-from typing import Literal
+from typing import Literal, Any
 from langgraph.graph import StateGraph, START, END
 from langchain_core.messages import SystemMessage, HumanMessage, AIMessage
 from langgraph.checkpoint.memory import InMemorySaver
@@ -236,8 +236,7 @@ def persona_actor(state:State):
 @observe(name="correct_student_message")
 def message_corrector(state:State):
     print_state(f"message_corrector received state: \n", state)
-    background = []
-    background.append(state['corrections'][0])
+    background = [state['corrections'][0]]
     for message in state['messages'][1:-1]:
         background.append(message)
     print("background: \n", background)
@@ -248,7 +247,7 @@ def message_corrector(state:State):
                 AIMessage(content=response.content, type="ai")
             ]
         }
-    except (APIConnectionError, openai.BadRequestError) as e:
+    except (APIConnectionError, openai.BadRequestError):
         return None, None
 
 @observe(name="check_scene_goal_achieved")
@@ -578,13 +577,14 @@ checkpointer = InMemorySaver()
 graph = graph_builder.compile(checkpointer)
 
 @observe(name="full_session_handling")
-def get_persona_reply(adventure_id:int, scene_id:int, student_message:str, thread_id) -> tuple[State|None, str]:
+def get_persona_reply(adventure_id:int, scene_id:int, student_message:str, thread_id) -> tuple[None, str] | tuple[
+    Any, str]:
     """
     # get_persona_reply is the main function for the adventure sessions. It gets an answer to the student's message,
     # analyzes the provided message from the students and corrects it. Then it is checked if the
     # goal of the scene is achieved, and if so, if this is the last scene for the adventure
     # If so, the adventure analyzes takes place. All the gathered feedback, insights and replies are
-    # listed in the returend tuple containing  persona_reply and the state.
+    # listed in the returned tuple containing  persona_reply and the state.
     :param adventure_id:
     :param scene_id:
     :param student_message:

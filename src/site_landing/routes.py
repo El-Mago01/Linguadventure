@@ -1,6 +1,6 @@
 """
 Endpoint	                                    Frontend responsibility
-GET /                                           Providing the user with a site-landing screen to logon or register or explore
+GET /                                           Providing the user with a site-landing screen to log in or register or explore
 GET /login
 
 """
@@ -65,7 +65,7 @@ def login():
 @site_landing.route("/register", methods=["GET","POST"])
 def register():
     """
-    When the user clicks to register , the user get's a form. This request is received as a GET request.
+    When the user clicks to register , the user gets a form. This request is received as a GET request.
     As a result, the user will receive the registration form.
 
     After the user filled the form this route is activated with a POST request. The received data is analyzed and
@@ -86,17 +86,18 @@ def register():
 
     first_name = request.form.get("first_name")
     last_name = request.form.get("last_name")
-    new_student = {}
-    new_student["password_hash"] = generate_password_hash(password)
-    new_student["first_name"] = first_name
-    new_student["last_name"] = last_name
-    new_student["email"] = email
-    new_student["target_language"] = request.form.get("target_language")
-    new_student["original_language"] = request.form.get("original_language")
-    new_student["age"] = request.form.get("age")
-    new_student["gender"] = request.form.get("gender")
-    new_student["occupation"] = request.form.get("occupation")
-    new_student["current_level"] = request.form.get("current_level")
+    new_student = {
+        "password_hash": generate_password_hash(password),
+        "first_name": first_name,
+        "last_name": last_name,
+        "email": email,
+        "target_language": request.form.get("target_language"),
+        "original_language": request.form.get("original_language"),
+        "age": request.form.get("age"),
+        "gender": request.form.get("gender"),
+        "occupation": request.form.get("occupation"),
+        "current_level": request.form.get("current_level")
+    }
     try:
         stored_student = dm.add_student(new_student)
     except StudentStorageError as e:
@@ -117,13 +118,24 @@ def logout():
     logout_user()
     return redirect(url_for("site_landing.index"))
 
-
+# The following Python decorator below:
+# @active_student_required(user_getter=lambda: current_user)
+# - active_student_required(...) checks that the requester is logged in and has an active student account.
+# - user_getter=lambda: current_user passes a function that retrieves Flask-Login’s current_user when the check runs.
+# - The lambda delays that lookup until request time, when Flask has an active request context.
+#
+# It is roughly equivalent to:
+#   def my_route():
+#     ...
+#   my_route = active_student_required(
+#       user_getter=lambda: current_user
+#   )(my_route)
 @site_landing.route("/student_home", methods=["POST", "GET"])
 @active_student_required(user_getter=lambda: current_user)
 def student_home():
     """
     A confirmed registered student will gain access via this route to the students home page
-    :param user_id:
+    :param :
     :return:
     """
     return render_template("site_landing/student_home.html")
@@ -134,7 +146,7 @@ def student_home():
 def view_profile():
     """
     Student gets the possibility to view her/his profile page and the possibility to click change profile.
-    :param student_id:
+    :param :
     :return:
     """
 
@@ -163,7 +175,6 @@ def put_student_profile_data():
     update_profile_result, reason = dm.update_student(student_id, updated_profile_data)
     if update_profile_result is None:
         return jsonify({"message": f"Could not update student data for student_id: {student_id}. Reason: {reason}"}), 404
-
     return "", 204
 
 @site_landing.route("/api/student_profile_data/", methods=["DELETE"])
@@ -174,6 +185,11 @@ def delete_student_profile_data():
     student_id = current_user.student_id
     payload = request.get_json(silent=True) or {}
     current_password = payload.get("password", "")
+    # This verifies whether the plain-text password in current_password matches the securely
+    # hashed password stored in current_user.password_hash
+    # It returns:
+    # - True if the password matches.
+    # - False if it does not.
     if not current_password or not check_password_hash(
         current_user.password_hash,
         current_password,

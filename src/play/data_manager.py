@@ -416,7 +416,7 @@ class SessionDataManager:
 
 
     @staticmethod
-    def get_sessions_data(student_id: int) -> tuple[dict | None, str]:
+    def get_sessions_data(student_id: int) -> tuple[list | None, str]:
         """
         Fetch all the sessions the student has stored under the student_id in the session table
         :param student_id:
@@ -461,7 +461,7 @@ class SessionDataManager:
             db.session.delete(session_to_delete)
             db.session.flush()
 
-        except Exception as e:
+        except SQLAlchemyError as e:
             db.session.rollback()
             return None, f"Could not fetch the session to be deleted due to {e}"
 
@@ -469,8 +469,8 @@ class SessionDataManager:
         if commitment:
             try:
                 db.session.commit()
-            except Exception as e:
-                return None, f"Could not commit the deletion of the session and it's messages"
+            except SQLAlchemyError as e:
+                return None, f"Could not commit the deletion of the session and it's messages. Reason: {e}"
         return session_to_delete, "OK"
 
 

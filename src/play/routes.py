@@ -130,7 +130,7 @@ def _saved_attempt_response(
             },
         ])
 
-    next_scene_id = None
+    next_scene_id = -1
     for index, scene in enumerate(scenes):
         if scene.get("scene_id") == scene_id and index + 1 < len(scenes):
             next_scene_id = scenes[index + 1].get("scene_id")
@@ -572,7 +572,7 @@ def receive_chat(adventure_id:int, scene_id:int):
         message = data.get("message","")
 
     elif "audio" in request.files:
-        audio_file = request.files["audio"]
+        # audio_file = request.files["audio"]
         message = "ola"
         # message = transcribe(audio_file)  # Your speech-to-text function
 
@@ -631,7 +631,7 @@ def receive_chat(adventure_id:int, scene_id:int):
 
     corrected_text = state["corrections"][-1].content
     all_scenes, reason = dm.get_all_scenes(adventure_id)
-    if all_scenes is None or len(all_scenes) == 0:
+    if len(all_scenes) == 0:
         return jsonify({"message": f"Could not derive scene information. Reason: {reason}"}), 500
 
     next_scene_id = None
@@ -659,7 +659,6 @@ def receive_chat(adventure_id:int, scene_id:int):
     phrases_successfully_used = []
     phrases_to_improve = []
     grammar_tips = []
-    words_unlocked = []
     words_successfully_used = "-"
     practice_next = ""
     goal_achieved = state.get("goal_achieved", False)
@@ -672,8 +671,6 @@ def receive_chat(adventure_id:int, scene_id:int):
         if "used_words" in state["session_evaluation"]:
             words_successfully_used = state["session_evaluation"]["used_words"] or ""
             words_successfully_used = words_successfully_used.split(";") if words_successfully_used else []
-        if "words_unlocked" in state["session_evaluation"]:
-            words_unlocked = state["session_evaluation"]["words_unlocked"]
         if "used_phrases" in state["session_evaluation"]:
             phrases_successfully_used = state["session_evaluation"]["used_phrases"] or ""
             phrases_successfully_used = phrases_successfully_used.split(";") if phrases_successfully_used else []

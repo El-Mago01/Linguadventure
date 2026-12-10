@@ -270,7 +270,7 @@ class DataManager:
         return SessionDataManager.get_session_data(adventure_id, student_id)
 
     @staticmethod
-    def get_sessions_data(student_id: int) -> tuple[dict|None, str]:
+    def get_sessions_data(student_id: int) -> tuple[list|None, str]:
         return SessionDataManager.get_sessions_data(student_id)
 
     @staticmethod

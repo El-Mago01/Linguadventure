@@ -76,8 +76,6 @@ class StudentDataManager:
         checks if the student is active
         :param: student_id
         """
-        if not isinstance(student_id, int):
-            return False
 
         student = StudentDataManager.get_student(student_id)
 
@@ -131,9 +129,11 @@ class StudentDataManager:
                     return True
         if isinstance(received_student_data, Student):
             for student in all_students:
-                if Student.student_id == received_student_data.student_id:
+                if student.student_id == received_student_data.student_id:
                     return True
         return False
+
+
     @staticmethod
     def get_student_language(student_id:int) -> tuple[str|None, str]:
         """
@@ -198,7 +198,7 @@ class StudentDataManager:
         db.session.add(new_student)
         db.session.commit()
         logging.info(
-            f"Successfull storage of new user with email address {registration_info.get('email', '')} has user id {new_student.student_id}.")
+            f"Successfully storage of new user with email address {registration_info.get('email', '')} has user id {new_student.student_id}.")
         return new_student
 
     @staticmethod
@@ -213,11 +213,7 @@ class StudentDataManager:
             student_id_to_delete = StudentDataManager.get_student(student_data)
         elif isinstance(student_data, Student):
             student_id_to_delete = student_data.student_id
-        else:
-            return (
-                None,
-                f"Programming error, received {student_data} should be an integer, string or a Student object."
-            )
+
         logging.info(f"Request received to delete user with student ID: {student_id_to_delete}")
 
         try:
@@ -236,12 +232,13 @@ class StudentDataManager:
             logging.error(f"Error while deleting Student: {e}")
             return None, "Error while deleting Student and associated movies. Rollback executed"
 
+
     @staticmethod
     def update_student(student_id: int, updated_info: dict) -> tuple[Student | None, str]:
         """
         Update the Student_name of the Student object that has the provided Student_id
-        :param Student_id:
-        :param new_Student_name:
+        :param updated_info:
+        :param student_id:
         :return:
         """
 
@@ -271,8 +268,6 @@ class StudentDataManager:
         :param email:
         :return:
         """
-        if not isinstance(email, str):
-            return False
 
         stmt = db.select(Student).where(Student.email == email)
         student_to_update = db.session.execute(stmt).scalars().all()
