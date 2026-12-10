@@ -130,7 +130,11 @@ def _saved_attempt_response(
             },
         ])
 
+<<<<<<< HEAD
     next_scene_id = -1
+=======
+    next_scene_id = None
+>>>>>>> refs/remotes/origin/main
     for index, scene in enumerate(scenes):
         if scene.get("scene_id") == scene_id and index + 1 < len(scenes):
             next_scene_id = scenes[index + 1].get("scene_id")
@@ -671,6 +675,11 @@ def receive_chat(adventure_id:int, scene_id:int):
         if "used_words" in state["session_evaluation"]:
             words_successfully_used = state["session_evaluation"]["used_words"] or ""
             words_successfully_used = words_successfully_used.split(";") if words_successfully_used else []
+<<<<<<< HEAD
+=======
+        if "words_unlocked" in state["session_evaluation"]:
+            words_unlocked = state["session_evaluation"]["words_unlocked"]
+>>>>>>> refs/remotes/origin/main
         if "used_phrases" in state["session_evaluation"]:
             phrases_successfully_used = state["session_evaluation"]["used_phrases"] or ""
             phrases_successfully_used = phrases_successfully_used.split(";") if phrases_successfully_used else []

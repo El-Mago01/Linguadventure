@@ -12412,6 +12412,7 @@
 09-Dec-26 22:28:34 - werkzeug - INFO - 127.0.0.1 - - [09/Dec/2026 22:28:34] "[36mGET /static/images/adventures/969a9fe472654f81aac636cf4013e726.jpg HTTP/1.1[0m" 304 -
 09-Dec-26 22:28:34 - werkzeug - INFO - 127.0.0.1 - - [09/Dec/2026 22:28:34] "[36mGET /static/images/adventures/fbe57d0bfb10499283e894c68bf4dd76.jpg HTTP/1.1[0m" 304 -
 09-Dec-26 22:28:34 - werkzeug - INFO - 127.0.0.1 - - [09/Dec/2026 22:28:34] "[36mGET /static/images/adventures/9ae23872387a499eaf7c6f0be02a3576.jpg HTTP/1.1[0m" 304 -
+<<<<<<< HEAD
 09-Dec-26 23:24:36 - werkzeug - INFO - [31m[1mWARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.[0m
  * Running on http://127.0.0.1:5000
 09-Dec-26 23:24:36 - werkzeug - INFO - [33mPress CTRL+C to quit[0m
@@ -12521,3 +12522,5 @@
 10-Dec-26 15:47:43 - werkzeug - INFO - 127.0.0.1 - - [10/Dec/2026 15:47:43] "[36mGET /static/images/adventures/9ae23872387a499eaf7c6f0be02a3576.jpg HTTP/1.1[0m" 304 -
 10-Dec-26 15:47:43 - werkzeug - INFO - 127.0.0.1 - - [10/Dec/2026 15:47:43] "[36mGET /static/images/adventures/fbe57d0bfb10499283e894c68bf4dd76.jpg HTTP/1.1[0m" 304 -
 10-Dec-26 15:47:43 - werkzeug - INFO - 127.0.0.1 - - [10/Dec/2026 15:47:43] "[36mGET /static/images/adventures/969a9fe472654f81aac636cf4013e726.jpg HTTP/1.1[0m" 304 -
+=======
+>>>>>>> refs/remotes/origin/main

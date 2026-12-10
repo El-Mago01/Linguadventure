@@ -129,6 +129,7 @@ The current 51 isolated Python tests and five browser test files are a valuable 
 
 The current root tests still have database and import side effects, and pyproject.toml does not declare every runtime/test dependency.
 
+<<<<<<< HEAD
 ## Multilingual content and AI authoring initiative
 
 This initiative makes target locale a first-class property of adventures and
@@ -164,6 +165,8 @@ validates the v2 static-data checkpoint, the entire development database may be
 recreated. Existing JSON formats will not receive permanent importer support;
 the content will be regenerated through the updated v2 exporter.
 
+=======
+>>>>>>> refs/remotes/origin/main
 ## Overall estimate
 
 - Security and public-beta foundation, P0: approximately 178–286k tokens

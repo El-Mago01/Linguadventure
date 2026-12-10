@@ -225,6 +225,7 @@ def update_adventure(adventure_id:str):
     :return:
     """
 
+<<<<<<< HEAD
     try:
         adventure_id = int(adventure_id)
     except (TypeError, ValueError):
@@ -252,6 +253,28 @@ def update_adventure(adventure_id:str):
             "id": adventure_id,
             "message": message,
         }), ADVENTURE_WRITE_STATUS.get(error_kind, 500)
+=======
+    if not isinstance(adventure_id, str):
+        return jsonify({"id": -1,
+                        "message": "wrong adventure_id received"
+                        }), 404
+
+    adventure_id = int(adventure_id)
+
+    adventure_data = request.get_json()
+    adventure = dm.update_adventure(adventure_id, adventure_data)
+    if adventure is None:
+        record_admin_action(
+            actor_id=current_user.student_id,
+            action="adventure.update",
+            target=f"adventure:{adventure_id}",
+            success=False,
+        )
+        return jsonify({
+            "id": -1,
+            "message": "Adventure not updated due to internal error"
+        }), 404
+>>>>>>> refs/remotes/origin/main
     record_admin_action(
         actor_id=current_user.student_id,
         action="adventure.update",
