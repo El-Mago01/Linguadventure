@@ -45,7 +45,6 @@ class AdventureDataManager:
     @staticmethod
     def _validate_scene_payloads(scenes: list[dict]) -> tuple[bool, str]:
         if not isinstance(scenes, list) or not scenes:
-<<<<<<< HEAD
             return False, "Add at least one scene"
         if len(scenes) > 30:
             return False, "An adventure can contain at most 30 scenes"
@@ -70,30 +69,12 @@ class AdventureDataManager:
                 issues.append(f"Scene {index}: enter a scene title")
             if not str(scene.get("steps", "")).strip():
                 issues.append(f"Scene {index}: enter the conversation steps")
-=======
-            return False, "An adventure must contain at least one scene"
-
-        scene_ids = set()
-        for index, scene in enumerate(scenes, start=1):
-            if not isinstance(scene, dict):
-                return False, f"Scene {index} is not a valid object"
-            if not scene.get("persona_id"):
-                return False, f"Persona ID not provided for scene {index}"
-            try:
-                int(scene["persona_id"])
-            except (TypeError, ValueError):
-                return False, f"Persona ID is invalid for scene {index}"
-            if not str(scene.get("title", "")).strip():
-                return False, f"No title provided for scene {index}"
-            if not str(scene.get("steps", "")).strip():
-                return False, f"No steps provided for scene {index}"
->>>>>>> refs/remotes/origin/main
 
             scene_id = scene.get("scene_id")
             if scene_id not in (None, ""):
                 try:
                     scene_id = int(scene_id)
-<<<<<<< HEAD
+
                     if scene_id < 1:
                         raise ValueError
                 except (TypeError, ValueError):
@@ -106,11 +87,11 @@ class AdventureDataManager:
                             f"Scene {index} repeats scene ID {scene_id}; reload the editor and try again"
                         )
                     scene_ids.add(scene_id)
-
         if issues:
             return False, "; ".join(issues)
 
         return True, "OK"
+
 
     @staticmethod
     def validate_adventure_payload(
@@ -139,7 +120,6 @@ class AdventureDataManager:
                 issues.append(
                     "Approximate minutes must be between 1 and 120"
                 )
-
         scenes_are_valid, scene_reason = (
             AdventureDataManager._validate_scene_payloads(
                 adventure.get("scenes")
@@ -147,7 +127,6 @@ class AdventureDataManager:
         )
         if not scenes_are_valid:
             issues.extend(scene_reason.split("; "))
-
         image_data = adventure.get("image_url")
         if image_data and not (
             isinstance(image_data, str)
@@ -156,7 +135,6 @@ class AdventureDataManager:
             issues.append(
                 "Adventure poster must be a JPEG image; choose the poster again"
             )
-
         if issues:
             return (
                 False,
@@ -164,15 +142,9 @@ class AdventureDataManager:
                 + "; ".join(issues)
                 + ".",
             )
-=======
-                except (TypeError, ValueError):
-                    return False, f"Scene ID is invalid for scene {index}"
-                if scene_id in scene_ids:
-                    return False, f"Scene ID {scene_id} occurs more than once"
-                scene_ids.add(scene_id)
 
->>>>>>> refs/remotes/origin/main
         return True, "OK"
+
 
     @staticmethod
     def _apply_scene_data(scene: Scene, scene_data: dict, scene_order_nr: int) -> None:
@@ -211,7 +183,7 @@ class AdventureDataManager:
         :return: 
         """
 
-<<<<<<< HEAD
+
         try:
             payload_is_valid, reason = (
                 AdventureDataManager.validate_adventure_payload(
@@ -232,10 +204,6 @@ class AdventureDataManager:
             return None, reason, "validation"
 
         scenes = adventure["scenes"]
-=======
-        if not isinstance(adventure, dict) or len(adventure) == 0:
-            return None, "Error: Invalid adventure details"
->>>>>>> refs/remotes/origin/main
 
         scenes = adventure.get("scenes", [])
         scenes_are_valid, reason = AdventureDataManager._validate_scene_payloads(scenes)
@@ -271,11 +239,8 @@ class AdventureDataManager:
         # db.session.commit
             db.session.flush()
             if not new_adventure.adventure_id:
-<<<<<<< HEAD
                 raise RuntimeError("Adventure ID not generated")
-=======
-                raise ValueError("Adventure ID not generated")
->>>>>>> refs/remotes/origin/main
+
 
             for scene_order_nr, scene_data in enumerate(scenes, start=1):
                 new_scene = Scene(adventure_id=new_adventure.adventure_id)
@@ -287,7 +252,7 @@ class AdventureDataManager:
                 db.session.add(new_scene)
 
             db.session.commit()
-<<<<<<< HEAD
+
         except (ValueError, TypeError):
             db.session.rollback()
             return (
@@ -303,11 +268,7 @@ class AdventureDataManager:
                 "The adventure could not be saved because of a storage error. Try again. If it continues, contact support.",
                 "storage",
             )
-=======
-        except (ValueError, TypeError, SQLAlchemyError) as e:
-            db.session.rollback()
-            return None, str(e)
->>>>>>> refs/remotes/origin/main
+
 
         return (
             new_adventure,
@@ -511,7 +472,6 @@ class AdventureDataManager:
         try:
             adventure_id = int(adventure_id)
         except (TypeError, ValueError):
-<<<<<<< HEAD
             return (
                 None,
                 "Adventure ID is invalid. Return to Adventure Administration and reopen the adventure.",
@@ -630,93 +590,91 @@ class AdventureDataManager:
                 "The adventure could not be saved because of a storage error. Try again. If it continues, contact support.",
                 "storage",
             )
-=======
-            return None
-
-        if not isinstance(updated_adventure_data, dict):
-            return None
-
-        updated_scene_data = updated_adventure_data.get("scenes")
-        scenes_are_valid, _ = AdventureDataManager._validate_scene_payloads(
-            updated_scene_data
-        )
-        if not scenes_are_valid:
-            db.session.rollback()
-            return None
-
-        try:
-            stmt = db.select(Adventure).where(Adventure.adventure_id == adventure_id)
-            adventure_to_update = db.session.execute(stmt).scalars().one_or_none()
-            if adventure_to_update is None:
-                return None
-
-            adventure_fields = {
-                "title": "title",
-                "creator": "creator",
-                "language": "language",
-                "level": "level",
-                "minutes": "minutes",
-                "setting": "setting",
-                "description": "description",
-                "intro": "intro",
-                "objectives": "objectives",
-                "storyOutline": "story_outline",
-                "cliffhanger": "cliff_hanger",
-            }
-            for payload_field, model_field in adventure_fields.items():
-                if payload_field in updated_adventure_data:
-                    setattr(
-                        adventure_to_update,
-                        model_field,
-                        updated_adventure_data[payload_field],
-                    )
-
-            if "image_url" in updated_adventure_data:
-                image_data = updated_adventure_data["image_url"]
-                adventure_to_update.image_url = (
-                    save_as_image(image_data, "Adventures")
-                    if image_data
-                    else ""
-                )
-
-            existing_scenes = db.session.execute(
-                db.select(Scene).where(Scene.adventure_id == adventure_id)
-            ).scalars().all()
-            existing_scenes_by_id = {
-                scene.scene_id: scene for scene in existing_scenes
-            }
-            retained_scene_ids = set()
-
-            for scene_order_nr, scene_data in enumerate(updated_scene_data, start=1):
-                scene_id = scene_data.get("scene_id")
-                if scene_id in (None, ""):
-                    scene_to_update = Scene(adventure_id=adventure_id)
-                    db.session.add(scene_to_update)
-                else:
-                    scene_id = int(scene_id)
-                    scene_to_update = existing_scenes_by_id.get(scene_id)
-                    if scene_to_update is None:
-                        raise ValueError(
-                            f"Scene {scene_id} does not belong to adventure {adventure_id}"
-                        )
-                    retained_scene_ids.add(scene_id)
-
-                AdventureDataManager._apply_scene_data(
-                    scene_to_update,
-                    scene_data,
-                    scene_order_nr,
-                )
-
-            for scene in existing_scenes:
-                if scene.scene_id not in retained_scene_ids:
-                    db.session.delete(scene)
-
-            db.session.commit()
-            return adventure_to_update
-        except (ValueError, TypeError, SQLAlchemyError):
-            db.session.rollback()
-            return None
->>>>>>> refs/remotes/origin/main
+        #     return None
+        #
+        # if not isinstance(updated_adventure_data, dict):
+        #     return None
+        #
+        # updated_scene_data = updated_adventure_data.get("scenes")
+        # scenes_are_valid, _ = AdventureDataManager._validate_scene_payloads(
+        #     updated_scene_data
+        # )
+        # if not scenes_are_valid:
+        #     db.session.rollback()
+        #     return None
+        #
+        # try:
+        #     stmt = db.select(Adventure).where(Adventure.adventure_id == adventure_id)
+        #     adventure_to_update = db.session.execute(stmt).scalars().one_or_none()
+        #     if adventure_to_update is None:
+        #         return None
+        #
+        #     adventure_fields = {
+        #         "title": "title",
+        #         "creator": "creator",
+        #         "language": "language",
+        #         "level": "level",
+        #         "minutes": "minutes",
+        #         "setting": "setting",
+        #         "description": "description",
+        #         "intro": "intro",
+        #         "objectives": "objectives",
+        #         "storyOutline": "story_outline",
+        #         "cliffhanger": "cliff_hanger",
+        #     }
+        #     for payload_field, model_field in adventure_fields.items():
+        #         if payload_field in updated_adventure_data:
+        #             setattr(
+        #                 adventure_to_update,
+        #                 model_field,
+        #                 updated_adventure_data[payload_field],
+        #             )
+        #
+        #     if "image_url" in updated_adventure_data:
+        #         image_data = updated_adventure_data["image_url"]
+        #         adventure_to_update.image_url = (
+        #             save_as_image(image_data, "Adventures")
+        #             if image_data
+        #             else ""
+        #         )
+        #
+        #     existing_scenes = db.session.execute(
+        #         db.select(Scene).where(Scene.adventure_id == adventure_id)
+        #     ).scalars().all()
+        #     existing_scenes_by_id = {
+        #         scene.scene_id: scene for scene in existing_scenes
+        #     }
+        #     retained_scene_ids = set()
+        #
+        #     for scene_order_nr, scene_data in enumerate(updated_scene_data, start=1):
+        #         scene_id = scene_data.get("scene_id")
+        #         if scene_id in (None, ""):
+        #             scene_to_update = Scene(adventure_id=adventure_id)
+        #             db.session.add(scene_to_update)
+        #         else:
+        #             scene_id = int(scene_id)
+        #             scene_to_update = existing_scenes_by_id.get(scene_id)
+        #             if scene_to_update is None:
+        #                 raise ValueError(
+        #                     f"Scene {scene_id} does not belong to adventure {adventure_id}"
+        #                 )
+        #             retained_scene_ids.add(scene_id)
+        #
+        #         AdventureDataManager._apply_scene_data(
+        #             scene_to_update,
+        #             scene_data,
+        #             scene_order_nr,
+        #         )
+        #
+        #     for scene in existing_scenes:
+        #         if scene.scene_id not in retained_scene_ids:
+        #             db.session.delete(scene)
+        #
+        #     db.session.commit()
+        #     return adventure_to_update
+        # except (ValueError, TypeError, SQLAlchemyError):
+        #     db.session.rollback()
+        #     return None
 
 
     @staticmethod
@@ -1491,13 +1449,10 @@ class PersonaDataManager:
                 normalized[field] = value
 
             try:
-<<<<<<< HEAD
                 age = int(persona.get("age", "-1"))
-=======
-                age = int(persona.get("age"))
->>>>>>> refs/remotes/origin/main
             except (TypeError, ValueError):
                 return None, "age must be a whole number between 4 and 130"
+
             if isinstance(persona.get("age"), bool) or not 4 <= age <= 130:
                 return None, "age must be a whole number between 4 and 130"
             normalized["age"] = age

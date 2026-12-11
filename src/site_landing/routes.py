@@ -86,7 +86,7 @@ def register():
 
     first_name = request.form.get("first_name")
     last_name = request.form.get("last_name")
-<<<<<<< HEAD
+
     new_student = {
         "password_hash": generate_password_hash(password),
         "first_name": first_name,
@@ -99,19 +99,7 @@ def register():
         "occupation": request.form.get("occupation"),
         "current_level": request.form.get("current_level")
     }
-=======
-    new_student = {}
-    new_student["password_hash"] = generate_password_hash(password)
-    new_student["first_name"] = first_name
-    new_student["last_name"] = last_name
-    new_student["email"] = email
-    new_student["target_language"] = request.form.get("target_language")
-    new_student["original_language"] = request.form.get("original_language")
-    new_student["age"] = request.form.get("age")
-    new_student["gender"] = request.form.get("gender")
-    new_student["occupation"] = request.form.get("occupation")
-    new_student["current_level"] = request.form.get("current_level")
->>>>>>> refs/remotes/origin/main
+
     try:
         stored_student = dm.add_student(new_student)
     except StudentStorageError as e:
@@ -199,14 +187,12 @@ def delete_student_profile_data():
     student_id = current_user.student_id
     payload = request.get_json(silent=True) or {}
     current_password = payload.get("password", "")
-<<<<<<< HEAD
     # This verifies whether the plain-text password in current_password matches the securely
     # hashed password stored in current_user.password_hash
     # It returns:
     # - True if the password matches.
     # - False if it does not.
-=======
->>>>>>> refs/remotes/origin/main
+
     if not current_password or not check_password_hash(
         current_user.password_hash,
         current_password,

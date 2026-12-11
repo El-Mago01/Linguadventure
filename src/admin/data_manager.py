@@ -10,7 +10,7 @@ import logging
 from sqlalchemy.exc import IntegrityError, OperationalError
 from src.errors import AdventureStorageError
 
-from models import db, Adventure, Persona, Student_Adventure
+from src.models import db, Adventure, Persona, Student_Adventure
 
 
 

@@ -8510,7 +8510,7 @@ Flask takes care of the routing, and with extensions, also takes care of the DB 
 Another thing, I still don't understand why I can get 2 different db IDs. I only have db=SQLAlchemy() defined once and I also have db.init_app(app) defined once.
 
 
->>>>>>>
+>>>
 Yes — and I think there are **two separate concepts getting mixed together** here. Your first question actually helps explain the second.
 
 ### 1. `app.secret_key` is not your OpenAI API key

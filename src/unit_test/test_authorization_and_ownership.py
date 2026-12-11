@@ -147,11 +147,10 @@ def test_successful_admin_mutation_writes_structured_audit_event(
     monkeypatch.setattr(
         admin_routes.dm,
         "create_adventure",
-<<<<<<< HEAD
         lambda _payload, _email: (saved, "OK", None),
-=======
-        lambda _payload, _email: (saved, "OK"),
->>>>>>> refs/remotes/origin/main
+# =======
+#         lambda _payload, _email: (saved, "OK"),
+# >>>>>>> refs/remotes/origin/main
     )
 
     with app.test_client() as client, caplog.at_level(
@@ -173,7 +172,7 @@ def test_successful_admin_mutation_writes_structured_audit_event(
     }
 
 
-<<<<<<< HEAD
+# <<<<<<< HEAD
 def test_adventure_update_returns_actionable_validation_message(
     admin_app,
     monkeypatch,
@@ -194,8 +193,8 @@ def test_adventure_update_returns_actionable_validation_message(
     assert response.get_json() == {"id": 12, "message": message}
 
 
-=======
->>>>>>> refs/remotes/origin/main
+# =======
+# >>>>>>> refs/remotes/origin/main
 def _play_app():
     app = Flask(__name__)
     app.config.update(SECRET_KEY="test-secret", TESTING=True)

@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "success": true,
+  "bundles": [
+    {
+      "target_locale": "it-IT",
+      "adventures": 1,
+      "scenes": 2,
+      "personas": 2,
+      "assets_copied": 3,
+      "content_file": "it-IT/content.json"
+    },
+    {
+      "target_locale": "pt-PT",
+      "adventures": 3,
+      "scenes": 8,
+      "personas": 6,
+      "assets_copied": 9,
+      "content_file": "pt-PT/content.json"
+    }
+  ],
+  "warnings": [
+    {
+      "code": "derived_minutes",
+      "entity": "adventure:4",
+      "message": "Missing duration was derived as 10 minutes from the scene count."
+    },
+    {
+      "code": "derived_minutes",
+      "entity": "adventure:1",
+      "message": "Missing duration was derived as 10 minutes from the scene count."
+    },
+    {
+      "code": "derived_minutes",
+      "entity": "adventure:2",
+      "message": "Missing duration was derived as 20 minutes from the scene count."
+    }
+  ],
+  "errors": []
+}

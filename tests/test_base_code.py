@@ -1,5 +1,6 @@
 import pytest
-import helper_functions as hf
+
+from src import helper_functions as hf
 
 """
 Test cases for helper_functions:

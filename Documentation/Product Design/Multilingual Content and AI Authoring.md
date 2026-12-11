@@ -113,6 +113,17 @@ The application will not maintain a permanent legacy JSON importer. Existing
 backups can be loaded into the current prototype if necessary and then exported
 again in the v2 format before the reset.
 
+From the repository root, regenerate the preservation snapshot with:
+
+```bash
+PYTHONPATH=. .venv/bin/python -m src.adventures.static_export
+```
+
+The exporter opens SQLite in read-only mode, validates every generated bundle,
+copies managed images into bundle-relative asset paths, and writes
+`Adventure-schemes/v2/export-report.json`. A nonzero exit status means the
+snapshot has blocking errors and must not be used for a database reset.
+
 ## AI creator and converter boundary
 
 The future creator receives a target locale, CEFR level, duration, learning

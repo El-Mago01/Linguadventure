@@ -1,7 +1,7 @@
 import pytest
-import app
-import os
-from data_manager import DataManager, StudentStorageError
+
+from src.data_manager import DataManager
+from src.errors import StudentStorageError
 
 """
 Test cases for site landing, tested from DataManager perspective:
@@ -35,15 +35,13 @@ Test cases for site landing, tested from DataManager perspective:
 
 @pytest.fixture
 def test_init(test_app):
-    test_app, test_db = test_app
+    test_app, _test_db = test_app
     client = test_app.test_client()
-    database_file = "data/test_db.sqlite"
-    # if os.path.exists(database_file):
-    #     os.remove(database_file)
     registration_info = {
         "first_name": "First",
         "last_name": "Last",
         "email": "Martin@example.com",
+        "password_hash": "test-password-hash",
         "gender": "Male",
         "age": 18,
         "occupation": "",
@@ -54,38 +52,32 @@ def test_init(test_app):
     # app.app_context
 
 
-    yield test_app, client, database_file, registration_info
-
-    test_db.drop_all()
-    test_db.create_all()
-    print('The Test is over!')
+    yield test_app, client, registration_info
 
 
 def test_1_1_a_user_on_site(test_init):
-    test_app, client, database_file, registration_info = test_init
+    test_app, client, registration_info = test_init
     response = client.get("/")
     html = response.data.decode()
     print(type(response))
     print(type(response.data))
-    assert os.path.exists(database_file)
     assert response.status_code == 200
     assert "Login" in html
     assert "Email" in html
 
 def test_1_2_store_new_student(test_init):
-    test_app, client, database_file, registration_info = test_init
+    test_app, client, registration_info = test_init
     dm = DataManager()
     new_student = dm.add_student(registration_info=registration_info)
     print("INSTANCE PATH:", test_app.instance_path)
     print("DB URI:", test_app.config["SQLALCHEMY_DATABASE_URI"])
     assert new_student is not None
     assert new_student.student_id == 1
-    assert os.path.exists(database_file)
     assert new_student.email == registration_info["email"]
     assert dm.student_exists(new_student.student_id) == True    #This time using the student_id
 
 def test_1_2_1_fetch_stored_student_info(test_init):
-    test_app, client, database_file, registration_info = test_init
+    test_app, client, registration_info = test_init
     dm = DataManager()
     new_student = dm.add_student(registration_info=registration_info)
     assert new_student is not None
@@ -99,21 +91,19 @@ def test_1_2_1_fetch_stored_student_info(test_init):
     verified_stored_student = dm.get_student(new_student)
     assert verified_stored_student is not None
     assert new_student.student_id == verified_stored_student.get("student_id", "-1")
-    assert os.path.exists(database_file)
     assert new_student.email == registration_info["email"]
 
 def test_1_2_2_handle_non_existing_student(test_init):
-    test_app, client, database_file, registration_info = test_init
+    test_app, client, registration_info = test_init
     dm = DataManager()
     new_student = dm.add_student(registration_info=registration_info)
     assert new_student is not None
     assert new_student.email == registration_info["email"]
     verified_stored_student = dm.get_student("")
     assert verified_stored_student is None
-    assert os.path.exists(database_file)
 
 def test_1_2_3_bad_input_data_is_handled(test_init):
-    test_app, client, database_file, registration_info = test_init
+    test_app, client, registration_info = test_init
     print(type(registration_info))
     dm = DataManager()
     new_student = dm.add_student(registration_info=registration_info)
@@ -131,11 +121,10 @@ def test_1_2_3_bad_input_data_is_handled(test_init):
     assert verified_stored_student is None
     assert new_student is not None
 
-    assert os.path.exists(database_file)
     assert new_student.email == registration_info["email"]
 
 def test_1_3_store_new_student_with_existing_email(test_init):
-    test_app, client, database_file, registration_info = test_init
+    test_app, client, registration_info = test_init
     print(type(registration_info))
     dm = DataManager()
     new_student = dm.add_student(registration_info=registration_info)
@@ -144,8 +133,7 @@ def test_1_3_store_new_student_with_existing_email(test_init):
     print("DB URI:", test_app.config["SQLALCHEMY_DATABASE_URI"])
     assert new_student is not None
     assert new_student.student_id == 1
-    assert os.path.exists(database_file)
-    assert dm.student_exists(new_student) == False   #This time using the student object
+    assert dm.student_exists(new_student) is True  # This time using the student object
     assert dm.student_exists(registration_info["email"]) == True   #This time using the student object
     assert new_student.email == registration_info["email"]
     with pytest.raises(StudentStorageError, match="Email address already exists in StudentDB"):
@@ -153,34 +141,31 @@ def test_1_3_store_new_student_with_existing_email(test_init):
         assert another_student is None
 
 def test_1_4_store_new_student_without_an_email(test_init):
-    test_app, client, database_file, registration_info = test_init
+    test_app, client, registration_info = test_init
     print(type(registration_info))
     dm = DataManager()
     registration_info["email"] = ""
     with pytest.raises(StudentStorageError, match="No valid email address received"):
         new_student = dm.add_student(registration_info=registration_info)
         assert new_student is None
-    assert os.path.exists(database_file)
 
 def test_1_5_store_new_student_without_a_first_name(test_init):
-    test_app, client, database_file, registration_info = test_init
+    test_app, client, registration_info = test_init
     print(type(registration_info))
     dm = DataManager()
     registration_info["first_name"] = ""
     with pytest.raises(StudentStorageError, match="No valid first or last name received"):
         new_student = dm.add_student(registration_info=registration_info)
         assert new_student is None
-    assert os.path.exists(database_file)
 
 def test_1_6_store_new_student_without_a_last_name(test_init):
-    test_app, client, database_file, registration_info = test_init
+    test_app, client, registration_info = test_init
     print(type(registration_info))
     dm = DataManager()
     registration_info["last_name"] = ""
     with pytest.raises(StudentStorageError, match="No valid first or last name received"):
         new_student = dm.add_student(registration_info=registration_info)
         assert new_student is None
-    assert os.path.exists(database_file)
 
 # @pytest.fixture
 # def test_init():

@@ -1,18 +1,19 @@
 import pytest
 
-from app import create_app
-from models import db
-from pathlib import Path
-
-# PROJECT_DIR = Path(__file__).resolve().parents[1]
-# TEST_DB = PROJECT_DIR / "data" / "test_db.sqlite"
+from src.app import create_app
+from src.models import db
 
 @pytest.fixture
 def test_app():
     print("\n>>> ENTERING TEST_APP")
     print("DB inside conftest:", id(db))
-    app = create_app(f"sqlite:///../../data/test_db.sqlite")
-    app.config["TESTING"] = True
+    app = create_app(
+        database_uri="sqlite://",
+        config={
+            "TESTING": True,
+            "SECRET_KEY": "test-secret-not-for-production",
+        },
+    )
 
     with app.app_context():
 

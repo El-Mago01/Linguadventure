@@ -1,0 +1,100 @@
+{
+  "schema_version": 2,
+  "bundle_version": 1,
+  "target_locale": "it-IT",
+  "authoring_locale": "en-GB",
+  "personas": [
+    {
+      "content_id": "c09d0660-da3c-56d3-b48e-0509211578a4",
+      "family_id": "32049559-fbb3-53f4-9e79-73a7845694df",
+      "slug": "francesca-bassi-7",
+      "target_locale": "it-IT",
+      "source_content_id": null,
+      "version": 1,
+      "status": "published",
+      "first_name": "Francesca",
+      "last_name": "Bassi",
+      "nationality": "",
+      "description": "Francesca lives in Bologna and has stopped at the café for a coffee. She is reserved, with a dry sense of humor once she strikes up a conversation. Tomorrow she hopes to walk in the Giardini Margherita. She speaks standard Italian and gives the learner time to answer.",
+      "gender": "female",
+      "age": 62,
+      "role": "Café customer",
+      "asset_ref": "assets/personas/c09d0660-da3c-56d3-b48e-0509211578a4.jpg"
+    },
+    {
+      "content_id": "ab5fe15e-1a14-50e8-826c-16fd21ab1ac0",
+      "family_id": "f6ca3567-5ce3-564d-93cd-8b67929d8cf3",
+      "slug": "matteo-rinaldi-8",
+      "target_locale": "it-IT",
+      "source_content_id": null,
+      "version": 1,
+      "status": "published",
+      "first_name": "Matteo",
+      "last_name": "Rinaldi",
+      "nationality": "",
+      "description": "Matteo runs a small café under Bologna’s porticoes. He is friendly and works quickly, but gives people who are new to Italian time to speak. He uses short sentences and typical phrases at the counter, such as «Mi dica» and «Ecco a lei».",
+      "gender": "male",
+      "age": 49,
+      "role": "Barista and café owner",
+      "asset_ref": "assets/personas/ab5fe15e-1a14-50e8-826c-16fd21ab1ac0.jpg"
+    }
+  ],
+  "adventures": [
+    {
+      "content_id": "0929aae9-4d06-5848-9c2d-80c401a73343",
+      "family_id": "12c90e1c-8184-5b2e-983d-2b13b6039a30",
+      "slug": "a-coffee-in-bologna-4",
+      "target_locale": "it-IT",
+      "authoring_locale": "en-GB",
+      "source_content_id": null,
+      "version": 1,
+      "status": "published",
+      "title": "A Coffee in Bologna",
+      "level": "A1–A2",
+      "minutes": 10,
+      "setting": "A small café under the porticoes of Via Indipendenza in Bologna, Italy.",
+      "description": "Two short café conversations about ordering an espresso at the counter and tomorrow’s weather.",
+      "intro": "",
+      "objectives": "Order a coffee, ask for or understand the price, and answer a simple question about the weather forecast.",
+      "story_outline": "1. Order a coffee at the counter and find out how much it costs.\n2. Chat with Francesca and answer a question about tomorrow’s weather.",
+      "cliff_hanger": "-",
+      "asset_ref": "assets/adventures/0929aae9-4d06-5848-9c2d-80c401a73343.jpg",
+      "scenes": [
+        {
+          "scene_key": "scene-9-an-espresso-at-the-counter",
+          "persona_ref": "ab5fe15e-1a14-50e8-826c-16fd21ab1ac0",
+          "title": "An Espresso at the Counter",
+          "situation": "Matteo, the barista, welcomes the learner at the counter. The learner wants to order a coffee.",
+          "goal": "Order a coffee and find out the price from Matteo.",
+          "steps": "1. Greet the learner in Italian and ask what they would like.\n2. Once they order, confirm the order and tell them the price. An espresso at the counter in this café costs €1.50.",
+          "location": "Café under the porticoes of Via Indipendenza, Bologna",
+          "intro": "Matteo greets you from behind the counter. You fancy an espresso before heading to the station.",
+          "learning_focus": "",
+          "vocabulary": "un caffè, al banco, per favore, quanto costa?, un euro e cinquanta",
+          "grammar": "Use «Vorrei» followed by a noun. Ask short questions with «quanto».",
+          "must": "State the price after taking the order. Accept a short request such as «Un caffè, per favore».",
+          "must_not": "",
+          "exit": "The learner has ordered a coffee and Matteo has stated the price.",
+          "ending": "While Matteo makes the coffee, Francesca enters the café and sits at a table by the window."
+        },
+        {
+          "scene_key": "scene-10-what-will-the-weather-be-like-tomorrow",
+          "persona_ref": "c09d0660-da3c-56d3-b48e-0509211578a4",
+          "title": "What Will the Weather Be Like Tomorrow?",
+          "situation": "Francesca, a café customer, would like to go for a walk in the Giardini Margherita tomorrow and wonders if it will rain.",
+          "goal": "Answer Francesca’s question about tomorrow’s weather. Saying you don’t know is fine.",
+          "steps": "1. Exchange a brief greeting in Italian.\n2. Bring up the weather and ask «Sai se domani piove?».\n3. Accept a brief forecast or an answer such as «Non lo so», then say goodbye.",
+          "location": "A table in the same café, Bologna",
+          "intro": "Francesca sits by the window with her coffee. She looks at the sky and strikes up a conversation.",
+          "learning_focus": "",
+          "vocabulary": "domani, piove, c’è il sole, è nuvoloso, forse, non lo so",
+          "grammar": "Use the present tense with «domani». Use «forse» or «non lo so» to express uncertainty.",
+          "must": "Accept a simple answer, including an uncertain one. Keep the exchange brief.",
+          "must_not": "",
+          "exit": "The learner answers the weather question, even if they say they don’t know.",
+          "ending": "Francesca wishes you a good day. You finish your coffee and head toward the station."
+        }
+      ]
+    }
+  ]
+}

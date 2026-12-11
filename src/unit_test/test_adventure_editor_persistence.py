@@ -115,20 +115,19 @@ def test_create_adventure_saves_minutes_and_scene_must_not(adventure_editor_data
         "scenes": [scene_payload("The market", personas[0].persona_id)],
     }
 
-<<<<<<< HEAD
     created, reason, error_kind = AdventureDataManager.create_adventure(
-=======
-    created, reason = AdventureDataManager.create_adventure(
->>>>>>> refs/remotes/origin/main
+# =======
+#     created, reason = AdventureDataManager.create_adventure(
+# >>>>>>> refs/remotes/origin/main
         payload,
         creator="admin@example.com",
     )
 
     assert created is not None, reason
-<<<<<<< HEAD
+# <<<<<<< HEAD
     assert error_kind is None
-=======
->>>>>>> refs/remotes/origin/main
+# =======
+# >>>>>>> refs/remotes/origin/main
     db.session.refresh(created)
     stored_scene = db.session.execute(
         db.select(Scene).where(Scene.adventure_id == created.adventure_id)
@@ -160,7 +159,7 @@ def test_update_adventure_reconciles_all_adventure_and_scene_fields(
         ],
     }
 
-<<<<<<< HEAD
+# <<<<<<< HEAD
     updated, reason, error_kind = AdventureDataManager.update_adventure(
         adventure.adventure_id,
         payload,
@@ -168,11 +167,11 @@ def test_update_adventure_reconciles_all_adventure_and_scene_fields(
 
     assert updated is not None, reason
     assert error_kind is None
-=======
-    updated = AdventureDataManager.update_adventure(adventure.adventure_id, payload)
-
-    assert updated is not None
->>>>>>> refs/remotes/origin/main
+# =======
+#     updated = AdventureDataManager.update_adventure(adventure.adventure_id, payload)
+#
+#     assert updated is not None
+# >>>>>>> refs/remotes/origin/main
     db.session.refresh(adventure)
     stored_scenes = db.session.execute(
         db.select(Scene)
@@ -211,7 +210,7 @@ def test_update_adventure_removes_poster_only_when_explicitly_requested(
         ],
     }
 
-<<<<<<< HEAD
+# <<<<<<< HEAD
     updated, reason, error_kind = AdventureDataManager.update_adventure(
         adventure.adventure_id,
         payload,
@@ -219,11 +218,11 @@ def test_update_adventure_removes_poster_only_when_explicitly_requested(
 
     assert updated is not None, reason
     assert error_kind is None
-=======
-    updated = AdventureDataManager.update_adventure(adventure.adventure_id, payload)
-
-    assert updated is not None
->>>>>>> refs/remotes/origin/main
+# =======
+#     updated = AdventureDataManager.update_adventure(adventure.adventure_id, payload)
+#
+#     assert updated is not None
+# >>>>>>> refs/remotes/origin/main
     db.session.refresh(adventure)
     assert adventure.image_url == ""
 
@@ -243,7 +242,7 @@ def test_failed_update_rolls_back_adventure_and_scene_changes(adventure_editor_d
         ],
     }
 
-<<<<<<< HEAD
+# <<<<<<< HEAD
     updated, reason, error_kind = AdventureDataManager.update_adventure(
         adventure.adventure_id,
         payload,
@@ -255,11 +254,11 @@ def test_failed_update_rolls_back_adventure_and_scene_changes(adventure_editor_d
         "Please correct the following before saving: "
         "Scene 2: enter the conversation steps."
     )
-=======
-    updated = AdventureDataManager.update_adventure(adventure.adventure_id, payload)
-
-    assert updated is None
->>>>>>> refs/remotes/origin/main
+# =======
+#     updated = AdventureDataManager.update_adventure(adventure.adventure_id, payload)
+#
+#     assert updated is None
+# >>>>>>> refs/remotes/origin/main
     db.session.expire_all()
     stored_adventure = db.session.get(Adventure, adventure.adventure_id)
     stored_scene = db.session.get(Scene, scenes[0].scene_id)
@@ -279,20 +278,15 @@ def test_failed_create_does_not_leave_partial_adventure(adventure_editor_data):
         "scenes": [scene_payload("Invalid scene", personas[0].persona_id, steps="")],
     }
 
-<<<<<<< HEAD
     created, _reason, error_kind = AdventureDataManager.create_adventure(
-=======
-    created, _ = AdventureDataManager.create_adventure(
->>>>>>> refs/remotes/origin/main
+    # created, _ = AdventureDataManager.create_adventure(
+
         payload,
         creator="admin@example.com",
     )
 
     assert created is None
-<<<<<<< HEAD
     assert error_kind == "validation"
-=======
->>>>>>> refs/remotes/origin/main
     db.session.expire_all()
     adventure_count_after = db.session.scalar(
         db.select(db.func.count()).select_from(Adventure)
@@ -326,7 +320,7 @@ def test_database_failure_rolls_back_the_whole_adventure_update(
         "commit",
         side_effect=OperationalError("COMMIT", {}, Exception("database failure")),
     ):
-<<<<<<< HEAD
+
         updated, reason, error_kind = AdventureDataManager.update_adventure(
             adventure.adventure_id,
             payload,
@@ -338,11 +332,10 @@ def test_database_failure_rolls_back_the_whole_adventure_update(
         "The adventure could not be saved because of a storage error. "
         "Try again. If it continues, contact support."
     )
-=======
-        updated = AdventureDataManager.update_adventure(adventure.adventure_id, payload)
+    # updated = AdventureDataManager.update_adventure(adventure.adventure_id, payload)
 
-    assert updated is None
->>>>>>> refs/remotes/origin/main
+    # assert updated is None
+
     db.session.expire_all()
     stored_adventure = db.session.get(Adventure, adventure.adventure_id)
     stored_scenes = db.session.execute(
@@ -353,8 +346,6 @@ def test_database_failure_rolls_back_the_whole_adventure_update(
     assert stored_adventure.level == "A1"
     assert stored_adventure.setting == "Lisbon"
     assert [scene.title for scene in stored_scenes] == ["Old café", "Old station"]
-<<<<<<< HEAD
-
 
 def test_update_reports_every_required_field_that_needs_attention(
     adventure_editor_data,
@@ -427,5 +418,4 @@ def test_update_reports_stale_scene_id(adventure_editor_data):
         "Scene 1 no longer belongs to this adventure. Reload the editor and apply your changes again.",
         "conflict",
     )
-=======
->>>>>>> refs/remotes/origin/main
+
