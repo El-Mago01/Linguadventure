@@ -77,7 +77,7 @@
                             <p class="text-teal-300 uppercase tracking-widest text-xs font-bold mb-2">01 / Overview</p>
                             <h2 class="text-2xl font-bold">Adventure details</h2>
                         </div>
-                        <span class="pill">Draft</span></div>
+                        <span class="pill" id="contentLifecycle">Draft · v1</span></div>
                     <div class="grid md:grid-cols-2 gap-5">
                         <div class="md:col-span-2"><label for="title">Adventure title *</label>
                             <input class="field" id="title" required maxlength="120">
@@ -85,13 +85,13 @@
                         <div>
                             <label for="language">Target language *</label>
                             <select class="field" id="language">
-                                <option>Portuguese</option>
-                                <option>English</option>
-                                <option>Dutch</option>
-                                <option>German</option>
-                                <option>Spanish</option>
-                                <option>Italian</option>
-                                <option>Polish</option>
+                                <option value="pt-PT">Portuguese (Portugal)</option>
+                                <option value="en-GB">English (United Kingdom)</option>
+                                <option value="nl-NL">Dutch (Netherlands)</option>
+                                <option value="de-DE">German (Germany)</option>
+                                <option value="es-ES">Spanish (Spain)</option>
+                                <option value="it-IT">Italian (Italy)</option>
+                                <option value="pl-PL">Polish (Poland)</option>
                             </select>
                         </div>
                         <div><label for="level">Target level *</label>
@@ -257,7 +257,7 @@
     const example = () => ({
         title: 'The Lost Backpack',
         image_url: null,
-        language: 'Portuguese',
+        language: 'pt-PT',
         level: 'A1–A2',
         minutes: '5',
         setting: 'Lisbon. The student is spending a week in the city for work.',
@@ -613,6 +613,8 @@
 
         try {
             const payload = {...data};
+            payload.target_locale = data.language;
+            delete payload.language;
             // Omit unchanged images on update; send null for an explicit removal.
             if (savedAdventureId !== null && !imageChanged) {
                 delete payload.image_url;
@@ -711,7 +713,7 @@
         const normalized = Object.fromEntries(overviewFields.map(key => [key, '']));
         for (const key of overviewFields) {
             const value = imported[key] ?? (
-                key === 'language' ? imported.target_language :
+                key === 'language' ? (imported.target_locale ?? imported.target_language) :
                 key === 'level' ? imported.target_level :
                 key === 'storyOutline' ? imported.story_outline : undefined
             );
@@ -788,6 +790,15 @@
         });
     }
 
+    el('language').addEventListener('change', () => {
+        if (editingId) return;
+        data.language = el('language').value;
+        for (const scene of data.scenes) scene.persona_id = '';
+        loadPersonas().catch(error => {
+            el('status').textContent = error.message;
+        });
+    });
+
     for (const [id, k] of Object.entries(sceneFields)) {
         el(id).addEventListener('input', () => {
             if (selected >= 0) {
@@ -848,7 +859,9 @@
     // Retrieve personas from the Flask API.
 
     async function loadPersonas() {
-        const response = await fetch('/api/personas');
+        const response = await fetch(
+            `/api/personas?target_locale=${encodeURIComponent(data.language)}`
+        );
 
         if (!response.ok) {
             throw new Error(await responseErrorMessage(response));
@@ -885,7 +898,7 @@
         data = {
             ...example(),
             ...adventure,
-            language: adventure.language ?? adventure.target_language ?? 'Portuguese',
+            language: adventure.target_locale ?? 'pt-PT',
             level: adventure.level ?? adventure.target_level ?? 'A1',
             storyOutline: adventure.storyOutline ?? adventure.story_outline ?? '',
             image_url: adventure.image_url ?? null,
@@ -896,6 +909,10 @@
             }))
         };
         savedAdventureId = adventure.adventure_id ?? adventure.id;
+        el('language').disabled = true;
+        const lifecycle = String(adventure.status || 'draft');
+        el('contentLifecycle').textContent =
+            `${lifecycle.charAt(0).toUpperCase()}${lifecycle.slice(1)} · v${adventure.version ?? 1}`;
         imageChanged = false;
         selected = -1;
         renderPoster();
@@ -904,23 +921,21 @@
         el('status').textContent = `Editing adventure #${savedAdventureId} from SQLite.`;
     }
 
-    // Initialize editor.
-    renderPoster();
-    render();
-    if (editingId) {
-        el('status').textContent = `Loading adventure #${editingId}...`;
-        loadExistingAdventure(editingId).catch(error => {
-            console.error('Could not load adventure:', error);
-            el('status').textContent = error.message;
-            el('saveAdventureBtn').disabled = true;
-        });
+    // Initialize the edition before loading its locale-scoped personas.
+    async function initializeEditor() {
+        renderPoster();
+        render();
+        if (editingId) {
+            el('status').textContent = `Loading adventure #${editingId}...`;
+            await loadExistingAdventure(editingId);
+        }
+        await loadPersonas();
     }
 
-    // Load the personas after the editor has been initialized.
-    loadPersonas().catch(error => {
-        console.error('Error loading personas:', error);
-
+    initializeEditor().catch(error => {
+        console.error('Could not initialize adventure editor:', error);
         el('status').textContent = error.message;
+        el('saveAdventureBtn').disabled = true;
     });
 </script>
 

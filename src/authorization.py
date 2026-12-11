@@ -95,8 +95,16 @@ def scene_access_failure(
 ):
     """Return an HTTP failure when a learner cannot access a scene."""
     student_id = user.student_id
+    adventure_allowed, _reason = (
+        data_manager.adventure_access_for_student(
+            adventure_id,
+            student_id,
+            require_reservation=True,
+        )
+    )
     if (
-        not data_manager.student_adventure_exists(adventure_id, student_id)
+        not adventure_allowed
+        or not data_manager.student_adventure_exists(adventure_id, student_id)
         or not data_manager.scene_exists(adventure_id, scene_id)
     ):
         if api:

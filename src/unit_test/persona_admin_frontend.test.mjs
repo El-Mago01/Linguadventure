@@ -21,6 +21,7 @@ function makeElement(id, handlers) {
         src: '',
         className: '',
         files: [],
+        children,
         classList: {
             add(...names) { names.forEach(name => classes.add(name)); },
             remove(...names) { names.forEach(name => classes.delete(name)); },
@@ -60,6 +61,9 @@ function personaFixture() {
         gender: 'male',
         age: 34,
         role: 'Café owner',
+        target_locale: 'pt-PT',
+        status: 'draft',
+        version: 1,
         image_url: '/static/images/personas/miguel.jpg',
     };
 }
@@ -81,7 +85,11 @@ async function loadPersonaAdmin() {
             return {
                 ok: true,
                 status: 200,
-                async json() { return structuredClone(personas); },
+                async json() {
+                    return url === '/api/content-locales'
+                        ? [{code: 'pt-PT', label: 'Portuguese (Portugal)'}]
+                        : structuredClone(personas);
+                },
                 async text() { return ''; },
             };
         }
@@ -137,6 +145,23 @@ test('loaded persona shows nationality and stored image', async () => {
     assert.equal(admin.getElement('removePhotoBtn').disabled, false);
 });
 
+test('persona catalog is loaded for the selected locale', async () => {
+    const admin = await loadPersonaAdmin();
+
+    assert.equal(admin.getElement('personaLocale').value, 'pt-PT');
+    assert.ok(admin.requests.some(
+        request => request.url === '/api/personas?target_locale=pt-PT'
+    ));
+});
+
+test('persona list identifies lifecycle status and version', async () => {
+    const admin = await loadPersonaAdmin();
+    const personaButton = admin.getElement('personaList').children[0];
+    const metadata = personaButton.children.at(-1).children[1].textContent;
+
+    assert.match(metadata, /Café owner · Draft · v1/);
+});
+
 test('metadata save omits an unchanged persona image', async () => {
     const admin = await loadPersonaAdmin();
 
@@ -144,6 +169,7 @@ test('metadata save omits an unchanged persona image', async () => {
     const payload = JSON.parse(lastWriteRequest(admin.requests).options.body);
 
     assert.equal(payload.nationality, 'Portuguese');
+    assert.equal(payload.target_locale, 'pt-PT');
     assert.equal(Object.hasOwn(payload, 'image_url'), false);
     assert.equal(Object.hasOwn(payload, 'remove_image'), false);
 });

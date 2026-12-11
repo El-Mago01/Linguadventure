@@ -46,13 +46,13 @@
                 </div>
             </div>
             <div class="rounded-2xl border border-white/10 bg-white/[0.04] p-5">
-                <div class="text-sm text-slate-400">Active
+                <div class="text-sm text-slate-400">Published
                 </div>
                 <div class="mt-1 text-3xl font-bold text-teal-300"><span id="active-count">0</span>
                 </div>
             </div>
             <div class="col-span-2 rounded-2xl border border-white/10 bg-white/[0.04] p-5 sm:col-span-1">
-                <div class="text-sm text-slate-400">Inactive
+                <div class="text-sm text-slate-400">Other lifecycle states
                 </div>
                 <div class="mt-1 text-3xl font-bold">
                     <span id="inactive-count">0</span>
@@ -66,13 +66,19 @@
                     <p class="mt-1 text-sm text-slate-400">View, edit, activate, deactivate, or delete an adventure.</p>
                 </div>
                 <div class="flex flex-col gap-3 sm:flex-row">
+                    <label class="sr-only" for="locale-filter">Filter by target locale</label>
+                    <select id="locale-filter" class="rounded-xl border border-white/10 bg-slate-950 px-4 py-2.5 text-sm text-white outline-none focus:border-teal-400">
+                        <option value="">Loading locales…</option>
+                    </select>
                     <label class="sr-only" for="adventure-search">Search adventures</label>
                     <input id="adventure-search" type="search" placeholder="Search adventures…" class="w-full rounded-xl border border-white/10 bg-slate-950 px-4 py-2.5 text-sm text-white placeholder:text-slate-500 outline-none focus:border-teal-400 sm:w-64" />
                     <label class="sr-only" for="status-filter">Filter by status</label>
                     <select id="status-filter" class="rounded-xl border border-white/10 bg-slate-950 px-4 py-2.5 text-sm text-white outline-none focus:border-teal-400">
                         <option value="all">All statuses</option>
-                        <option value="active">Active</option>
-                        <option value="inactive">Inactive</option>
+                        <option value="draft">Draft</option>
+                        <option value="review">In review</option>
+                        <option value="published">Published</option>
+                        <option value="retired">Retired</option>
                     </select>
                 </div>
             </div>
@@ -116,6 +122,7 @@
         const tbody = document.getElementById('adventure-table-body');
         const search = document.getElementById('adventure-search');
         const filter = document.getElementById('status-filter');
+        const localeFilter = document.getElementById('locale-filter');
         const noResults = document.getElementById('no-search-results');
         const dialog = document.getElementById('delete-dialog');
         const cancelDelete = document.getElementById('cancel-delete');
@@ -204,16 +211,16 @@
 
         function render() {
             setCount('total-count', adventures.length);
-            setCount('active-count', adventures.filter(a => a.is_active === true).length);
-            setCount('inactive-count', adventures.filter(a => a.is_active !== true).length);
+            setCount('active-count', adventures.filter(a => a.status === 'published').length);
+            setCount('inactive-count', adventures.filter(a => a.status !== 'published').length);
 
             const query = search.value.trim().toLowerCase();
             const statusFilter = filter.value;
             const matches = adventures.filter(a => {
-                const searchable = [a.title, a.description, a.target_language].join(' ').toLowerCase();
-                const activeStatus = a.is_active === true ? 'active' : 'inactive';
+                const searchable = [a.title, a.description, a.target_language, a.target_locale].join(' ').toLowerCase();
+                const lifecycleStatus = a.status || (a.is_active ? 'published' : 'draft');
                 return searchable.includes(query) &&
-                    (statusFilter === 'all' || activeStatus === statusFilter);
+                    (statusFilter === 'all' || lifecycleStatus === statusFilter);
             });
 
             tbody.replaceChildren();
@@ -227,7 +234,8 @@
             matches.forEach(a => {
                 const id = a.adventure_id ?? a.id;
                 const title = a.title || 'Untitled adventure';
-                const active = a.is_active === true;
+                const lifecycleStatus = a.status || (a.is_active ? 'published' : 'draft');
+                const active = lifecycleStatus === 'published';
                 const row = makeElement('tr', 'adventure-row transition hover:bg-white/[0.04]');
 
                 const nameCell = makeElement('td', 'px-6 py-5');
@@ -248,7 +256,7 @@
                     active
                         ? 'inline-flex rounded-full border border-teal-400/20 bg-teal-400/10 px-3 py-1 text-xs font-medium text-teal-300'
                         : 'inline-flex rounded-full border border-slate-500/30 bg-slate-500/10 px-3 py-1 text-xs font-medium text-slate-300',
-                    active ? 'Active' : 'Inactive'));
+                    `${lifecycleStatus.charAt(0).toUpperCase()}${lifecycleStatus.slice(1)} · v${a.version ?? 1}`));
 
                 const actionsCell = makeElement('td', 'px-6 py-5');
                 const actions = makeElement('div', 'flex flex-wrap items-center justify-end gap-2');
@@ -279,8 +287,9 @@
 
         async function loadAdventures() {
             try {
-                console.log('Loading adventures...', API_URL);
-                const response = await fetch(API_URL, {headers: {'Accept': 'application/json'}});
+                const url = `${API_URL}?target_locale=${encodeURIComponent(localeFilter.value)}`;
+                console.log('Loading adventures...', url);
+                const response = await fetch(url, {headers: {'Accept': 'application/json'}});
                 if (!response.ok) throw new Error(`HTTP ${response.status}`);
                 const result = await response.json();
                 if (!Array.isArray(result)) throw new Error('Expected a JSON array from /api/adventures');
@@ -294,6 +303,7 @@
 
         search.addEventListener('input', render);
         filter.addEventListener('change', render);
+        localeFilter.addEventListener('change', loadAdventures);
         cancelDelete.addEventListener('click', () => dialog.close());
         confirmDelete.addEventListener('click', async () => {
             if (pendingDelete === null) return;
@@ -336,7 +346,28 @@
             }
         });
         dialog.addEventListener('close', () => { pendingDelete = null; });
-        loadAdventures();
+        async function loadLocales() {
+            const response = await fetch('/api/content-locales', {
+                headers: {'Accept': 'application/json'}
+            });
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            const locales = await response.json();
+            localeFilter.replaceChildren();
+            locales.forEach(locale => {
+                const option = document.createElement('option');
+                option.value = locale.code;
+                option.textContent = locale.label;
+                localeFilter.append(option);
+            });
+            localeFilter.value = locales.some(locale => locale.code === 'pt-PT')
+                ? 'pt-PT'
+                : (locales[0]?.code ?? '');
+        }
+
+        loadLocales().then(loadAdventures).catch(error => {
+            console.error('Could not load content locales:', error);
+            showMessage('Could not load supported content locales.');
+        });
     })();
 </script>
 </body>

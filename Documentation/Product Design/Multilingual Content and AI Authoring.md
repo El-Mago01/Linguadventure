@@ -138,11 +138,11 @@ content creates a new draft version in the same family, leaving learner
 progress and conversation sessions attached to the original edition. Deleting
 published content retires it, and referenced personas cannot be deleted.
 
-Legacy language-name payloads remain accepted until MC-4 and are normalized to
-registered locale codes. Existing clients continue to receive derived
-`language` and `is_active` fields. Persona creation without a locale
-temporarily defaults to `pt-PT`; MC-4 will replace this bridge with explicit
-locale selection and filtering.
+Legacy language-name payloads remain accepted at compatibility boundaries and
+are normalized to registered locale codes. Existing clients continue to
+receive derived `language` and `is_active` fields. Persona creation now
+requires an explicit locale; administration and adventure-persona selection
+are locale-scoped.
 
 The MC-3 reset command validates the MC-2 report and every referenced bundle
 and asset before mutation. Execution requires the exact development database,
@@ -157,6 +157,26 @@ Run the non-destructive gate from `src/` with:
 ```bash
 PYTHONPATH=.. ../.venv/bin/python -m src.adventures.development_reset
 ```
+
+## MC-4 locale-aware administration and learner selection
+
+`GET /api/content-locales` provides the registered locale codes and labels used
+by registration, learner profiles, and content administration. Learner target
+languages are persisted as canonical locale codes. An administrator selects a
+locale before managing adventures or personas; existing editions cannot be
+moved to another locale, and adventure scenes may reference only non-retired
+personas from the same locale.
+
+Learner discovery returns only `published` adventures in the learner's current
+locale. Continuing an adventure is edition-specific: a reserved edition in the
+current locale remains playable after that edition is retired. Changing target
+locale hides other-locale reservations from Continue without deleting their
+progress or removing them from the all-locale learning history. Direct scene
+access applies the same current-locale and exact-reservation checks.
+
+Content lifecycle status is returned separately as `content_status` whenever
+learner progress also supplies a `status` field. This prevents values such as
+`retired` from replacing learner states such as `In progress`.
 
 ## AI creator and converter boundary
 

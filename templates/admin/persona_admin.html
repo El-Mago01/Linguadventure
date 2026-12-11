@@ -39,6 +39,12 @@
                 <p class="text-slate-400 mt-3">Create and maintain characters independently. Adventures can reuse them in their scenes.</p>
             </div>
             <div class="flex gap-2 flex-wrap">
+                <label class="mb-0 min-w-64" for="personaLocale">
+                    Target locale
+                    <select class="field mt-1" id="personaLocale">
+                        <option value="">Loading locales…</option>
+                    </select>
+                </label>
                 <a class="btn btn-ghost" href="{{ url_for('admin.adventure_admin') }}">← Adventure Editor</a>
                 <button class="btn btn-ghost" type="button" id="exportBtn">↓ Export personas JSON</button>
                 <button class="btn btn-ghost" type="button" id="importBtn">↑ Import personas JSON</button>
@@ -155,9 +161,15 @@
         let selectedId = null;
         let newPersona = null;
         let busy = false;
+        let selectedLocale = 'pt-PT';
 
         const personaName = p =>
             `${p.first_name ?? ''} ${p.last_name ?? ''}`.trim() || 'Unnamed persona';
+        const personaMetadata = p => {
+            const lifecycle = String(p.status || 'draft');
+            const lifecycleLabel = lifecycle.charAt(0).toUpperCase() + lifecycle.slice(1);
+            return `${p.role || 'No role yet'} · ${lifecycleLabel} · v${p.version ?? 1}`;
+        };
 
         function selectedPersona() {
             return newPersona || personas.find(
@@ -203,7 +215,7 @@
                 name.textContent = personaName(p) + (isDraft ? ' (new)' : '');
                 const role = document.createElement('div');
                 role.className = 'text-xs text-slate-400 mt-1';
-                role.textContent = p.role || 'No role yet';
+                role.textContent = personaMetadata(p);
                 text.append(name, role);
                 button.append(text);
                 button.addEventListener('click', () => {
@@ -243,7 +255,9 @@
         }
 
         async function loadPersonas(preferredId = null) {
-            const response = await fetch(API_LIST);
+            const response = await fetch(
+                `${API_LIST}?target_locale=${encodeURIComponent(selectedLocale)}`
+            );
             if (!response.ok) throw new Error(`GET failed: HTTP ${response.status}`);
             const result = await response.json();
             if (!Array.isArray(result)) throw new Error('Expected an array of personas');
@@ -265,7 +279,8 @@
             capture();
             newPersona = {
                 first_name: '', last_name: '', nationality: '', age: '',
-                gender: '', role: '', description: '', image_url: ''
+                gender: '', role: '', description: '', image_url: '',
+                target_locale: selectedLocale, status: 'draft', version: 1
             };
             selectedId = null;
             render();
@@ -282,7 +297,7 @@
                 if (current) {
                     current.querySelector('.font-semibold').textContent =
                         personaName(p) + (newPersona ? ' (new)' : '');
-                    current.querySelector('.text-xs').textContent = p.role || 'No role yet';
+                    current.querySelector('.text-xs').textContent = personaMetadata(p);
                 }
                 el('personaHeading').textContent = personaName(p);
             });
@@ -344,6 +359,7 @@
             const creating = !!newPersona;
             const url = creating ? API_CREATE : API_ITEM(p.persona_id);
             const payload = {
+                target_locale: p.target_locale || selectedLocale,
                 first_name: String(p.first_name).trim(),
                 last_name: String(p.last_name).trim(),
                 nationality: String(p.nationality ?? '').trim(),
@@ -447,6 +463,7 @@
             }
 
             const normalized = imported.map(p => ({
+                target_locale: selectedLocale,
                 first_name: p.first_name ?? '',
                 last_name: p.last_name ?? '',
                 nationality: p.nationality ?? '',
@@ -509,6 +526,9 @@
             capture();
             const exportedPersonas = personas.map(p => ({
                 persona_id: p.persona_id,
+                target_locale: p.target_locale,
+                status: p.status,
+                version: p.version,
                 first_name: p.first_name,
                 last_name: p.last_name,
                 nationality: p.nationality ?? '',
@@ -528,8 +548,34 @@
             setTimeout(() => URL.revokeObjectURL(url), 1000);
         });
 
+        el('personaLocale').addEventListener('change', async () => {
+            selectedLocale = el('personaLocale').value;
+            newPersona = null;
+            selectedId = null;
+            await loadPersonas();
+            el('status').textContent = 'Persona catalog loaded for the selected locale.';
+        });
+
+        async function loadLocales() {
+            const response = await fetch('/api/content-locales');
+            if (!response.ok) throw new Error(`GET failed: HTTP ${response.status}`);
+            const locales = await response.json();
+            const selector = el('personaLocale');
+            selector.replaceChildren();
+            locales.forEach(locale => {
+                const option = document.createElement('option');
+                option.value = locale.code;
+                option.textContent = locale.label;
+                selector.append(option);
+            });
+            selectedLocale = locales.some(locale => locale.code === 'pt-PT')
+                ? 'pt-PT'
+                : (locales[0]?.code ?? '');
+            selector.value = selectedLocale;
+        }
+
         render();
-        loadPersonas().then(() => {
+        loadLocales().then(() => loadPersonas()).then(() => {
             el('status').textContent = 'Persona catalog loaded from SQLite.';
         }).catch(error => {
             console.error(error);

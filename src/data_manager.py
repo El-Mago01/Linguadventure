@@ -60,6 +60,10 @@ class DataManager:
         return StudentDataManager.get_student_language(student_id)
 
     @staticmethod
+    def get_student_target_locale(student_id: int) -> tuple[str | None, str]:
+        return StudentDataManager.get_student_target_locale(student_id)
+
+    @staticmethod
     def add_student(registration_info: dict) -> Student | None:
         return StudentDataManager.add_student(registration_info)
 
@@ -87,6 +91,20 @@ class DataManager:
     @staticmethod
     def get_all_adventures(target_language=None) -> list[dict]|None:
         return AdventureDataManager.get_all_adventures(target_language)
+
+    @staticmethod
+    def list_admin_adventures(
+        target_locale: str | None = None,
+        statuses=None,
+    ) -> list[dict]:
+        return AdventureDataManager.list_admin_adventures(
+            target_locale,
+            statuses,
+        )
+
+    @staticmethod
+    def list_published_adventures(target_locale: str) -> list[dict]:
+        return AdventureDataManager.list_published_adventures(target_locale)
 
     @staticmethod
     def get_all_student_adventures(student_id: int) -> tuple[list[dict] | None, str]:
@@ -125,6 +143,19 @@ class DataManager:
     @staticmethod
     def adventure_exists(adventure_id: int) -> bool:
         return AdventureDataManager.adventure_exists(adventure_id)
+
+    @staticmethod
+    def adventure_access_for_student(
+        adventure_id: int,
+        student_id: int,
+        *,
+        require_reservation: bool,
+    ) -> tuple[bool, str]:
+        return AdventureDataManager.adventure_access_for_student(
+            adventure_id,
+            student_id,
+            require_reservation=require_reservation,
+        )
 
 
     @staticmethod
@@ -221,6 +252,17 @@ class DataManager:
     @staticmethod
     def get_all_personas() -> list[Persona|None]:
         return PersonaDataManager.get_all_personas()
+
+    @staticmethod
+    def list_personas_for_locale(
+        target_locale: str,
+        *,
+        include_retired: bool = False,
+    ) -> list[Persona]:
+        return PersonaDataManager.list_personas_for_locale(
+            target_locale,
+            include_retired=include_retired,
+        )
 
 
     @staticmethod

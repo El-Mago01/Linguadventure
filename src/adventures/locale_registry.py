@@ -32,6 +32,14 @@ LOCALE_LEGACY_LANGUAGES = {
 }
 
 
+def content_locale_options() -> list[dict[str, str]]:
+    """Return the supported content locales as stable API/UI options."""
+    return [
+        {"code": code, "label": label}
+        for code, label in sorted(SUPPORTED_CONTENT_LOCALES.items())
+    ]
+
+
 def normalize_content_locale(value: object, *, default: str | None = None) -> str:
     """Return a registered locale for a locale code or legacy language name."""
     candidate = str(value or "").strip()

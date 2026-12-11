@@ -15,6 +15,11 @@ def _authorized_scene(routes):
     with (
         patch.object(
             routes.dm,
+            "adventure_access_for_student",
+            return_value=(True, "OK"),
+        ),
+        patch.object(
+            routes.dm,
             "student_adventure_exists",
             return_value=True,
         ),

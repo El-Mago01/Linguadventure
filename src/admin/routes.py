@@ -122,7 +122,9 @@ def create_adventure():
 @admin.route("/api/adventures", methods=["GET"])
 @admin_required(api=True, user_getter=lambda: current_user)
 def list_adventures():
-    all_adventures = dm.get_all_adventures()
+    target_locale = request.args.get("target_locale") or None
+    statuses = set(request.args.getlist("status")) or None
+    all_adventures = dm.list_admin_adventures(target_locale, statuses)
     return jsonify(all_adventures)
 
 
@@ -350,7 +352,20 @@ def create_persona():
 @admin.route("/api/personas", methods=["GET"])
 @admin_required(api=True, user_getter=lambda: current_user)
 def list_personas():
-    all_personas = dm.get_all_personas()
+    target_locale = request.args.get("target_locale")
+    include_retired = request.args.get("include_retired", "").casefold() in {
+        "1",
+        "true",
+        "yes",
+    }
+    all_personas = (
+        dm.list_personas_for_locale(
+            target_locale,
+            include_retired=include_retired,
+        )
+        if target_locale
+        else dm.get_all_personas()
+    )
     serialized_personas = [persona.serialize() for persona in all_personas]
     return jsonify(serialized_personas)
 

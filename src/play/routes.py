@@ -176,16 +176,14 @@ def all_adventures():
     Fetch all the adventures
     :return:
     """
-    print("GET /api/all_adventures")
-    target_language, reason = dm.get_student_language(current_user.student_id)
-    if target_language is None:
+    target_locale, reason = dm.get_student_target_locale(
+        current_user.student_id
+    )
+    if target_locale is None:
         return jsonify({"id": -1,
                         "message": "Target language for the student is not set"
                         }), 404
-    all_the_adventures = dm.get_all_adventures(target_language)
-    print("====================================================================")
-    print("Answer to the api call for /api/play_scene/<int:adventure_id>/<int:scene_id>:")
-    print(json.dumps(all_the_adventures, indent=4))
+    all_the_adventures = dm.list_published_adventures(target_locale)
     return jsonify(all_the_adventures)
 
 

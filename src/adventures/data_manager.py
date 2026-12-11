@@ -75,7 +75,10 @@ class AdventureDataManager:
         pass
 
     @staticmethod
-    def _validate_scene_payloads(scenes: list[dict]) -> tuple[bool, str]:
+    def _validate_scene_payloads(
+        scenes: list[dict],
+        target_locale: str | None = None,
+    ) -> tuple[bool, str]:
         if not isinstance(scenes, list) or not scenes:
             return False, "Add at least one scene"
         if len(scenes) > 30:
@@ -91,9 +94,21 @@ class AdventureDataManager:
                     persona_id = int(scene["persona_id"])
                     if persona_id < 1:
                         raise ValueError
-                    if db.session.get(Persona, persona_id) is None:
+                    selected_persona = db.session.get(Persona, persona_id)
+                    if selected_persona is None:
                         issues.append(
                             f"Scene {index}: the selected persona no longer exists; choose another persona"
+                        )
+                    elif (
+                        target_locale
+                        and selected_persona.target_locale != target_locale
+                    ):
+                        issues.append(
+                            f"Scene {index}: select a persona for the same target language"
+                        )
+                    elif selected_persona.status == "retired":
+                        issues.append(
+                            f"Scene {index}: the selected persona is retired; choose another persona"
                         )
                 except (TypeError, ValueError):
                     issues.append(f"Scene {index}: select a valid persona")
@@ -145,6 +160,7 @@ class AdventureDataManager:
         locale_was_submitted = (
             "target_locale" in adventure or "language" in adventure
         )
+        normalized_target_locale = None
         if require_overview_fields or locale_was_submitted:
             locale_value = adventure.get(
                 "target_locale", adventure.get("language", "")
@@ -153,7 +169,9 @@ class AdventureDataManager:
                 issues.insert(1, "Target language is required")
             else:
                 try:
-                    normalize_content_locale(locale_value)
+                    normalized_target_locale = normalize_content_locale(
+                        locale_value
+                    )
                 except ValueError:
                     issues.insert(1, "Target language is not supported")
 
@@ -168,7 +186,8 @@ class AdventureDataManager:
                 )
         scenes_are_valid, scene_reason = (
             AdventureDataManager._validate_scene_payloads(
-                adventure.get("scenes")
+                adventure.get("scenes"),
+                normalized_target_locale,
             )
         )
         if not scenes_are_valid:
@@ -224,6 +243,62 @@ class AdventureDataManager:
     # =========================================================================
 
     @staticmethod
+    def _serialize_adventure_rows(adventures: list[Adventure]) -> list[dict]:
+        """Attach ordered scenes to already-selected adventure editions."""
+        serialized = []
+        for adventure in adventures:
+            item = adventure.serialize()
+            scenes = db.session.execute(
+                db.select(Scene)
+                .where(Scene.adventure_id == adventure.adventure_id)
+                .order_by(Scene.scene_order_nr.asc())
+            ).scalars().all()
+            item["scenes"] = [scene.serialize() for scene in scenes]
+            serialized.append(item)
+        return serialized
+
+    @staticmethod
+    def list_admin_adventures(
+        target_locale: str | None = None,
+        statuses: set[str] | list[str] | tuple[str, ...] | None = None,
+    ) -> list[dict]:
+        """List editions for administration, optionally scoped by locale/status."""
+        stmt = db.select(Adventure)
+        if target_locale:
+            try:
+                locale = normalize_content_locale(target_locale)
+            except ValueError:
+                return []
+            stmt = stmt.where(Adventure.target_locale == locale)
+        if statuses:
+            allowed = {"draft", "review", "published", "retired"}
+            selected = set(statuses) & allowed
+            if not selected:
+                return []
+            stmt = stmt.where(Adventure.status.in_(selected))
+        adventures = db.session.execute(
+            stmt.order_by(Adventure.title.asc(), Adventure.version.desc())
+        ).scalars().all()
+        return AdventureDataManager._serialize_adventure_rows(adventures)
+
+    @staticmethod
+    def list_published_adventures(target_locale: str) -> list[dict]:
+        """List learner-discoverable editions for one exact locale."""
+        try:
+            locale = normalize_content_locale(target_locale)
+        except ValueError:
+            return []
+        adventures = db.session.execute(
+            db.select(Adventure)
+            .where(
+                Adventure.target_locale == locale,
+                Adventure.status == "published",
+            )
+            .order_by(Adventure.title.asc())
+        ).scalars().all()
+        return AdventureDataManager._serialize_adventure_rows(adventures)
+
+    @staticmethod
     def create_adventure(
         adventure: dict,
         creator: str,
@@ -255,13 +330,7 @@ class AdventureDataManager:
             db.session.rollback()
             return None, reason, "validation"
 
-        scenes = adventure["scenes"]
-
         scenes = adventure.get("scenes", [])
-        scenes_are_valid, reason = AdventureDataManager._validate_scene_payloads(scenes)
-        if not scenes_are_valid:
-            db.session.rollback()
-            return None, reason
 
         try:
             if adventure.get("image_url", ""):
@@ -354,43 +423,7 @@ class AdventureDataManager:
         :return:
         """
 
-        if sorting_command is None:
-            sorting_command = {"sort_by": "title", "direction": "asc"}
-
-        sort_by = sorting_command.get("sort_by", "title")
-        direction = sorting_command.get("direction", "asc")
-        if target_language is None:
-            stmt = db.select(Adventure)
-        else:
-            try:
-                target_locale = normalize_content_locale(target_language)
-            except ValueError:
-                return []
-            stmt = db.select(Adventure).where(
-                Adventure.target_locale == target_locale
-            )
-        if sort_by == "title":
-            if direction == "asc":
-                stmt = stmt.order_by(Adventure.title.asc())
-            else:
-                stmt = stmt.order_by(Adventure.title.desc())
-        else:
-            if direction == "asc":
-                stmt = stmt.order_by(Adventure.creator.asc())
-            else:
-                stmt = stmt.order_by(Adventure.creator.desc())
-
-        all_adventures = db.session.execute(stmt).scalars().all()
-        all_serialized_adventures = [adventure.serialize() for adventure in all_adventures]
-        all_adventures = []
-        for a_serialized_adventure in all_serialized_adventures:
-            stmt = db.select(Scene).join(Adventure, Adventure.adventure_id == a_serialized_adventure.get("adventure_id",-1))
-            scenes = db.session.execute(stmt).scalars().all()
-            if len(scenes) < 1:
-                return None
-            a_serialized_adventure["scenes"] = [scene.serialize() for scene in scenes if scene.adventure_id == a_serialized_adventure.get("adventure_id",-1)]
-            all_adventures.append(a_serialized_adventure)
-        return all_adventures
+        return AdventureDataManager.list_admin_adventures(target_language)
 
 
     @staticmethod
@@ -428,6 +461,7 @@ class AdventureDataManager:
         all_serialized_adventures  = [
             {
                 **adventure.serialize(), # the ** is for dictionary unpacking
+                "content_status": adventure.status,
                 **student_adventure.serialize()
             }
             for adventure, student_adventure in all_adventures
@@ -458,15 +492,17 @@ class AdventureDataManager:
         sort_by = sorting_command.get("sort_by", "title")
         direction = sorting_command.get("direction", "asc")
 
-        language, reason = StudentDataManager.get_student_language(student_id)
-        if language is None:
+        target_locale, reason = StudentDataManager.get_student_target_locale(
+            student_id
+        )
+        if target_locale is None:
             return None
         stmt = (db.select(Adventure, Student_Adventure)
                 .join(Student_Adventure, Student_Adventure.adventure_id==Adventure.adventure_id)
                 .where(
                     and_(
                         Student_Adventure.student_id==student_id,
-                        Adventure.target_locale == normalize_content_locale(language)
+                        Adventure.target_locale == target_locale
                     )
                 )
         )
@@ -481,18 +517,22 @@ class AdventureDataManager:
             else:
                 stmt = stmt.order_by(Adventure.creator.desc())
 
-        all_adventures = db.session.execute(stmt).scalars().all()
-        all_serialized_adventures = [adventure.serialize() for adventure in all_adventures if adventure.is_active]
-        all_adventures = []
-        for a_serialized_adventure in all_serialized_adventures:
-            stmt = db.select(Scene).join(Adventure,
-                Adventure.adventure_id == Scene.adventure_id).where(Adventure.adventure_id == a_serialized_adventure.get("adventure_id", -1))
-            scenes = db.session.execute(stmt).scalars().all()
-            if len(scenes) < 1:
-                return None
-            a_serialized_adventure["scenes"] = [scene.serialize() for scene in scenes]
-            all_adventures.append(a_serialized_adventure)
-        return all_adventures
+        rows = db.session.execute(stmt).all()
+        serialized = []
+        for adventure, student_adventure in rows:
+            item = {
+                **adventure.serialize(),
+                "content_status": adventure.status,
+                **student_adventure.serialize(),
+            }
+            scenes = db.session.execute(
+                db.select(Scene)
+                .where(Scene.adventure_id == adventure.adventure_id)
+                .order_by(Scene.scene_order_nr.asc())
+            ).scalars().all()
+            item["scenes"] = [scene.serialize() for scene in scenes]
+            serialized.append(item)
+        return serialized
 
 
     @staticmethod
@@ -528,6 +568,33 @@ class AdventureDataManager:
         if len(existing_adventures) == 1:
             return True
         return False
+
+    @staticmethod
+    def adventure_access_for_student(
+        adventure_id: int,
+        student_id: int,
+        *,
+        require_reservation: bool,
+    ) -> tuple[bool, str]:
+        """Authorize an exact content edition for a learner's current locale."""
+        adventure = db.session.get(Adventure, adventure_id)
+        if adventure is None:
+            return False, "Adventure not found"
+        target_locale, reason = StudentDataManager.get_student_target_locale(
+            student_id
+        )
+        if target_locale is None:
+            return False, reason
+        if adventure.target_locale != target_locale:
+            return False, "Adventure target locale does not match learner locale"
+        is_reserved = AdventureDataManager.student_adventure_exists(
+            adventure_id, student_id
+        )
+        if require_reservation and not is_reserved:
+            return False, "Adventure is not reserved by this learner"
+        if not is_reserved and adventure.status != "published":
+            return False, "Adventure is not published"
+        return True, "OK"
 
 
     @staticmethod
@@ -581,6 +648,28 @@ class AdventureDataManager:
                     f"Adventure {adventure_id} no longer exists. Return to Adventure Administration and reopen it.",
                     "not_found",
                 )
+
+            if "language" in updated_adventure_data or "target_locale" in updated_adventure_data:
+                submitted_locale = normalize_content_locale(
+                    updated_adventure_data.get(
+                        "target_locale", updated_adventure_data.get("language")
+                    )
+                )
+                if submitted_locale != adventure_to_update.target_locale:
+                    return (
+                        None,
+                        "The target locale of an existing adventure cannot be changed.",
+                        "validation",
+                    )
+
+            scenes_are_valid, scene_reason = (
+                AdventureDataManager._validate_scene_payloads(
+                    updated_scene_data,
+                    adventure_to_update.target_locale,
+                )
+            )
+            if not scenes_are_valid:
+                return None, scene_reason, "validation"
 
             if adventure_to_update.status in {"published", "retired"}:
                 next_version = db.session.scalar(
@@ -958,20 +1047,18 @@ class AdventureDataManager:
         if not sdm.student_exists(student_id):
             return None, "Student does not exist"
 
-        adventure = AdventureDataManager.get_adventure(adventure_id)
-        if adventure is None:
+        adventure_record = db.session.get(Adventure, adventure_id)
+        if adventure_record is None:
             return None, f"Adventure with id {adventure_id} is not found"
-        if not adventure.get("is_active", False):
-            return None, "Adventure is not active"
 
         if not sdm.student_is_active(student_id):
             return None, "Student is not active"
 
-        student_language, reason = sdm.get_student_language(student_id)
-        if student_language is None:
+        student_locale, reason = sdm.get_student_target_locale(student_id)
+        if student_locale is None:
             return None, f"Student did not set a language to learn in the profile. Reason: {reason}"
 
-        if adventure.get("language") != student_language:
+        if adventure_record.target_locale != student_locale:
             return None, f"The language of the adventure does not match the language the student wants to learn. Reason: {reason}"
 
         # check if the student has already reserved this adventure
@@ -980,6 +1067,9 @@ class AdventureDataManager:
             if student_adventure is None:
                 return None, f"Student adventure does not exist. Reason {reason}"
             return [student_adventure], "Student has already reserved this adventure"
+
+        if adventure_record.status != "published":
+            return None, "Adventure is not published"
 
         nr_of_scenes=AdventureDataManager.get_number_of_scenes(adventure_id)
         status_code = "1"
@@ -1237,6 +1327,7 @@ class AdventureDataManager:
         student_adventure_d = student_adventure.serialize()
         student_d = student.serialize()
         adventure_d = adventure.serialize()
+        adventure_d["content_status"] = adventure.status
         all_scenes, reason = AdventureDataManager.get_all_scenes(adventure_id)
         if all_scenes is None or len(all_scenes) == 0:
             return {}, f"No scenes found. Reason: {reason}"
@@ -1268,7 +1359,10 @@ class AdventureDataManager:
             else:
                 scene["persona"] = {}
         adventure_d["scenes"] = all_scenes
-        return student_adventure_d | student_d | adventure_d, "Student adventure data retrieval successful"
+        return (
+            adventure_d | student_d | student_adventure_d,
+            "Student adventure data retrieval successful",
+        )
 
     @staticmethod
     def store_adventure_evaluation(state, evaluation:dict) -> None | bool:
@@ -1624,7 +1718,7 @@ class PersonaDataManager:
         def _validate_persona_payload(
             persona: dict,
             *,
-            default_target_locale: str = "pt-PT",
+            default_target_locale: str | None = None,
         ) -> tuple[dict | None, str]:
             if not isinstance(persona, dict) or not persona:
                 return None, "persona must be a non-empty object"
@@ -1713,6 +1807,25 @@ class PersonaDataManager:
                     stmt = stmt.order_by(Persona.last_name.desc())
             all_personas = db.session.execute(stmt).scalars().all()
             return all_personas
+
+        @staticmethod
+        def list_personas_for_locale(
+            target_locale: str,
+            *,
+            include_retired: bool = False,
+        ) -> list[Persona]:
+            """Return personas usable by content in one exact locale."""
+            try:
+                locale = normalize_content_locale(target_locale)
+            except ValueError:
+                return []
+            stmt = db.select(Persona).where(Persona.target_locale == locale)
+            if not include_retired:
+                stmt = stmt.where(Persona.status != "retired")
+            stmt = stmt.order_by(
+                Persona.first_name.asc(), Persona.last_name.asc()
+            )
+            return list(db.session.execute(stmt).scalars().all())
 
         @staticmethod
         def get_persona(persona_id: int) -> Persona | None:
@@ -1821,6 +1934,8 @@ class PersonaDataManager:
                 default_target_locale=persona_to_update.target_locale,
             )
             if normalized is None:
+                return None
+            if normalized["target_locale"] != persona_to_update.target_locale:
                 return None
 
             old_image_url = persona_to_update.image_url or ""

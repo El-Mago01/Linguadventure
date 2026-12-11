@@ -7,6 +7,7 @@ of these requests by using the partners models and movie_data_fetcher.
 """
 
 import logging
+from src.adventures.locale_registry import normalize_content_locale
 from src.errors import StudentStorageError
 from src.models import db, Student
 
@@ -149,7 +150,18 @@ class StudentDataManager:
         if not "target_language" in student:
             return None, "Student language not set"
 
-        return student["target_language"], "OK"
+        return StudentDataManager.get_student_target_locale(student_id)
+
+    @staticmethod
+    def get_student_target_locale(student_id: int) -> tuple[str | None, str]:
+        """Return the learner's canonical content locale."""
+        student = StudentDataManager.get_student(student_id)
+        if student is None:
+            return None, "Student not found"
+        try:
+            return normalize_content_locale(student.get("target_language")), "OK"
+        except ValueError:
+            return None, "Student target language is not set or supported"
 
     @staticmethod
     def add_student(registration_info: dict) -> Student | None:
@@ -181,7 +193,14 @@ class StudentDataManager:
         new_student.last_name = registration_info.get("last_name", "")
         new_student.email = email_address
         new_student.password_hash = registration_info["password_hash"]
-        new_student.target_language = registration_info.get("target_language", "")
+        try:
+            new_student.target_language = normalize_content_locale(
+                registration_info.get("target_language")
+            )
+        except ValueError as exc:
+            raise StudentStorageError(
+                f"Unsupported target language: {exc}"
+            ) from exc
         new_student.original_language = registration_info.get("original_language", "")
         if new_student.first_name == "" or new_student.last_name == "":
             logging.warning("No valid first or last name received")
@@ -249,7 +268,10 @@ class StudentDataManager:
         try:
             student_to_update[0].first_name = updated_info.get("first_name", student_to_update[0].first_name)
             student_to_update[0].last_name = updated_info.get("last_name", student_to_update[0].last_name)
-            student_to_update[0].target_language = updated_info.get("target_language", student_to_update[0].target_language)
+            if "target_language" in updated_info:
+                student_to_update[0].target_language = normalize_content_locale(
+                    updated_info["target_language"]
+                )
             student_to_update[0].original_language = updated_info.get("original_language", student_to_update[0].original_language)
             student_to_update[0].age = updated_info.get("age", student_to_update[0].age)
             student_to_update[0].gender = updated_info.get("gender", student_to_update[0].gender)

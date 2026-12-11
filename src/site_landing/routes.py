@@ -14,10 +14,17 @@ from werkzeug.security import generate_password_hash, check_password_hash
 from flask import request, redirect, url_for, flash
 from flask_login import login_user, logout_user, login_required, current_user
 import json
+from src.adventures.locale_registry import content_locale_options
 
 
 site_landing = Blueprint("site_landing", __name__, static_folder="static", template_folder="../templates")
 dm = DataManager()
+
+
+@site_landing.route("/api/content-locales", methods=["GET"])
+def content_locales():
+    """Return the canonical locales supported by authored content."""
+    return jsonify(content_locale_options())
 
 
 @site_landing.route("/", methods=["GET"])

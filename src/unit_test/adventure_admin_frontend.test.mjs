@@ -56,6 +56,7 @@ function visibleText(element) {
 async function loadAdmin() {
     const handlers = new Map();
     const elements = new Map();
+    const requests = [];
     const getElement = id => {
         if (!templateIds.has(id)) return null;
         if (!elements.has(id)) {
@@ -69,6 +70,9 @@ async function loadAdmin() {
             title: 'Active Lisbon',
             description: 'An available adventure.',
             language: 'Portuguese',
+            target_locale: 'pt-PT',
+            status: 'published',
+            version: 2,
             level: 'A2',
             is_active: true,
             scenes: [],
@@ -78,6 +82,9 @@ async function loadAdmin() {
             title: 'Inactive Porto',
             description: 'A hidden adventure.',
             language: 'Portuguese',
+            target_locale: 'pt-PT',
+            status: 'draft',
+            version: 1,
             level: 'B1',
             is_active: false,
             scenes: [],
@@ -90,20 +97,27 @@ async function loadAdmin() {
             getElementById: getElement,
             createElement: tag => makeElement(tag, '', handlers),
         },
-        fetch: async () => ({
-            ok: true,
-            status: 200,
-            async json() { return adventures; },
-            async text() { return ''; },
-        }),
+        fetch: async (url) => {
+            requests.push(url);
+            return {
+                ok: true,
+                status: 200,
+                async json() {
+                    return url === '/api/content-locales'
+                        ? [{code: 'pt-PT', label: 'Portuguese (Portugal)'}]
+                        : adventures;
+                },
+                async text() { return ''; },
+            };
+        },
     });
 
     vm.runInContext(adminScript, context);
     await new Promise(resolve => setImmediate(resolve));
-    return {getElement, handlers};
+    return {getElement, handlers, requests};
 }
 
-test('admin counters and row badges are derived from is_active', async () => {
+test('admin counters and row badges use content lifecycle metadata', async () => {
     const page = await loadAdmin();
     const tableText = visibleText(page.getElement('adventure-table-body'));
 
@@ -111,16 +125,14 @@ test('admin counters and row badges are derived from is_active', async () => {
     assert.equal(page.getElement('inactive-count')?.textContent, '1');
     assert.match(tableText, /Active Lisbon/);
     assert.match(tableText, /Inactive Porto/);
-    assert.doesNotMatch(tableText, /Published|Draft/);
+    assert.match(tableText, /Published · v2/);
+    assert.match(tableText, /Draft · v1/);
 });
 
-test('admin availability filter uses is_active', async () => {
+test('admin locale selection scopes the server request', async () => {
     const page = await loadAdmin();
-    const filter = page.getElement('status-filter');
-    filter.value = 'inactive';
-    page.handlers.get('status-filter:change')();
-    const tableText = visibleText(page.getElement('adventure-table-body'));
+    const locale = page.getElement('locale-filter');
 
-    assert.match(tableText, /Inactive Porto/);
-    assert.doesNotMatch(tableText, /Active Lisbon/);
+    assert.equal(locale?.value, 'pt-PT');
+    assert.ok(page.requests.includes('/api/adventures?target_locale=pt-PT'));
 });

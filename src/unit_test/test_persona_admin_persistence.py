@@ -12,6 +12,7 @@ from src.models import Persona, db
 
 def persona_payload(**overrides):
     payload = {
+        "target_locale": "pt-PT",
         "first_name": "Miguel",
         "last_name": "Pereira",
         "nationality": "Portuguese",

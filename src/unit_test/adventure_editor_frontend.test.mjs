@@ -72,6 +72,9 @@ async function loadEditor({sceneSteps = 'Ask for directions.', saveResponse}) {
         adventure_id: 5,
         title: 'Lisbon Adventure',
         language: 'Portuguese',
+        target_locale: 'pt-PT',
+        status: 'published',
+        version: 2,
         level: 'A2',
         minutes: 10,
         setting: 'Lisbon',
@@ -106,7 +109,13 @@ async function loadEditor({sceneSteps = 'Ask for directions.', saveResponse}) {
         window: {location: {pathname: '/admin/adventures/5/edit'}},
         fetch: async (url, options = {}) => {
             requests.push({url, options});
-            if (url === '/api/personas') return response(200, []);
+            if (url.startsWith('/api/personas')) return response(200, [{
+                persona_id: 2,
+                first_name: 'Miguel',
+                last_name: 'Pereira',
+                target_locale: 'pt-PT',
+                status: 'draft',
+            }]);
             if (!options.method) return response(200, adventure);
             return saveResponse;
         },
@@ -117,6 +126,33 @@ async function loadEditor({sceneSteps = 'Ask for directions.', saveResponse}) {
     await new Promise(resolve => setImmediate(resolve));
     return {elements, handlers, requests};
 }
+
+test('existing adventure locks its locale and loads matching personas', async () => {
+    const page = await loadEditor({
+        saveResponse: response(200, {id: 5}),
+    });
+
+    assert.equal(page.elements.get('language').value, 'pt-PT');
+    assert.equal(page.elements.get('language').disabled, true);
+    assert.ok(page.elements.get('contentLifecycle'));
+    assert.equal(page.elements.get('contentLifecycle').textContent, 'Published · v2');
+    assert.ok(page.requests.some(
+        request => request.url === '/api/personas?target_locale=pt-PT'
+    ));
+});
+
+test('save sends canonical target_locale rather than a language label', async () => {
+    const page = await loadEditor({
+        saveResponse: response(200, {id: 5}),
+    });
+
+    await page.handlers.get('saveAdventureBtn:click')();
+    const save = page.requests.find(({options}) => options.method === 'PUT');
+    const payload = JSON.parse(save.options.body);
+
+    assert.equal(payload.target_locale, 'pt-PT');
+    assert.equal(Object.hasOwn(payload, 'language'), false);
+});
 
 test('save shows only the backend message with the HTTP status', async () => {
     const page = await loadEditor({

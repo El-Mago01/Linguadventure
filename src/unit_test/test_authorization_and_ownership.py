@@ -234,6 +234,11 @@ def test_unreserved_scene_is_hidden_from_learner():
             "student_adventure_exists",
             return_value=False,
         ),
+        patch.object(
+            play_routes.dm,
+            "adventure_access_for_student",
+            return_value=(True, "OK"),
+        ),
         patch.object(play_routes, "render_template", return_value="scene player"),
     ):
         with app.test_client() as client:
@@ -257,6 +262,11 @@ def test_locked_scene_api_returns_403():
             play_routes.dm,
             "student_adventure_exists",
             return_value=True,
+        ),
+        patch.object(
+            play_routes.dm,
+            "adventure_access_for_student",
+            return_value=(True, "OK"),
         ),
         patch.object(play_routes.dm, "scene_exists", return_value=True),
         patch.object(play_routes.dm, "scene_is_unlocked", return_value=False),
