@@ -140,7 +140,7 @@ renumbered.
 |---:|---|---|---|
 | MC-1 | Multilingual content contract | Define locale terminology, family/variant lineage, lifecycle, portable UUID references, the v2 locale-bundle format, and executable validation. | 🟢 Complete |
 | MC-2 | Static-content preservation | Update JSON export, generate and validate a v2 bundle for every populated locale, and inspect the result before deleting development data. | 🟢 Complete |
-| MC-3 | Locale-aware persistence and clean reset | Recreate the development database with adventure/persona families, localized variants, versions, source relationships, and lifecycle status. No legacy data migration is required. | ⚪ Planned after MC-2 |
+| MC-3 | Locale-aware persistence and clean reset | Recreate the development database with adventure/persona families, localized variants, versions, source relationships, and lifecycle status. No legacy data migration is required. | 🟢 Complete |
 | MC-4 | Locale-aware administration and learner selection | Filter administration by locale, expose only same-locale personas to an adventure, enforce the rule server-side, and route learners to suitable content. | ⚪ Planned after MC-3 |
 | MC-5 | V2 import/export and static reseeding | Import a locale bundle atomically, map portable references to SQL IDs, export portable bundles, and repopulate the clean database. Do not retain a legacy runtime importer. | ⚪ Planned after MC-4 |
 | MC-6 | AI adventure creator | Generate structured adventure/persona drafts from locale, CEFR level, learning objectives, scenario, duration, and safety constraints. Validate and review every draft before publication. | ⚪ Planned after MC-5 |
@@ -165,6 +165,16 @@ renumbered.
 - Report unsupported languages, unassigned personas, cross-locale persona reuse, missing assets, derived durations, and bundle-validation failures.
 - Preserve the current catalog as `it-IT` and `pt-PT` bundles with a machine-readable export report.
 - Require a zero-error export before the database may be recreated in MC-3.
+
+### MC-3: Locale-aware persistence and clean reset
+
+- Added portable UUID identities, explicit adventure/persona families, locale variants, versions, source lineage, slugs, and `draft`/`review`/`published`/`retired` lifecycle status.
+- Added stable scene keys and `learning_focus`, with database uniqueness and validation constraints for the new content model.
+- Preserved legacy API compatibility by normalizing language names to locale codes and serializing the existing `language` and `is_active` fields from canonical persistence state.
+- Protected published content from in-place changes: updates create a new draft version and deletes retire the published variant.
+- Added a guarded reset command with checkpoint revalidation, exact-path protection, dry-run mode, explicit confirmation, automatic backup, and empty-schema verification.
+- Regenerated and validated the MC-2 checkpoint with 2 bundles, 4 adventures, 10 scenes, 8 personas, 3 derived-duration warnings, and 0 errors.
+- Recreated the full development database on 2026-12-11. All account, progress, session, and content tables are intentionally empty; the pre-reset database remains in an ignored timestamped backup.
 
 ### Reset and legacy-data decision
 

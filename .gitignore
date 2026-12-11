@@ -5,6 +5,7 @@
 pyproject.toml
 .pytest_cache/
 data/test_db.sqlite
+data/*.pre-mc3-*.bak
 app.log
 __pycache__/
 .gitignore

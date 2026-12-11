@@ -10,8 +10,17 @@ take care of the fulfillment of these requests by using the partners models and
 movie_data_fetcher.
 """
 import datetime
+from uuid import uuid4
+
 from flask_login import LoginManager, UserMixin
 from flask_sqlalchemy import SQLAlchemy
+
+from src.adventures.locale_registry import (
+    SUPPORTED_CONTENT_LOCALES,
+    content_slug,
+    legacy_language_for_locale,
+    normalize_content_locale,
+)
 
 # from app import app
 
@@ -79,6 +88,35 @@ def load_user(user_id):
     except (TypeError, ValueError):
         return None
 # ================================================================================
+# Portable content families
+# ================================================================================
+class AdventureFamily(db.Model):
+    __tablename__ = "adventure_family"
+
+    family_id = db.Column(
+        db.Uuid(as_uuid=True), primary_key=True, default=uuid4
+    )
+    created_at = db.Column(
+        db.DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.datetime.now(datetime.UTC),
+    )
+
+
+class PersonaFamily(db.Model):
+    __tablename__ = "persona_family"
+
+    family_id = db.Column(
+        db.Uuid(as_uuid=True), primary_key=True, default=uuid4
+    )
+    created_at = db.Column(
+        db.DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.datetime.now(datetime.UTC),
+    )
+
+
+# ================================================================================
 # Adventure class (inheriting from db.Model class)
 # ================================================================================
 class Adventure(db.Model):
@@ -92,11 +130,25 @@ class Adventure(db.Model):
     adventure_id = db.Column(
         db.Integer, primary_key=True, nullable=False, autoincrement=True, unique=True
     )
+    content_id = db.Column(
+        db.Uuid(as_uuid=True), nullable=False, unique=True, default=uuid4
+    )
+    family_id = db.Column(
+        db.Uuid(as_uuid=True),
+        db.ForeignKey("adventure_family.family_id"),
+        nullable=False,
+    )
+    family = db.relationship("AdventureFamily", backref="variants")
+    source_content_id = db.Column(db.Uuid(as_uuid=True), nullable=True)
+    slug = db.Column(db.String(100), nullable=False)
+    target_locale = db.Column(db.String(5), nullable=False, default="pt-PT")
+    authoring_locale = db.Column(db.String(5), nullable=False, default="en-GB")
+    version = db.Column(db.Integer, nullable=False, default=1)
+    status = db.Column(db.String(12), nullable=False, default="draft")
     title = db.Column(db.String(100), nullable=False)
     creator = db.Column(db.String(100))
-    language = db.Column(db.String(100))
     level = db.Column(db.String(10))
-    minutes = db.Column(db.Integer)
+    minutes = db.Column(db.Integer, nullable=False, default=10)
     current_scene = db.Column(db.Integer)
     setting = db.Column(db.String(200))
     description = db.Column(db.String(200))
@@ -105,7 +157,73 @@ class Adventure(db.Model):
     story_outline = db.Column(db.String(500))
     cliff_hanger = db.Column(db.String(200))
     image_url = db.Column(db.String(100))
-    is_active = db.Column(db.Boolean, nullable=False, default=True)
+    __table_args__ = (
+        db.UniqueConstraint(
+            "family_id",
+            "target_locale",
+            "version",
+            name="uq_adventure_family_locale_version",
+        ),
+        db.UniqueConstraint(
+            "target_locale",
+            "slug",
+            "version",
+            name="uq_adventure_locale_slug_version",
+        ),
+        db.CheckConstraint(
+            "target_locale IN ("
+            + ", ".join(repr(locale) for locale in SUPPORTED_CONTENT_LOCALES)
+            + ")",
+            name="ck_adventure_target_locale",
+        ),
+        db.CheckConstraint(
+            "authoring_locale IN ("
+            + ", ".join(repr(locale) for locale in SUPPORTED_CONTENT_LOCALES)
+            + ")",
+            name="ck_adventure_authoring_locale",
+        ),
+        db.CheckConstraint(
+            "status IN ('draft', 'review', 'published', 'retired')",
+            name="ck_adventure_status",
+        ),
+        db.CheckConstraint("version >= 1", name="ck_adventure_version"),
+        db.CheckConstraint(
+            "minutes >= 1 AND minutes <= 120", name="ck_adventure_minutes"
+        ),
+    )
+
+    def __init__(self, **kwargs):
+        language = kwargs.pop("language", None)
+        is_active = kwargs.pop("is_active", None)
+        super().__init__(**kwargs)
+        if not self.target_locale:
+            self.target_locale = normalize_content_locale(
+                language, default="pt-PT"
+            )
+        elif language is not None and "target_locale" not in kwargs:
+            self.target_locale = normalize_content_locale(language)
+        if self.family is None and self.family_id is None:
+            self.family = AdventureFamily()
+        if not self.slug:
+            self.slug = content_slug(self.title, fallback="adventure")
+        if is_active is not None:
+            self.is_active = bool(is_active)
+
+    @property
+    def language(self) -> str:
+        return legacy_language_for_locale(self.target_locale)
+
+    @language.setter
+    def language(self, value: str) -> None:
+        self.target_locale = normalize_content_locale(value, default="pt-PT")
+
+    @property
+    def is_active(self) -> bool:
+        return self.status == "published"
+
+    @is_active.setter
+    def is_active(self, value: bool) -> None:
+        self.status = "published" if value else "draft"
 
     def __repr__(self):
         return f"{
@@ -142,6 +260,17 @@ class Adventure(db.Model):
     def serialize(self)->dict:
         adventure = {}
         adventure["adventure_id"] = self.adventure_id
+        adventure["content_id"] = str(self.content_id)
+        adventure["family_id"] = str(self.family_id)
+        adventure["source_content_id"] = (
+            str(self.source_content_id) if self.source_content_id else None
+        )
+        adventure["slug"] = self.slug
+        adventure["target_locale"] = self.target_locale
+        adventure["target_language"] = self.language
+        adventure["authoring_locale"] = self.authoring_locale
+        adventure["version"] = self.version
+        adventure["status"] = self.status
         adventure["title"] = self.title
         adventure["creator"] = self.creator
         adventure["language"] = self.language
@@ -265,18 +394,44 @@ class Scene(db.Model):
     scene_order_nr = db.Column(             # order number starting with 1
         db.Integer, nullable=False, default=0
     )
+    scene_key = db.Column(db.String(100), nullable=False)
     title = db.Column(db.String(150))
     situation = db.Column(db.String)
     goal = db.Column(db.String)
     steps = db.Column(db.String)
     location = db.Column(db.String(100))
     intro = db.Column(db.String)
+    learning_focus = db.Column(db.String, nullable=False, default="")
     vocabulary = db.Column(db.String(400))
     grammar = db.Column(db.String(400))
     must=db.Column(db.String(400))
     must_not=db.Column(db.String(400))
     exit = db.Column(db.String(400))
     ending=db.Column(db.String(400))
+
+    __table_args__ = (
+        db.UniqueConstraint(
+            "adventure_id", "scene_key", name="uq_scene_adventure_key"
+        ),
+        db.UniqueConstraint(
+            "adventure_id", "scene_order_nr", name="uq_scene_adventure_order"
+        ),
+        db.CheckConstraint(
+            "scene_order_nr >= 1",
+            name="ck_scene_order",
+        ),
+    )
+
+    def __init__(self, **kwargs):
+        legacy_learning_focus = kwargs.pop("language", None)
+        super().__init__(**kwargs)
+        if legacy_learning_focus is not None and not self.learning_focus:
+            self.learning_focus = str(legacy_learning_focus)
+        if not self.scene_key:
+            self.scene_key = content_slug(
+                f"scene-{self.scene_order_nr}-{self.title or 'scene'}",
+                fallback="scene",
+            )
 
     def __repr__(self):
         return f"{
@@ -306,6 +461,7 @@ class Scene(db.Model):
         scene["scene_id"] = self.scene_id
         scene["adventure_id"] = self.adventure_id
         scene["scene_order_nr"] = self.scene_order_nr
+        scene["scene_key"] = self.scene_key
         scene["persona_id"] = self.persona_id
         scene["title"] = self.title
         scene["situation"] = self.situation
@@ -313,6 +469,8 @@ class Scene(db.Model):
         scene["steps"] = self.steps
         scene["location"] = self.location
         scene["intro"] = self.intro
+        scene["learning_focus"] = self.learning_focus
+        scene["language"] = self.learning_focus
         scene["vocabulary"] = self.vocabulary
         scene["grammar"] = self.grammar
         scene["must"] = self.must
@@ -465,6 +623,20 @@ class Persona(db.Model):
     persona_id = db.Column(
         db.Integer, primary_key=True, nullable=False, autoincrement=True, unique=True
     )
+    content_id = db.Column(
+        db.Uuid(as_uuid=True), nullable=False, unique=True, default=uuid4
+    )
+    family_id = db.Column(
+        db.Uuid(as_uuid=True),
+        db.ForeignKey("persona_family.family_id"),
+        nullable=False,
+    )
+    family = db.relationship("PersonaFamily", backref="variants")
+    source_content_id = db.Column(db.Uuid(as_uuid=True), nullable=True)
+    slug = db.Column(db.String(100), nullable=False)
+    target_locale = db.Column(db.String(5), nullable=False, default="pt-PT")
+    version = db.Column(db.Integer, nullable=False, default=1)
+    status = db.Column(db.String(12), nullable=False, default="draft")
     first_name = db.Column(db.String(100), nullable=False)
     last_name = db.Column(db.String(100), nullable=False)
     nationality = db.Column(db.String(100))
@@ -473,6 +645,43 @@ class Persona(db.Model):
     age = db.Column(db.Integer, nullable=False)
     role = db.Column(db.String, nullable=False)
     image_url = db.Column(db.String(100))
+
+    __table_args__ = (
+        db.UniqueConstraint(
+            "family_id",
+            "target_locale",
+            "version",
+            name="uq_persona_family_locale_version",
+        ),
+        db.UniqueConstraint(
+            "target_locale",
+            "slug",
+            "version",
+            name="uq_persona_locale_slug_version",
+        ),
+        db.CheckConstraint(
+            "target_locale IN ("
+            + ", ".join(repr(locale) for locale in SUPPORTED_CONTENT_LOCALES)
+            + ")",
+            name="ck_persona_target_locale",
+        ),
+        db.CheckConstraint(
+            "status IN ('draft', 'review', 'published', 'retired')",
+            name="ck_persona_status",
+        ),
+        db.CheckConstraint("version >= 1", name="ck_persona_version"),
+        db.CheckConstraint("age >= 4 AND age <= 130", name="ck_persona_age"),
+    )
+
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+        if self.family is None and self.family_id is None:
+            self.family = PersonaFamily()
+        if not self.slug:
+            self.slug = content_slug(
+                f"{self.first_name or ''}-{self.last_name or ''}",
+                fallback="persona",
+            )
 
     def __repr__(self):
         return f"{
@@ -500,6 +709,15 @@ class Persona(db.Model):
     def serialize(self)->dict:
         persona_data = {}
         persona_data["persona_id"] = self.persona_id
+        persona_data["content_id"] = str(self.content_id)
+        persona_data["family_id"] = str(self.family_id)
+        persona_data["source_content_id"] = (
+            str(self.source_content_id) if self.source_content_id else None
+        )
+        persona_data["slug"] = self.slug
+        persona_data["target_locale"] = self.target_locale
+        persona_data["version"] = self.version
+        persona_data["status"] = self.status
         persona_data["first_name"] = self.first_name
         persona_data["last_name"] = self.last_name
         persona_data["nationality"] = self.nationality

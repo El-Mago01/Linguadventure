@@ -124,6 +124,40 @@ copies managed images into bundle-relative asset paths, and writes
 `Adventure-schemes/v2/export-report.json`. A nonzero exit status means the
 snapshot has blocking errors and must not be used for a database reset.
 
+## MC-3 locale-aware persistence
+
+The runtime database now stores portable `content_id` UUIDs and explicit
+adventure/persona family UUIDs alongside internal SQL IDs. Each localized
+variant stores its slug, target locale, optional source content identity,
+version, and lifecycle status; adventures also store their authoring locale.
+Scenes store a stable key and `learning_focus` and remain attached to one exact
+adventure version.
+
+Draft and review variants may be edited in place. Updating published or retired
+content creates a new draft version in the same family, leaving learner
+progress and conversation sessions attached to the original edition. Deleting
+published content retires it, and referenced personas cannot be deleted.
+
+Legacy language-name payloads remain accepted until MC-4 and are normalized to
+registered locale codes. Existing clients continue to receive derived
+`language` and `is_active` fields. Persona creation without a locale
+temporarily defaults to `pt-PT`; MC-4 will replace this bridge with explicit
+locale selection and filtering.
+
+The MC-3 reset command validates the MC-2 report and every referenced bundle
+and asset before mutation. Execution requires the exact development database,
+an explicit confirmation token, and creates a timestamped ignored backup. On
+2026-12-11 it recreated the complete development database and verified every
+table was empty. Static content is intentionally not reseeded until MC-5.
+The MC-2 exporter targets only the former legacy schema and must not be rerun
+against the recreated database; the validated bundles are now the checkpoint.
+
+Run the non-destructive gate from `src/` with:
+
+```bash
+PYTHONPATH=.. ../.venv/bin/python -m src.adventures.development_reset
+```
+
 ## AI creator and converter boundary
 
 The future creator receives a target locale, CEFR level, duration, learning

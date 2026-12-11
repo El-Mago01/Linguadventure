@@ -51,7 +51,7 @@ def adventure_editor_data():
             minutes=10,
             setting="Lisbon",
             image_url="/static/images/adventures/existing.jpg",
-            is_active=True,
+            status="draft",
         )
         db.session.add(adventure)
         db.session.flush()

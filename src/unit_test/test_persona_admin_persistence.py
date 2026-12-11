@@ -171,6 +171,7 @@ def test_create_saves_nationality_and_canonical_image_url(persona_admin_data):
 
     assert created is not None, reason
     assert created.nationality == "Brazilian"
+    assert created.slug == "miguel-pereira-2"
     assert created.image_url.startswith("/static/images/personas/")
     image_path = static_folder / created.image_url.removeprefix("/static/")
     assert image_path.read_bytes() == b"new image"

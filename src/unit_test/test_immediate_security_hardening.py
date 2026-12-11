@@ -267,6 +267,7 @@ def _execute_app_module(
     monkeypatch,
     run_name="security_config_test",
     promotion_callback=None,
+    create_all_callback=None,
 ):
     monkeypatch.delenv("FLASK_SECRET_KEY", raising=False)
     monkeypatch.setenv("OPENAI_API_KEY", "openai-only-secret")
@@ -276,13 +277,20 @@ def _execute_app_module(
         return True
 
     monkeypatch.setattr(dotenv, "load_dotenv", load_test_environment)
-    monkeypatch.setattr(db, "create_all", lambda: None)
+    monkeypatch.setattr(db, "create_all", create_all_callback or (lambda: None))
     monkeypatch.setattr(
         helper_functions,
         "promote_admin_users",
         promotion_callback or (lambda: None),
     )
     return runpy.run_path(str(APP_PATH), run_name=run_name)
+
+
+def test_importing_app_module_does_not_create_database_tables(monkeypatch):
+    def fail_if_called():
+        raise AssertionError("importing the app module must not create tables")
+
+    _execute_app_module(monkeypatch, create_all_callback=fail_if_called)
 
 
 def test_app_startup_does_not_promote_allowlisted_accounts(monkeypatch):

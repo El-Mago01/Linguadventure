@@ -162,6 +162,31 @@ def test_export_reports_persona_without_inferable_locale(tmp_path):
     assert report.errors[0].entity == "persona:8"
 
 
+def test_export_derives_duration_when_legacy_value_is_blank(tmp_path):
+    """A blank legacy duration must not invalidate the preservation bundle."""
+    from src.adventures.static_export import export_static_content
+
+    database_path = tmp_path / "legacy.sqlite"
+    create_legacy_content_database(database_path)
+    with sqlite3.connect(database_path) as connection:
+        connection.execute("UPDATE adventure SET minutes = '' WHERE adventure_id = 11")
+
+    output_root = tmp_path / "v2"
+    report = export_static_content(
+        database_path,
+        tmp_path / "static",
+        output_root,
+    )
+
+    assert report.success is True
+    assert report.errors == []
+    assert [issue.code for issue in report.warnings].count("derived_minutes") == 1
+    exported = json.loads(
+        (output_root / "pt-PT" / "content.json").read_text(encoding="utf-8")
+    )
+    assert exported["adventures"][0]["minutes"] == 5
+
+
 def test_cli_exports_with_explicit_paths_and_prints_summary(tmp_path, capsys):
     """Removing the repeatable command interface must break this test."""
     from src.adventures.static_export import main

@@ -13,13 +13,45 @@ from typing import Any
 from flask import current_app
 from sqlalchemy.exc import IntegrityError, OperationalError, SQLAlchemyError
 
-from site_landing.data_manager import StudentDataManager
-from src.site_landing.data_manager import StudentDataManager as sdm
+from src.site_landing.data_manager import StudentDataManager
 from sqlalchemy import and_
 from src.adventures.helper_functions import delete_saved_image, save_as_image
+from src.adventures.locale_registry import content_slug, normalize_content_locale
 from src.support_functions import calculate_progress_percent
 
-from src.models import db, Adventure, Student, Student_Adventure, Persona, Scene
+from src.models import (
+    db,
+    Adventure,
+    Student,
+    Student_Adventure,
+    Persona,
+    Scene,
+    Session,
+)
+
+sdm = StudentDataManager
+
+
+def _available_variant_slug(model, target_locale: str, preferred: str) -> str:
+    """Return a contract-safe slug not used by another v1 family in a locale."""
+    base_slug = content_slug(preferred, fallback="content")
+    used_slugs = set(
+        db.session.execute(
+            db.select(model.slug).where(
+                model.target_locale == target_locale,
+                model.version == 1,
+            )
+        ).scalars()
+    )
+    if base_slug not in used_slugs:
+        return base_slug
+    suffix = 2
+    while True:
+        suffix_text = f"-{suffix}"
+        candidate = f"{base_slug[:100 - len(suffix_text)]}{suffix_text}"
+        if candidate not in used_slugs:
+            return candidate
+        suffix += 1
 
 # =========================================================================
 # -------------------------------------------------------------------------
@@ -103,13 +135,27 @@ class AdventureDataManager:
         issues = []
         required_fields = (
             ("title", "Adventure title is required"),
-            ("language", "Target language is required"),
             ("level", "Target level is required"),
         )
         for field, message in required_fields:
             if require_overview_fields or field in adventure:
                 if not str(adventure.get(field, "")).strip():
                     issues.append(message)
+
+        locale_was_submitted = (
+            "target_locale" in adventure or "language" in adventure
+        )
+        if require_overview_fields or locale_was_submitted:
+            locale_value = adventure.get(
+                "target_locale", adventure.get("language", "")
+            )
+            if not str(locale_value or "").strip():
+                issues.insert(1, "Target language is required")
+            else:
+                try:
+                    normalize_content_locale(locale_value)
+                except ValueError:
+                    issues.insert(1, "Target language is not supported")
 
         if "minutes" in adventure and adventure["minutes"] not in (None, ""):
             try:
@@ -151,11 +197,17 @@ class AdventureDataManager:
         scene.scene_order_nr = scene_order_nr
         scene.persona_id = int(scene_data["persona_id"])
         scene.title = scene_data.get("title", "")
+        scene.scene_key = scene_data.get("scene_key") or content_slug(
+            f"scene-{scene_order_nr}-{scene.title}", fallback=f"scene-{scene_order_nr}"
+        )
         scene.situation = scene_data.get("situation", "")
         scene.goal = scene_data.get("goal", "")
         scene.steps = scene_data.get("steps", "")
         scene.location = scene_data.get("location", "")
         scene.intro = scene_data.get("intro", "")
+        scene.learning_focus = scene_data.get(
+            "learning_focus", scene_data.get("language", "")
+        )
         scene.vocabulary = scene_data.get("vocabulary", "")
         scene.grammar = scene_data.get("grammar", "")
         scene.must = scene_data.get("must", "")
@@ -216,10 +268,25 @@ class AdventureDataManager:
                 saved_image_link = save_as_image(adventure.get("image_url", ""), "Adventures")
             else:
                 saved_image_link = ""
+            target_locale = normalize_content_locale(
+                adventure.get("target_locale", adventure.get("language"))
+            )
             new_adventure = Adventure(
                 title = adventure.get("title",""),
                 creator = creator,
-                language = adventure.get("language",""),
+                slug=_available_variant_slug(
+                    Adventure,
+                    target_locale,
+                    adventure.get("slug") or adventure.get("title", ""),
+                ),
+                target_locale=target_locale,
+                authoring_locale=normalize_content_locale(
+                    adventure.get("authoring_locale", "en-GB")
+                ),
+                status=(
+                    adventure.get("status")
+                    or ("published" if adventure.get("is_active") else "draft")
+                ),
                 level = adventure.get("level",""),
                 minutes = adventure.get("minutes"),
                 setting = adventure.get("setting",""),
@@ -295,7 +362,13 @@ class AdventureDataManager:
         if target_language is None:
             stmt = db.select(Adventure)
         else:
-            stmt = db.select(Adventure).where(Adventure.language==target_language)
+            try:
+                target_locale = normalize_content_locale(target_language)
+            except ValueError:
+                return []
+            stmt = db.select(Adventure).where(
+                Adventure.target_locale == target_locale
+            )
         if sort_by == "title":
             if direction == "asc":
                 stmt = stmt.order_by(Adventure.title.asc())
@@ -393,7 +466,7 @@ class AdventureDataManager:
                 .where(
                     and_(
                         Student_Adventure.student_id==student_id,
-                        Adventure.language==language
+                        Adventure.target_locale == normalize_content_locale(language)
                     )
                 )
         )
@@ -509,10 +582,92 @@ class AdventureDataManager:
                     "not_found",
                 )
 
+            if adventure_to_update.status in {"published", "retired"}:
+                next_version = db.session.scalar(
+                    db.select(db.func.max(Adventure.version)).where(
+                        Adventure.family_id == adventure_to_update.family_id,
+                        Adventure.target_locale == adventure_to_update.target_locale,
+                    )
+                ) or adventure_to_update.version
+                versioned_adventure = Adventure(
+                    family=adventure_to_update.family,
+                    source_content_id=adventure_to_update.source_content_id,
+                    slug=adventure_to_update.slug,
+                    target_locale=adventure_to_update.target_locale,
+                    authoring_locale=adventure_to_update.authoring_locale,
+                    version=next_version + 1,
+                    status="draft",
+                    title=updated_adventure_data.get(
+                        "title", adventure_to_update.title
+                    ),
+                    creator=updated_adventure_data.get(
+                        "creator", adventure_to_update.creator
+                    ),
+                    level=updated_adventure_data.get(
+                        "level", adventure_to_update.level
+                    ),
+                    minutes=updated_adventure_data.get(
+                        "minutes", adventure_to_update.minutes
+                    ),
+                    setting=updated_adventure_data.get(
+                        "setting", adventure_to_update.setting
+                    ),
+                    description=updated_adventure_data.get(
+                        "description", adventure_to_update.description
+                    ),
+                    intro=updated_adventure_data.get(
+                        "intro", adventure_to_update.intro
+                    ),
+                    objectives=updated_adventure_data.get(
+                        "objectives", adventure_to_update.objectives
+                    ),
+                    story_outline=updated_adventure_data.get(
+                        "storyOutline", adventure_to_update.story_outline
+                    ),
+                    cliff_hanger=updated_adventure_data.get(
+                        "cliffhanger", adventure_to_update.cliff_hanger
+                    ),
+                    image_url=adventure_to_update.image_url,
+                )
+                if "language" in updated_adventure_data or "target_locale" in updated_adventure_data:
+                    versioned_adventure.target_locale = normalize_content_locale(
+                        updated_adventure_data.get(
+                            "target_locale", updated_adventure_data.get("language")
+                        )
+                    )
+                if "authoring_locale" in updated_adventure_data:
+                    versioned_adventure.authoring_locale = normalize_content_locale(
+                        updated_adventure_data["authoring_locale"]
+                    )
+                if "image_url" in updated_adventure_data:
+                    image_data = updated_adventure_data["image_url"]
+                    versioned_adventure.image_url = (
+                        save_as_image(image_data, "Adventures")
+                        if image_data
+                        else ""
+                    )
+                db.session.add(versioned_adventure)
+                db.session.flush()
+                for scene_order_nr, scene_data in enumerate(
+                    updated_scene_data, start=1
+                ):
+                    versioned_scene = Scene(
+                        adventure_id=versioned_adventure.adventure_id
+                    )
+                    AdventureDataManager._apply_scene_data(
+                        versioned_scene, scene_data, scene_order_nr
+                    )
+                    db.session.add(versioned_scene)
+                db.session.commit()
+                return (
+                    versioned_adventure,
+                    "Published adventure preserved; a new draft version was created",
+                    None,
+                )
+
             adventure_fields = {
                 "title": "title",
                 "creator": "creator",
-                "language": "language",
                 "level": "level",
                 "minutes": "minutes",
                 "setting": "setting",
@@ -530,6 +685,17 @@ class AdventureDataManager:
                         updated_adventure_data[payload_field],
                     )
 
+            if "language" in updated_adventure_data or "target_locale" in updated_adventure_data:
+                adventure_to_update.target_locale = normalize_content_locale(
+                    updated_adventure_data.get(
+                        "target_locale", updated_adventure_data.get("language")
+                    )
+                )
+            if "authoring_locale" in updated_adventure_data:
+                adventure_to_update.authoring_locale = normalize_content_locale(
+                    updated_adventure_data["authoring_locale"]
+                )
+
             if "image_url" in updated_adventure_data:
                 image_data = updated_adventure_data["image_url"]
                 adventure_to_update.image_url = (
@@ -545,6 +711,13 @@ class AdventureDataManager:
                 scene.scene_id: scene for scene in existing_scenes
             }
             retained_scene_ids = set()
+
+            # Move draft-scene identities out of the final uniqueness space so
+            # reordering and key changes remain atomic on SQLite.
+            for scene in existing_scenes:
+                scene.scene_order_nr += 1000
+                scene.scene_key = f"staged-{scene.scene_id}-{scene.scene_key}"[:100]
+            db.session.flush()
 
             for scene_order_nr, scene_data in enumerate(updated_scene_data, start=1):
                 scene_id = scene_data.get("scene_id")
@@ -693,9 +866,9 @@ class AdventureDataManager:
 
         if not selected_adventure:
             return False
-        selected_adventure.is_active = act_deact
+        selected_adventure.status = "published" if act_deact else "retired"
         db.session.commit()
-        return False
+        return True
 
 
     @staticmethod
@@ -715,10 +888,27 @@ class AdventureDataManager:
         try:
             stmt = db.select(Adventure).where(Adventure.adventure_id == adventure_id)
             adventure_to_delete = db.session.execute(stmt).scalars().one_or_none()
-            db.session.delete(adventure_to_delete)
-            db.session.flush()
             if adventure_to_delete is None:
                 return None
+            if adventure_to_delete.status in {"published", "retired"}:
+                adventure_to_delete.status = "retired"
+                if commit:
+                    db.session.commit()
+                return adventure_to_delete
+            progress_references = db.session.scalar(
+                db.select(db.func.count())
+                .select_from(Student_Adventure)
+                .where(Student_Adventure.adventure_id == adventure_id)
+            )
+            session_references = db.session.scalar(
+                db.select(db.func.count())
+                .select_from(Session)
+                .where(Session.adventure_id == adventure_id)
+            )
+            if progress_references or session_references:
+                return None
+            db.session.delete(adventure_to_delete)
+            db.session.flush()
 
             stmt = db.select(Scene).where(Scene.adventure_id == adventure_id)
             scenes_to_delete = db.session.execute(stmt).scalars().all()
@@ -1431,7 +1621,11 @@ class PersonaDataManager:
             pass
 
         @staticmethod
-        def _validate_persona_payload(persona: dict) -> tuple[dict | None, str]:
+        def _validate_persona_payload(
+            persona: dict,
+            *,
+            default_target_locale: str = "pt-PT",
+        ) -> tuple[dict | None, str]:
             if not isinstance(persona, dict) or not persona:
                 return None, "persona must be a non-empty object"
 
@@ -1459,6 +1653,13 @@ class PersonaDataManager:
             normalized["nationality"] = str(
                 persona.get("nationality") or ""
             ).strip()
+            try:
+                normalized["target_locale"] = normalize_content_locale(
+                    persona.get("target_locale", persona.get("language")),
+                    default=default_target_locale,
+                )
+            except ValueError as exc:
+                return None, str(exc)
             return normalized, "OK"
 
         @staticmethod
@@ -1551,6 +1752,14 @@ class PersonaDataManager:
                     PersonaDataManager._prepare_persona_image(image_data)
                 )
                 new_persona = Persona(
+                    target_locale=normalized["target_locale"],
+                    status=normalized.get("status", "draft"),
+                    slug=_available_variant_slug(
+                        Persona,
+                        normalized["target_locale"],
+                        normalized.get("slug")
+                        or f"{normalized['first_name']}-{normalized['last_name']}",
+                    ),
                     first_name=normalized["first_name"],
                     last_name=normalized["last_name"],
                     nationality=normalized["nationality"],
@@ -1603,20 +1812,48 @@ class PersonaDataManager:
             except (TypeError, ValueError):
                 return None
 
-            normalized, _ = PersonaDataManager._validate_persona_payload(
-                updated_persona_data
-            )
-            if normalized is None:
-                return None
-
             persona_to_update = db.session.get(Persona, persona_id)
             if persona_to_update is None:
+                return None
+
+            normalized, _ = PersonaDataManager._validate_persona_payload(
+                updated_persona_data,
+                default_target_locale=persona_to_update.target_locale,
+            )
+            if normalized is None:
                 return None
 
             old_image_url = persona_to_update.image_url or ""
             new_image_url = old_image_url
             created_image_file = False
             try:
+                if persona_to_update.status in {"published", "retired"}:
+                    next_version = db.session.scalar(
+                        db.select(db.func.max(Persona.version)).where(
+                            Persona.family_id == persona_to_update.family_id,
+                            Persona.target_locale == persona_to_update.target_locale,
+                        )
+                    ) or persona_to_update.version
+                    persona_to_update = Persona(
+                        family=persona_to_update.family,
+                        source_content_id=persona_to_update.source_content_id,
+                        slug=persona_to_update.slug,
+                        target_locale=normalized.get(
+                            "target_locale", persona_to_update.target_locale
+                        ),
+                        version=next_version + 1,
+                        status="draft",
+                        first_name=persona_to_update.first_name,
+                        last_name=persona_to_update.last_name,
+                        nationality=persona_to_update.nationality,
+                        description=persona_to_update.description,
+                        gender=persona_to_update.gender,
+                        age=persona_to_update.age,
+                        role=persona_to_update.role,
+                        image_url=persona_to_update.image_url,
+                    )
+                    db.session.add(persona_to_update)
+
                 remove_image = updated_persona_data.get("remove_image") is True
                 image_was_submitted = (
                     "image_url" in updated_persona_data
@@ -1641,6 +1878,7 @@ class PersonaDataManager:
                 persona_to_update.nationality = normalized["nationality"]
                 persona_to_update.description = normalized["description"]
                 persona_to_update.gender = normalized["gender"]
+                persona_to_update.target_locale = normalized["target_locale"]
                 db.session.commit()
             except (OSError, RuntimeError, ValueError, SQLAlchemyError):
                 db.session.rollback()
@@ -1693,6 +1931,18 @@ class PersonaDataManager:
             stmt = db.select(Persona).where(Persona.persona_id == persona_id)
             persona_to_delete = db.session.execute(stmt).scalars().one_or_none()
             if persona_to_delete is None:
+                return None
+            if persona_to_delete.status in {"published", "retired"}:
+                persona_to_delete.status = "retired"
+                if commit:
+                    db.session.commit()
+                return persona_to_delete
+            scene_references = db.session.scalar(
+                db.select(db.func.count())
+                .select_from(Scene)
+                .where(Scene.persona_id == persona_id)
+            )
+            if scene_references:
                 return None
             image_to_delete = persona_to_delete.image_url or ""
             try:

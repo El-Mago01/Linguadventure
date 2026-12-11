@@ -323,7 +323,7 @@ def export_static_content(
                 )
 
             minutes = adventure["minutes"]
-            if minutes is None:
+            if minutes is None or str(minutes).strip() == "":
                 minutes = min(120, max(5, len(scene_payloads) * 5))
                 report.warnings.append(
                     ExportIssue(
