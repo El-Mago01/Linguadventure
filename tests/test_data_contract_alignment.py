@@ -77,7 +77,7 @@ class AdventureIntroRoundTripTests(unittest.TestCase):
         adventure_data = {
             "title": "The Missing Backpack",
             "language": "Portuguese",
-            "level": "A1",
+            "complexity": "simple",
             "scenes": [
                 {
                     "title": "The Café",

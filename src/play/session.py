@@ -20,6 +20,7 @@ from langchain.chat_models import init_chat_model
 from pydantic import BaseModel, Field
 from src.play.state import State
 from src.data_manager import DataManager as dm
+from src.support_functions import normalize_CEFR_level
 from langfuse.langchain import CallbackHandler
 from langfuse import observe, get_client
 
@@ -167,11 +168,27 @@ class SessionEvaluationScheme(BaseModel):
 graph_builder = StateGraph(State)
 
 
-def actor_setup(scene_info):
+def actor_setup(scene_info, learner_level: str | None = None):
     language = scene_info.get("target_language", "Portuguese")
+    try:
+        normalized_level = normalize_CEFR_level(learner_level)
+    except ValueError:
+        normalized_level = ""
+    if normalized_level:
+        adaptation_instruction = (
+            f"Adapt your vocabulary, grammar, and sentence length to CEFR "
+            f"{normalized_level}. Do not mention this level to the student. "
+            "Continue adapting to what the student demonstrates. "
+        )
+    else:
+        adaptation_instruction = (
+            "Start with clear, simple language and adapt to what the student "
+            "demonstrates. Do not claim to know the student's level. "
+        )
 
     system_prompt = (
         "You are a language teacher, playing a role in an adventure. You stick to your role and stick to the character of the persona you play. "
+        f"{adaptation_instruction}"
         "Your task is to speak in the target language and force the student to speak in the target language. E.g. if "
         "the student says something in English and the target language is Italian, you should state that you don't understand in Italian. "
         "IMPORTANT INSTRUCTION: This conversation consists of many steps where a student says something, "
@@ -330,7 +347,6 @@ def session_evaluator(state:State):
     if not current_user.is_authenticated:
         return state
 
-    level = state["scene_info"]["level"]
     language = state["scene_info"]["target_language"]
     title = state['scene_info']['title']
     goal = state['scene_info']['goal']
@@ -342,8 +358,6 @@ def session_evaluator(state:State):
     There are 2 possible reason that the conversation was finished:
     1. The goal was achieved. This is {goal_achieved}
     2. The maximum amount of cycles was reached. This is {max_cycle_achieved}
-    The student's current CEFR level for the {language} language is: {level} 
-    
     The scene with title : {title} has the following goal:
     {goal}
     
@@ -361,17 +375,17 @@ def session_evaluator(state:State):
     - Provide specific grammatical tips based on observed mistakes.
     - Do not invent words or phrases the student did not use.
     - Be encouraging, constructive, and concise.
-    - If a category has no examples, return an empty list.and you are evaluating a role-play session between a student (HumanMessage) and a 
-        persona (AIMessage). 
-        The student currently has level {level} and it is your task to evaluate the conversation and 
-        use the provided model to answer the following:
+    - If a category has no examples, return an empty list.
     
     The output must be provided in a JSON format.
     """
     system_message = [SystemMessage(content=prompt, type="system")]
-    human_messages = [msg for msg in state["messages"] if isinstance ( msg, HumanMessage)]
-    ai_messages = [msg for msg in state["messages"] if isinstance ( msg, AIMessage)]
-    evaluations = system_message + human_messages + ai_messages
+    transcript = [
+        msg
+        for msg in state["messages"]
+        if isinstance(msg, (HumanMessage, AIMessage))
+    ]
+    evaluations = system_message + transcript
 
     evaluator_llm = llm.with_structured_output(SessionEvaluationScheme, method="json_schema")
     evaluation = evaluator_llm.invoke(evaluations)
@@ -441,8 +455,44 @@ def fetch_sessions_data(adventure_id:int, student_id:int) -> tuple[dict|None, st
     # ok, so we got the overall session data, now we need the scene_id's related to this adventure so that we can get all
     # the related sessions executed for this adventure
 
-    adventure_sessions_data, result = dm.get_session_data(adventure_id, student_id)
-    return adventure_sessions_data, ""
+    session_data, result = dm.get_session_data(adventure_id, student_id)
+    if session_data is None:
+        return None, result
+    return {
+        "target_language": adventure_sessions_data.get(
+            "target_language", adventure_sessions_data.get("language", "")
+        ),
+        "title": adventure_sessions_data.get("title", ""),
+        "objectives": adventure_sessions_data.get("objectives", ""),
+        "scenes": session_data.get("scenes", []),
+    }, ""
+
+
+def adventure_evaluation_input(adventure_data: dict) -> dict:
+    """Whitelist observable task context and the original conversation."""
+    scenes = []
+    for scene in adventure_data.get("scenes", []):
+        messages = []
+        for message in scene.get("messages", []):
+            messages.append(
+                {
+                    "student_message": message.get("student_message", ""),
+                    "persona_message": message.get("persona_message", ""),
+                }
+            )
+        scenes.append(
+            {
+                "title": scene.get("title", ""),
+                "goal": scene.get("goal", ""),
+                "messages": messages,
+            }
+        )
+    return {
+        "target_language": adventure_data.get("target_language", ""),
+        "title": adventure_data.get("title", ""),
+        "objectives": adventure_data.get("objectives", ""),
+        "scenes": scenes,
+    }
 
 @observe(name="evaluate_adventure_scenes")
 def adventure_evaluator(state: State):
@@ -456,7 +506,6 @@ def adventure_evaluator(state: State):
     if not current_user.is_authenticated:
         return state
 
-    level = state["scene_info"]["level"]
     language = state["scene_info"]["target_language"]
     title = state['scene_info']['title']
     goal = state['scene_info']['goal']
@@ -484,10 +533,7 @@ def adventure_evaluator(state: State):
     - Provide specific grammatical tips based on observed mistakes.
     - Do not invent words or phrases the student did not use.
     - Be encouraging, constructive, and concise.
-    - If a category has no examples, return an empty list.and you are evaluating a role-play session between a student (HumanMessage) and a 
-        persona (AIMessage). 
-        The student currently has level {level} and it is your task to evaluate the conversation and 
-        use the provided model to answer the following:
+    - If a category has no examples, return an empty list.
 
     The output must be provided in a JSON format.
     """
@@ -502,7 +548,10 @@ def adventure_evaluator(state: State):
         evaluation = evaluator_llm.invoke([
             SystemMessage(content=prompt, type="system"),
             HumanMessage(
-                content=json.dumps(adventure_data, ensure_ascii=False)
+                content=json.dumps(
+                    adventure_evaluation_input(adventure_data),
+                    ensure_ascii=False,
+                )
             ),
         ])
     except AssertionError as e:
@@ -598,7 +647,6 @@ def get_persona_reply(adventure_id:int, scene_id:int, student_message:str, threa
     scene_info = {}
     scene_info["target_language"] = student_adventure_status["target_language"]
     scene_info["title"] = student_adventure_status["title"]
-    scene_info["level"] = student_adventure_status["level"]
     scene_info["description"] = student_adventure_status["description"]
 
     all_adventure_scenes = student_adventure_status["scenes"]
@@ -670,7 +718,12 @@ def get_persona_reply(adventure_id:int, scene_id:int, student_message:str, threa
         print("New conversation. New empty state created with initial values")
         input_state = {
             "messages" : [
-                SystemMessage(content=actor_setup(scene_info)),
+                SystemMessage(
+                    content=actor_setup(
+                        scene_info,
+                        student_adventure_status.get("current_level"),
+                    )
+                ),
                 # SystemMessage(content="Tell me what you understood of this assignment"),
                 HumanMessage(content=student_message)
             ],

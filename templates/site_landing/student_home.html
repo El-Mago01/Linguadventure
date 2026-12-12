@@ -359,7 +359,7 @@
                         <div class="p-6">
                             <div class="mb-2 flex flex-wrap items-center gap-2 text-xs font-semibold uppercase tracking-wider text-teal-400">
                                 ${item.category ? `<span>${escapeHtml(item.category)}</span>` : ''}
-                                ${item.level ? `<span>${escapeHtml(item.level)}</span>` : ''}
+                                ${item.complexity ? `<span>Complexity: ${escapeHtml(item.complexity.charAt(0).toUpperCase() + item.complexity.slice(1))}</span>` : ''}
                                 <span class="text-slate-400">${sceneCount} ${Number(sceneCount) === 1 ? 'scene' : 'scenes'}</span>
                             </div>
                             <h3 class="text-xl font-semibold">${escapeHtml(item.title ?? 'Untitled adventure')}</h3>

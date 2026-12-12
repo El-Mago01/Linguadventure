@@ -47,7 +47,7 @@ def _adventure(
     adventure = models.Adventure(
         title=title,
         target_locale=locale,
-        level="A1",
+        complexity="simple",
         minutes=10,
         status=status,
     )
@@ -294,7 +294,7 @@ def test_adventure_validation_rejects_persona_from_another_locale(
         {
             "title": "Lost Backpack",
             "target_locale": "pt-PT",
-            "level": "A1",
+            "complexity": "simple",
             "scenes": [
                 {
                     "title": "Café",
@@ -543,7 +543,7 @@ def test_existing_adventure_locale_cannot_be_changed(locale_selection_database):
         {
             "title": "Lost Backpack",
             "target_locale": "it-IT",
-            "level": "A1",
+            "complexity": "simple",
             "scenes": [
                 {
                     "title": "Café",

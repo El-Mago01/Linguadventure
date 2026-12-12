@@ -233,7 +233,7 @@ def test_turn_limit_feedback_is_returned_without_saving_an_attempt():
         ],
         "corrections": [],
         "scene_info": {
-            "level": "A1",
+            "complexity": "simple",
             "target_language": "Portuguese",
             "title": "At the station",
             "goal": "Ask for directions",
@@ -297,7 +297,7 @@ def test_successful_evaluation_returns_the_saved_attempt_identity():
         ],
         "corrections": [],
         "scene_info": {
-            "level": "A1",
+            "complexity": "simple",
             "target_language": "Portuguese",
             "title": "At the station",
             "goal": "Ask for directions",

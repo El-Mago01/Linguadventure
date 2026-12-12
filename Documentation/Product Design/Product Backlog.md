@@ -142,8 +142,8 @@ renumbered.
 | MC-2 | Static-content preservation | Update JSON export, generate and validate a v2 bundle for every populated locale, and inspect the result before deleting development data. | 🟢 Complete |
 | MC-3 | Locale-aware persistence and clean reset | Recreate the development database with adventure/persona families, localized variants, versions, source relationships, and lifecycle status. No legacy data migration is required. | 🟢 Complete |
 | MC-4 | Locale-aware administration and learner selection | Filter administration by locale, expose only same-locale personas to an adventure, enforce the rule server-side, and route learners to suitable content. | 🟢 Complete |
-| MC-5 | V2 import/export and static reseeding | Import a locale bundle atomically, map portable references to SQL IDs, export portable bundles, and repopulate the clean database. Do not retain a legacy runtime importer. | ⚪ Planned after MC-4 |
-| MC-6 | AI adventure creator | Generate structured adventure/persona drafts from locale, CEFR level, learning objectives, scenario, duration, and safety constraints. Validate and review every draft before publication. | ⚪ Planned after MC-5 |
+| MC-5 | Optional v2 import/export and static reseeding | If operational scale requires it, import locale bundles atomically, map portable references to SQL IDs, export portable bundles, and reseed an environment. This is optional infrastructure rather than a prerequisite for AI authoring. | ⏸ Optional / deferred |
+| MC-6 | AI adventure creator | Generate structured adventure/persona drafts from locale, intrinsic adventure complexity, learning objectives, scenario, duration, and safety constraints. Adapt persona language to the learner separately, and keep proficiency evaluation blind to both learner level and adventure complexity. Validate, preview, and store drafts through the application data managers before publication. | 🟡 MC-6a complete; later increments planned independently of MC-5 |
 | MC-7 | AI converter/localizer | Create related target-locale variants while preserving family lineage, pedagogical intent, narrative roles, and safety rules. Localization is the default; translation is optional. | ⚪ Planned after MC-6 |
 | MC-8 | Quality and publishing gates | Add linguistic, CEFR, continuity, safety, provenance, native-speaker review, versioning, and controlled publishing checks. | ⚪ Planned alongside MC-6/MC-7 |
 
@@ -183,14 +183,63 @@ renumbered.
 - Limit learner discovery to published content in the current locale. Continue lists include the learner's exact reserved editions in that locale, including retired editions, while learning history remains intact across locale changes.
 - Preserve the distinction between content lifecycle status and learner progress status in learner-facing data.
 - Regenerated and validated the MC-2 checkpoint with 2 bundles, 4 adventures, 10 scenes, 8 personas, 3 derived-duration warnings, and 0 errors.
-- Recreated the full development database on 2026-12-11. All account, progress, session, and content tables are intentionally empty; the pre-reset database remains in an ignored timestamped backup.
+- Recreated the full development database on 2026-12-11. Immediately after the reset, all account, progress, session, and content tables were empty; the pre-reset database remains in an ignored timestamped backup.
+
+### MC-5: Optional v2 import/export and static reseeding
+
+- The current frontend adventure and persona JSON workflow is the preferred
+  prototype solution for reusing authored content. Its form-oriented files
+  preserve descriptions, scenes, objectives, and persona traits while making
+  the required manual persona reassignment and corrections explicit.
+- Frontend imports intentionally create new content identities and families;
+  they are authoring templates, not an exact database restore mechanism.
+- Exact operational backup currently means preserving the SQLite database and
+  the managed adventure/persona image directories together.
+- A generic v2 importer/exporter is not required before MC-6 or MC-7. AI drafts
+  may be validated with the existing structured contract, previewed in the
+  administration interface, and persisted through dedicated application
+  services that deliberately set family and source lineage.
+- Reconsider MC-5 when multiple deployment environments, a large catalog,
+  automated catalog deployment, version-controlled static content, or bulk
+  cross-installation transfer makes manual correction impractical.
+- If implemented later, the current-schema exporter must preserve existing
+  portable identities and version metadata. The MC-2 `static_export` command
+  remains a legacy checkpoint tool and must not be used on the current schema.
+
+### MC-6: AI adventure creator
+
+MC-6 is split into independently testable increments:
+
+1. **MC-6a — complexity and evaluation boundary (complete).** Replace the adventure CEFR
+   field with the intrinsic values `simple`, `moderate`, and `complex`; expose
+   them consistently in administration and learner views; adapt persona
+   language from the learner profile; and keep evaluators blind to both the
+   profile level and adventure complexity.
+2. **MC-6b — authoring brief and outline.** Collect the locale, complexity,
+   objectives, premise, constraints, and duration, then generate a reviewable
+   outline and persona proposal.
+3. **MC-6c — structured draft.** Generate the complete validated adventure and
+   persona structures, preview them in the existing editors, and persist them
+   as drafts through the application data managers.
+4. **MC-6d — controlled refinement and readiness.** Add scoped change
+   proposals, authoring revisions, deterministic readiness checks, provenance,
+   and the transition from draft to review.
+
+Adventure complexity compares adventures with each other. It describes the
+story and task structure—such as the number of dependencies, ambiguity,
+coordination, and reasoning required—and is not personalized to a learner.
+The learner's current CEFR level is used only to help the persona choose
+appropriate language. Evaluators infer proficiency solely from the observed
+conversation, without receiving either that profile value or the adventure's
+complexity label.
 
 ### Reset and legacy-data decision
 
-The application has no real learner data to preserve. After MC-2 produces and
-validates the v2 static-data checkpoint, the entire development database may be
-recreated. Existing JSON formats will not receive permanent importer support;
-the content will be regenerated through the updated v2 exporter.
+The MC-2 checkpoint enabled the completed MC-3 development-database reset. For
+the prototype, frontend JSON import/export now provides practical content reuse
+with manual correction, while an exact recovery copy consists of SQLite plus
+the managed image directories. Full v2 catalog import/export and automated
+static reseeding remain optional future infrastructure.
 
 ## Overall estimate
 

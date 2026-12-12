@@ -10,6 +10,7 @@ import logging
 from src.adventures.locale_registry import normalize_content_locale
 from src.errors import StudentStorageError
 from src.models import db, Student
+from src.support_functions import normalize_CEFR_level
 
 
 logging.basicConfig(
@@ -211,7 +212,12 @@ class StudentDataManager:
         new_student.age = registration_info.get("age", "")
         new_student.gender = registration_info.get("gender", "")
         new_student.occupation = registration_info.get("occupation", "")
-        new_student.current_level = registration_info.get("current_level", "")
+        try:
+            new_student.current_level = normalize_CEFR_level(
+                registration_info.get("current_level", "")
+            )
+        except ValueError as exc:
+            raise StudentStorageError(str(exc)) from exc
         if registration_info.get("is_admin", False):
             new_student.is_admin = True
         db.session.add(new_student)
@@ -276,8 +282,14 @@ class StudentDataManager:
             student_to_update[0].age = updated_info.get("age", student_to_update[0].age)
             student_to_update[0].gender = updated_info.get("gender", student_to_update[0].gender)
             student_to_update[0].occupation = updated_info.get("occupation", student_to_update[0].occupation)
-            student_to_update[0].current_level = updated_info.get("current_level", student_to_update[0].current_level)
+            if "current_level" in updated_info:
+                student_to_update[0].current_level = normalize_CEFR_level(
+                    updated_info["current_level"]
+                )
             db.session.commit()
+        except ValueError as e:
+            db.session.rollback()
+            return None, str(e)
         except Exception as e:
             db.session.rollback()
             return None, f"Error while updating Student: {e}"

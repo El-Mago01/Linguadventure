@@ -27,6 +27,8 @@ from src.adventures.locale_registry import (
 db = SQLAlchemy()              #initialize SQLAlchemy
 login_manager = LoginManager() #Initialize Flask-Login
 
+ADVENTURE_COMPLEXITIES = ("simple", "moderate", "complex")
+
 # ================================================================================
 # User class (inheriting from db.Model class)
 # ================================================================================
@@ -147,7 +149,7 @@ class Adventure(db.Model):
     status = db.Column(db.String(12), nullable=False, default="draft")
     title = db.Column(db.String(100), nullable=False)
     creator = db.Column(db.String(100))
-    level = db.Column(db.String(10))
+    complexity = db.Column(db.String(10), nullable=False)
     minutes = db.Column(db.Integer, nullable=False, default=10)
     current_scene = db.Column(db.Integer)
     setting = db.Column(db.String(200))
@@ -185,6 +187,10 @@ class Adventure(db.Model):
         db.CheckConstraint(
             "status IN ('draft', 'review', 'published', 'retired')",
             name="ck_adventure_status",
+        ),
+        db.CheckConstraint(
+            "complexity IN ('simple', 'moderate', 'complex')",
+            name="ck_adventure_complexity",
         ),
         db.CheckConstraint("version >= 1", name="ck_adventure_version"),
         db.CheckConstraint(
@@ -231,7 +237,7 @@ class Adventure(db.Model):
             self.title},\n {
             self.creator},\n {
             self.language},\n {
-            self.level},\n {
+            self.complexity},\n {
             self.setting},\n {
             self.description}, \n {
             self.objectives}, \n {
@@ -247,7 +253,7 @@ class Adventure(db.Model):
             self.title},\n {
             self.creator},\n {
             self.language},\n {
-            self.level},\n {
+            self.complexity},\n {
             self.setting},\n {
             self.description}, \n {
             self.objectives}, \n {
@@ -274,7 +280,7 @@ class Adventure(db.Model):
         adventure["title"] = self.title
         adventure["creator"] = self.creator
         adventure["language"] = self.language
-        adventure["level"] = self.level
+        adventure["complexity"] = self.complexity
         adventure["setting"] = self.setting
         adventure["description"] = self.description
         adventure["intro"] = self.intro

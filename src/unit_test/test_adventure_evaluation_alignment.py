@@ -27,6 +27,7 @@ def completed_adventure():
         )
         adventure = Adventure(
             title="A Day in Lisbon",
+            complexity="moderate",
             description="Practice Portuguese in everyday situations.",
             image_url="",
         )

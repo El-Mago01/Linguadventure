@@ -86,7 +86,7 @@
             <div class="overflow-x-auto">
                 <table class="w-full min-w-[900px] text-left text-sm">
                     <thead class="bg-white/[0.03] text-xs uppercase tracking-wider text-slate-400">
-                    <tr><th class="px-6 py-4 font-medium">Adventure</th><th class="px-4 py-4 font-medium">Language / Level</th><th class="px-4 py-4 font-medium">Scenes</th><th class="px-4 py-4 font-medium">Status</th><th class="px-6 py-4 text-right font-medium">Actions</th></tr>
+                    <tr><th class="px-6 py-4 font-medium">Adventure</th><th class="px-4 py-4 font-medium">Language / Complexity</th><th class="px-4 py-4 font-medium">Scenes</th><th class="px-4 py-4 font-medium">Status</th><th class="px-6 py-4 text-right font-medium">Actions</th></tr>
                     </thead>
                     <tbody id="adventure-table-body" class="divide-y divide-white/10">
                         <tr><td colspan="5" class="px-6 py-16 text-center text-slate-400">Loading adventures from SQLite...</td></tr>
@@ -247,7 +247,8 @@
                 const langCell = makeElement('td', 'px-4 py-5');
                 langCell.append(
                     makeElement('div', 'text-slate-200', a.target_language || a.language || '—'),
-                    makeElement('div', 'mt-1 text-xs text-slate-500', a.target_level || a.level || '—')
+                    makeElement('div', 'mt-1 text-xs text-slate-500',
+                        a.complexity ? `Complexity: ${a.complexity.charAt(0).toUpperCase()}${a.complexity.slice(1)}` : '—')
                 );
                 const sceneCount = a.scene_count ?? (Array.isArray(a.scenes) ? a.scenes.length : 0);
                 const scenesCell = makeElement('td', 'px-4 py-5 text-slate-300', sceneCount);

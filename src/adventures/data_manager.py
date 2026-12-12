@@ -20,6 +20,7 @@ from src.adventures.locale_registry import content_slug, normalize_content_local
 from src.support_functions import calculate_progress_percent
 
 from src.models import (
+    ADVENTURE_COMPLEXITIES,
     db,
     Adventure,
     Student,
@@ -150,12 +151,19 @@ class AdventureDataManager:
         issues = []
         required_fields = (
             ("title", "Adventure title is required"),
-            ("level", "Target level is required"),
+            ("complexity", "Adventure complexity is required"),
         )
         for field, message in required_fields:
             if require_overview_fields or field in adventure:
                 if not str(adventure.get(field, "")).strip():
                     issues.append(message)
+
+        if "complexity" in adventure:
+            complexity = str(adventure.get("complexity", "")).strip()
+            if complexity and complexity not in ADVENTURE_COMPLEXITIES:
+                issues.append(
+                    "Adventure complexity must be Simple, Moderate, or Complex"
+                )
 
         locale_was_submitted = (
             "target_locale" in adventure or "language" in adventure
@@ -356,7 +364,7 @@ class AdventureDataManager:
                     adventure.get("status")
                     or ("published" if adventure.get("is_active") else "draft")
                 ),
-                level = adventure.get("level",""),
+                complexity=str(adventure.get("complexity", "")).lower(),
                 minutes = adventure.get("minutes"),
                 setting = adventure.get("setting",""),
                 description = adventure.get("description", ""),
@@ -692,8 +700,8 @@ class AdventureDataManager:
                     creator=updated_adventure_data.get(
                         "creator", adventure_to_update.creator
                     ),
-                    level=updated_adventure_data.get(
-                        "level", adventure_to_update.level
+                    complexity=updated_adventure_data.get(
+                        "complexity", adventure_to_update.complexity
                     ),
                     minutes=updated_adventure_data.get(
                         "minutes", adventure_to_update.minutes
@@ -757,7 +765,7 @@ class AdventureDataManager:
             adventure_fields = {
                 "title": "title",
                 "creator": "creator",
-                "level": "level",
+                "complexity": "complexity",
                 "minutes": "minutes",
                 "setting": "setting",
                 "description": "description",

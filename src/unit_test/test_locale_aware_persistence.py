@@ -52,7 +52,7 @@ def test_localized_variants_persist_portable_identity_and_lineage(locale_databas
         version=1,
         status="review",
         title="Lost Backpack",
-        level="A2",
+        complexity="moderate",
         minutes=15,
     )
     models.db.session.add_all([persona, adventure])
@@ -80,7 +80,7 @@ def test_family_locale_and_version_identify_only_one_variant(locale_database):
         version=1,
         status="draft",
         title="First",
-        level="A1",
+        complexity="simple",
         minutes=10,
     )
     duplicate = models.Adventure(
@@ -90,7 +90,7 @@ def test_family_locale_and_version_identify_only_one_variant(locale_database):
         version=1,
         status="draft",
         title="Duplicate",
-        level="A1",
+        complexity="simple",
         minutes=10,
     )
     models.db.session.add_all([first, duplicate])
@@ -112,7 +112,7 @@ def test_database_rejects_invalid_variant_metadata(locale_database, field, value
         "version": 1,
         "status": "draft",
         "title": "Lost Backpack",
-        "level": "A1",
+        "complexity": "simple",
         "minutes": 10,
     }
     values[field] = value
@@ -140,7 +140,7 @@ def test_scene_keys_and_order_are_unique_inside_an_adventure(locale_database):
         version=1,
         status="draft",
         title="Lost Backpack",
-        level="A1",
+        complexity="simple",
         minutes=10,
     )
     models.db.session.add_all([persona, adventure])
@@ -188,7 +188,7 @@ def test_legacy_adventure_payload_is_normalized_to_locale_persistence(
         {
             "title": "Lost Backpack",
             "language": "Portuguese",
-            "level": "A1",
+            "complexity": "simple",
             "minutes": 10,
             "scenes": [
                 {
@@ -229,7 +229,7 @@ def test_updating_published_adventure_creates_new_draft_version(locale_database)
     original = models.Adventure(
         title="Original title",
         target_locale="pt-PT",
-        level="A1",
+        complexity="simple",
         minutes=10,
         status="published",
     )
@@ -251,7 +251,7 @@ def test_updating_published_adventure_creates_new_draft_version(locale_database)
         {
             "title": "Revised title",
             "language": "Portuguese",
-            "level": "A2",
+            "complexity": "moderate",
             "minutes": 15,
             "scenes": [
                 {
@@ -332,7 +332,7 @@ def test_deleting_published_content_retires_it_instead(locale_database):
     )
     adventure = models.Adventure(
         title="Lost Backpack",
-        level="A1",
+        complexity="simple",
         minutes=10,
         status="published",
     )
@@ -361,7 +361,7 @@ def test_referenced_draft_persona_cannot_be_deleted(locale_database):
     )
     adventure = models.Adventure(
         title="Lost Backpack",
-        level="A1",
+        complexity="simple",
         minutes=10,
     )
     models.db.session.add_all([persona, adventure])
@@ -385,7 +385,7 @@ def test_referenced_draft_persona_cannot_be_deleted(locale_database):
 def test_legacy_activation_endpoint_maps_to_lifecycle(locale_database):
     adventure = models.Adventure(
         title="Lost Backpack",
-        level="A1",
+        complexity="simple",
         minutes=10,
         status="draft",
     )
@@ -440,7 +440,7 @@ def test_adventure_with_learner_progress_cannot_be_deleted(locale_database):
     )
     adventure = models.Adventure(
         title="Lost Backpack",
-        level="A1",
+        complexity="simple",
         minutes=10,
     )
     models.db.session.add_all([student, adventure])

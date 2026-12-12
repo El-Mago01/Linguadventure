@@ -1,0 +1,338 @@
+
+## Administrator workflow
+
+### 1. Start with an authoring brief
+
+The administrator opens “Create adventure with AI” and provides as much or as little information as available:
+
+- Target locale and authoring locale.
+- Adventure complexity (`Simple`, `Moderate`, or `Complex`).
+- Approximate duration or number of scenes.
+- Short story, premise or rough idea.
+- Desired setting and tone.
+- Learning objectives.
+- Vocabulary or grammar to practise.
+- Rough persona descriptions.
+- Required events or facts.
+- Things that must not happen.
+- Desired ending or cliffhanger.
+
+Example:
+
+> A moderate-complexity Portuguese adventure in a small bakery in Porto. The learner has ordered a birthday cake, but the order cannot be found. The baker is friendly but stressed. Include asking about dates, describing the cake and negotiating an alternative.
+
+The administrator should also be able to lock important instructions:
+
+Must preserve:
+✓ Porto setting
+✓ Missing birthday cake
+✓ Friendly baker
+✓ Moderate complexity
+
+AI may decide:
+• Baker’s name and background
+• Exact number of scenes
+• Supporting persona
+• Final resolution
+
+### 2. AI asks focused clarification questions
+
+If essential information is missing, the AI asks a small number of useful questions, for example:
+
+- Should this be humorous or realistic?
+- Should the cake eventually be found?
+- May the AI create an additional delivery-driver persona?
+- Which grammar point matters most?
+
+The administrator can also choose “Use sensible defaults” instead of answering everything.
+
+### 3. Generate an outline first
+
+I recommend a two-stage generation process.
+
+First, the AI proposes:
+
+- Adventure title and summary.
+- Personas and narrative roles.
+- Scene sequence.
+- Learning objectives per scene.
+- Story progression.
+- Ending.
+- Assumptions it made.
+
+This is considerably cheaper and easier to correct than immediately generating every field.
+
+The administrator can approve the outline or say:
+
+> Make the baker older and calmer. Remove the delivery driver. Add a second scene at the market.
+
+A “Generate full draft immediately” option can still be available for administrators who do not need the intermediate outline.
+
+### 4. Generate the complete draft
+
+After outline approval, the AI fills the actual LinguAdventure structure:
+
+- Adventure overview.
+- Personas.
+- Scenes.
+- Scene situations and introductions.
+- Goals and conversation steps.
+- Learning focus.
+- Vocabulary and grammar.
+- Required story facts.
+- Prohibited outcomes.
+- Exit conditions.
+- Scene endings and transitions.
+- Adventure ending or cliffhanger.
+
+The output must pass the existing structured validation before it can enter the editor.
+
+### 5. Review in the existing editor
+
+The generated content should populate the familiar Adventure Editor rather than appearing as a wall of AI text.
+
+A conversational refinement panel can sit beside it:
+
+Administrator:
+Scene 2 resolves the problem too quickly. Let the learner discover
+that the cake was delivered to the wrong address.
+
+AI:
+I propose changing:
+• Scene 2 goal
+• Scene 2 required facts
+• Scene 2 exit condition
+• Scene 3 introduction
+
+[Review changes] [Apply all] [Apply selected] [Discard]
+
+The AI should never silently replace the draft. Every refinement should produce a visible change proposal.
+
+Useful refinement scopes would be:
+
+- Entire adventure.
+- Selected scene.
+- Selected persona.
+- Learning objectives only.
+- Adventure complexity only.
+- Story continuity only.
+- Images only.
+
+### 6. Keep an authoring revision history
+
+AI refinement rounds should not increment the public adventure version.
+
+The distinction should be:
+
+Content version:
+Adventure v1 — remains v1 while being authored
+
+Authoring revisions:
+Revision 1 — initial generation
+Revision 2 — calmer baker
+Revision 3 — revised scene ending
+Revision 4 — reduced scene dependencies
+
+The administrator should be able to compare and restore previous revisions.
+
+The formal content version should increase only after published content is revised, following the versioning rules already implemented.
+
+### 7. Mark it ready for review
+
+When satisfied, the administrator selects “Submit for review.”
+
+That changes:
+
+draft → review
+
+Before allowing this, the system should run deterministic readiness checks.
+
+## Readiness checks
+
+The AI can help explain problems, but objective rules should be checked by application code:
+
+- Target locale is supported.
+- All personas use the adventure’s target locale.
+- Every scene has a persona.
+- Required fields are complete.
+- Scene keys and ordering are valid.
+- Each scene has a clear goal and exit condition.
+- The selected complexity matches the story and task structure.
+- Required facts do not contradict prohibited outcomes.
+- Story progression is coherent.
+- The final scene resolves or deliberately continues the story.
+- Estimated duration roughly matches the amount of content.
+- Images and alt text are present where required.
+- Safety and cultural-review warnings have been addressed.
+
+The administrator should receive a report such as:
+
+Ready for review: 8 checks passed, 2 warnings
+
+Warning:
+Scene 3 requires the learner to track four independent clues, which may exceed Moderate complexity.
+
+Warning:
+The adventure is estimated at 28 minutes rather than the requested 15.
+
+Warnings may be accepted with a reason; structural errors must be fixed.
+
+## Image generation
+
+Image generation fits naturally, but it should happen after the textual persona and story details are reasonably stable.
+
+### Persona images
+
+For every new persona, the AI can derive an image prompt from:
+
+- Target locale and cultural setting.
+- Age and appearance.
+- Role.
+- Personality.
+- Clothing.
+- Environment.
+- Chosen visual style.
+
+The administrator could receive two or three candidates:
+
+Miguel — bakery owner
+
+[Candidate 1] [Candidate 2] [Candidate 3]
+
+Use candidate 2
+Regenerate with changes…
+
+The administrator might request:
+
+> Keep candidate 2, but remove the chef’s hat and make the bakery more modern.
+
+Approved images should be stored through the existing managed persona-image mechanism.
+
+### Adventure poster
+
+The adventure poster should derive from:
+
+- Setting.
+- Central problem.
+- Tone.
+- Important visual motifs.
+- Approved persona appearances.
+- The chosen visual style.
+
+I recommend avoiding generated text inside posters. Text generation in images is unreliable and makes later localization difficult.
+
+### Visual consistency
+
+A small “visual direction” section should be part of the brief:
+
+- Cinematic photography.
+- Friendly illustrated storybook.
+- Graphic novel.
+- Soft 3D animation.
+- Realistic travel photography.
+- Custom style description.
+
+Once selected, it should become a style guide for all persona and adventure images. Approved persona portraits can be used as references when generating the poster so the character remains recognizable.
+
+Image generation metadata should be retained:
+
+- Prompt.
+- Model.
+- Generation date.
+- Selected candidate.
+- Optional seed/reference.
+- Administrator modifications.
+- Safety/moderation result.
+
+## Personas: reuse or create
+
+For every proposed persona, the AI should first search the current target-locale catalog.
+
+It can offer:
+
+Required role: Friendly bakery owner
+
+Possible existing personas:
+• Miguel Pereira — Café owner
+• Ana Costa — Restaurant manager
+
+[Reuse Miguel] [Reuse Ana] [Create new persona]
+
+This avoids unnecessary duplicates.
+
+If an existing persona is reused, the AI may adapt how that persona behaves in the scene, but it must not silently change the persona’s stored identity or core traits.
+
+New AI-generated personas should start as draft.
+
+## Further ideas
+
+### Story and learning maps
+
+Show how scenes contribute to both narrative and educational goals:
+
+| Scene | Story purpose | Learning purpose |
+|---|---|---|
+| Bakery | Discover missing order | Dates and descriptions |
+| Market | Trace delivery | Directions and past tense |
+| Apartment | Resolve mistake | Polite requests and negotiation |
+
+This makes weak or unnecessary scenes easy to spot.
+
+### Scene simulation
+
+Before review, the AI can simulate several plausible learner conversations:
+
+- A successful learner.
+- A learner who makes language mistakes.
+- A learner who asks an unexpected question.
+- A learner who tries to skip the story objective.
+
+This can expose missing instructions, contradictions and scenes that complete too easily.
+
+### Complexity calibration
+
+Provide a separate “Adjust complexity” action:
+
+> Change this adventure from Complex to Moderate without changing the central premise.
+
+The AI should explain what it changed:
+
+- Fewer simultaneous dependencies.
+- Less ambiguity in the route to the goal.
+- More explicit story clues.
+- Narrower scene goals.
+
+Complexity is the same comparison label for every learner; it does not predict
+whether a specific learner will find an adventure comfortable or challenging.
+During play, persona language adapts separately to the learner's current CEFR
+profile level and observed responses. Proficiency evaluators receive neither
+the profile level nor the adventure complexity, so their estimate is based only
+on the conversation.
+
+### Generate alternatives
+
+Allow the administrator to compare alternatives for selected parts:
+
+- Three possible endings.
+- Two supporting personas.
+- A humorous versus serious version.
+- Different scene sequences.
+- Different cultural settings.
+
+This is more controlled than regenerating the entire adventure.
+
+### Protected sections
+
+The administrator should be able to lock approved sections. For example, after approving personas, later requests to revise a scene should not unexpectedly rename or rewrite those personas.
+
+### Cost and generation controls
+
+Before a large operation, show what will be generated:
+
+This action will generate:
+• 1 adventure outline
+• 4 detailed scenes
+• 2 personas
+• No images yet
+
+Images should normally be generated on demand because they are slower and more expensive than text refinements.

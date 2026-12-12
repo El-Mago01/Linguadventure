@@ -47,7 +47,7 @@ def test_init(test_app):
         "occupation": "",
         "original_language": "English",
         "target_language": "Portuguese",
-        "current_level": "0"
+        "current_level": ""
     }
     # app.app_context
 

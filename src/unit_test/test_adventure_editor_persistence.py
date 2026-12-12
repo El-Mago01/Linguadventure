@@ -47,7 +47,7 @@ def adventure_editor_data():
             title="Old Lisbon Adventure",
             creator="admin@example.com",
             language="Portuguese",
-            level="A1",
+            complexity="simple",
             minutes=10,
             setting="Lisbon",
             image_url="/static/images/adventures/existing.jpg",
@@ -109,7 +109,7 @@ def test_create_adventure_saves_minutes_and_scene_must_not(adventure_editor_data
     payload = {
         "title": "New Lisbon Adventure",
         "language": "Portuguese",
-        "level": "A2",
+        "complexity": "moderate",
         "minutes": 25,
         "setting": "Porto",
         "scenes": [scene_payload("The market", personas[0].persona_id)],
@@ -145,7 +145,7 @@ def test_update_adventure_reconciles_all_adventure_and_scene_fields(
     payload = {
         "title": "Updated Lisbon Adventure",
         "language": "Portuguese",
-        "level": "B1",
+        "complexity": "complex",
         "minutes": 30,
         "setting": "Porto",
         "scenes": [
@@ -178,7 +178,7 @@ def test_update_adventure_reconciles_all_adventure_and_scene_fields(
         .where(Scene.adventure_id == adventure.adventure_id)
         .order_by(Scene.scene_order_nr)
     ).scalars().all()
-    assert adventure.level == "B1"
+    assert adventure.complexity == "complex"
     assert adventure.setting == "Porto"
     assert adventure.minutes == 30
     assert adventure.image_url == "/static/images/adventures/existing.jpg"
@@ -230,7 +230,7 @@ def test_update_adventure_removes_poster_only_when_explicitly_requested(
 def test_failed_update_rolls_back_adventure_and_scene_changes(adventure_editor_data):
     adventure, scenes, personas = adventure_editor_data
     payload = {
-        "level": "C1",
+        "complexity": "complex",
         "setting": "Coimbra",
         "scenes": [
             scene_payload(
@@ -262,7 +262,7 @@ def test_failed_update_rolls_back_adventure_and_scene_changes(adventure_editor_d
     db.session.expire_all()
     stored_adventure = db.session.get(Adventure, adventure.adventure_id)
     stored_scene = db.session.get(Scene, scenes[0].scene_id)
-    assert stored_adventure.level == "A1"
+    assert stored_adventure.complexity == "simple"
     assert stored_adventure.setting == "Lisbon"
     assert stored_scene.title == "Old café"
     assert stored_scene.persona_id == personas[0].persona_id
@@ -299,7 +299,7 @@ def test_database_failure_rolls_back_the_whole_adventure_update(
 ):
     adventure, scenes, personas = adventure_editor_data
     payload = {
-        "level": "B2",
+        "complexity": "complex",
         "setting": "Braga",
         "scenes": [
             scene_payload(
@@ -343,7 +343,7 @@ def test_database_failure_rolls_back_the_whole_adventure_update(
         .where(Scene.adventure_id == adventure.adventure_id)
         .order_by(Scene.scene_order_nr)
     ).scalars().all()
-    assert stored_adventure.level == "A1"
+    assert stored_adventure.complexity == "simple"
     assert stored_adventure.setting == "Lisbon"
     assert [scene.title for scene in stored_scenes] == ["Old café", "Old station"]
 
@@ -354,7 +354,7 @@ def test_update_reports_every_required_field_that_needs_attention(
     payload = {
         "title": "",
         "language": "",
-        "level": "",
+        "complexity": "",
         "minutes": "0",
         "scenes": [{"title": "", "persona_id": "", "steps": ""}],
     }
@@ -368,7 +368,7 @@ def test_update_reports_every_required_field_that_needs_attention(
         None,
         "Please correct the following before saving: "
         "Adventure title is required; Target language is required; "
-        "Target level is required; Approximate minutes must be between 1 and 120; "
+        "Adventure complexity is required; Approximate minutes must be between 1 and 120; "
         "Scene 1: select a persona; Scene 1: enter a scene title; "
         "Scene 1: enter the conversation steps.",
         "validation",
@@ -380,7 +380,7 @@ def test_update_reports_when_adventure_no_longer_exists(adventure_editor_data):
     payload = {
         "title": "Updated adventure",
         "language": "Portuguese",
-        "level": "A2",
+        "complexity": "moderate",
         "scenes": [scene_payload("Scene", personas[0].persona_id)],
     }
 
@@ -398,7 +398,7 @@ def test_update_reports_stale_scene_id(adventure_editor_data):
     payload = {
         "title": "Updated adventure",
         "language": "Portuguese",
-        "level": "A2",
+        "complexity": "moderate",
         "scenes": [
             scene_payload(
                 "Scene",

@@ -25,6 +25,16 @@ def field_check(a_dict, key_list:list[tuple]) -> tuple[bool, str]:
 CEFR_LEVELS = ("A1", "A2", "B1", "B2", "C1", "C2")
 
 
+def normalize_CEFR_level(value: object) -> str:
+    """Return a canonical learner CEFR level or blank; reject other values."""
+    if value is None:
+        return ""
+    normalized = str(value).strip().upper()
+    if normalized == "" or normalized in CEFR_LEVELS:
+        return normalized
+    raise ValueError("Current level must be blank or one of A1, A2, B1, B2, C1, C2")
+
+
 def highest_CEFR_result(CEFR_results: list) -> str:
     """Return the highest valid CEFR level without guessing from its text."""
     level_order = {level: index for index, level in enumerate(CEFR_LEVELS)}

@@ -75,7 +75,7 @@ async function loadEditor({sceneSteps = 'Ask for directions.', saveResponse}) {
         target_locale: 'pt-PT',
         status: 'published',
         version: 2,
-        level: 'A2',
+        complexity: 'moderate',
         minutes: 10,
         setting: 'Lisbon',
         description: '',

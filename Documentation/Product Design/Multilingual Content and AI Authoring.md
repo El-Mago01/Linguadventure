@@ -98,8 +98,9 @@ the exact adventure edition originally selected.
 
 ## Version 2 locale bundle
 
-The database remains the runtime source of truth. JSON locale bundles are
-portable seed, backup, and interchange artifacts. One atomic bundle is stored
+The database remains the runtime source of truth. JSON locale bundles define a
+portable seed and interchange format that may be used later if deployment or
+catalog scale justifies a generic importer/exporter. One bundle is organized
 per locale:
 
 ```text
@@ -131,22 +132,22 @@ Contract rules include:
 - Unknown properties are invalid, which prevents accidental database IDs or
   misspelled fields from being preserved.
 
-## Data reset and static-content checkpoint
+## Historical data reset and static-content checkpoint
 
-There are no real learner records to migrate. A later phase may recreate the
-entire development database, including accounts. Before that destructive step:
+There were no real learner records to migrate. Before the completed MC-3 reset,
+the project used this sequence:
 
 1. Update export to build v2 locale bundles from the current content.
 2. Generate one bundle for each populated locale.
 3. Validate every bundle with the executable contract.
 4. Preserve and inspect the validated bundles.
-5. Only then recreate the database and reseed it through the v2 importer.
+5. Only then recreate the database.
 
-The application will not maintain a permanent legacy JSON importer. Existing
-backups can be loaded into the current prototype if necessary and then exported
-again in the v2 format before the reset.
+The reset did not add a permanent legacy JSON importer. Existing backups could
+be loaded into the prototype if necessary before taking the preservation
+snapshot.
 
-From the repository root, regenerate the preservation snapshot with:
+The historical preservation snapshot was generated from the legacy schema with:
 
 ```bash
 PYTHONPATH=. .venv/bin/python -m src.adventures.static_export
@@ -154,8 +155,9 @@ PYTHONPATH=. .venv/bin/python -m src.adventures.static_export
 
 The exporter opens SQLite in read-only mode, validates every generated bundle,
 copies managed images into bundle-relative asset paths, and writes
-`Adventure-schemes/v2/export-report.json`. A nonzero exit status means the
-snapshot has blocking errors and must not be used for a database reset.
+`Adventure-schemes/v2/export-report.json`. It expects the pre-MC-3 schema and
+must not be run against the current database. A future current-schema exporter,
+if required, belongs to optional MC-5 work.
 
 ## MC-3 locale-aware persistence
 
@@ -181,9 +183,9 @@ The MC-3 reset command validates the MC-2 report and every referenced bundle
 and asset before mutation. Execution requires the exact development database,
 an explicit confirmation token, and creates a timestamped ignored backup. On
 2026-12-11 it recreated the complete development database and verified every
-table was empty. Static content is intentionally not reseeded until MC-5.
-The MC-2 exporter targets only the former legacy schema and must not be rerun
-against the recreated database; the validated bundles are now the checkpoint.
+table was empty. Static content was not automatically reseeded. The MC-2
+exporter targets only the former legacy schema and must not be rerun against the
+recreated database; the validated bundles remain the historical checkpoint.
 
 Run the non-destructive gate from `src/` with:
 
@@ -211,16 +213,57 @@ Content lifecycle status is returned separately as `content_status` whenever
 learner progress also supplies a `status` field. This prevents values such as
 `retired` from replacing learner states such as `In progress`.
 
+## Current frontend JSON workflow
+
+The adventure and persona administration pages provide form-oriented JSON
+import/export. This is the preferred prototype workflow for reusing authored
+content without retyping descriptions, scenes, objectives, or persona traits.
+Imports intentionally create new database records and therefore do not preserve
+SQL IDs, portable content IDs, family identity, versions, or source lineage.
+Adventure imports clear persona assignments so that an administrator can map
+them safely to personas in the current database. Manual correction is expected
+and is valuable in this authoring-template use case.
+
+These frontend files are not exact operational backups. Existing image paths
+still depend on the managed image directories, and exact recovery requires the
+SQLite database and managed images together.
+
+## Optional MC-5 boundary
+
+Generic current-schema v2 import/export and automated static reseeding are
+optional, deferred infrastructure. They become valuable when LinguAdventure
+needs repeatable catalog deployment across environments, version-controlled
+static catalogs, bulk transfer without manual correction, or independent
+distribution of locale bundles.
+
+MC-5 is not a prerequisite for the AI creator or converter. AI output can use
+the existing structured contract for deterministic validation, then enter an
+administrator preview and be persisted through application services. A
+converter-specific service can explicitly preserve `family_id`, set
+`source_content_id`, and create the appropriate target-locale draft without a
+general-purpose bundle importer.
+
 ## AI creator and converter boundary
 
-The future creator receives a target locale, CEFR level, duration, learning
-objectives, setting, tone, scene requirements, persona requirements, and safety
-constraints. It returns a v2 draft that must pass deterministic validation
-before it can be stored.
+The future creator receives a target locale, intrinsic adventure complexity,
+duration, learning objectives, setting, tone, scene requirements, persona
+requirements, and safety constraints. Complexity uses the fixed values
+`simple`, `moderate`, and `complex` and compares story and task structure across
+adventures; it is not a learner-relative challenge rating. The creator returns
+a structured draft that must pass deterministic validation and administrator
+preview before it can be stored through the application data managers.
+
+Language adaptation and proficiency evaluation are separate concerns. During
+play, the persona may use the learner's current CEFR profile level to choose
+appropriate vocabulary, grammar, and sentence length, and should adapt further
+from the learner's actual responses. The scene and adventure evaluators receive
+neither that profile level nor the adventure complexity. They infer proficiency
+only from the observed conversation, preventing those labels from anchoring the
+assessment.
 
 The converter receives a published source edition and a target locale. Its
 default localization mode preserves family identity, learning purpose,
-difficulty, narrative roles, scene causality, required facts, exit conditions,
+complexity, narrative roles, scene causality, required facts, exit conditions,
 and safety constraints. It may adapt names, nationalities, places, idioms,
 currency, cultural behaviour, vocabulary, grammar, and assets. Translation is
 an explicit alternative mode.

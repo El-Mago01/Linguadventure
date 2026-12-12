@@ -27,6 +27,7 @@ def progress_data():
         adventure = Adventure(
             title="Lisbon Journey",
             language="Portuguese",
+            complexity="moderate",
             is_active=True,
         )
         db.session.add_all([student, adventure])

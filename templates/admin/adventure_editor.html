@@ -94,14 +94,11 @@
                                 <option value="pl-PL">Polish (Poland)</option>
                             </select>
                         </div>
-                        <div><label for="level">Target level *</label>
-                            <select class="field" id="level">
-                                <option>A1</option>
-                                <option>A1–A2</option>
-                                <option>A2</option>
-                                <option>B1</option>
-                                <option>B2</option>
-                                <option>C1</option>
+                        <div><label for="complexity">Adventure complexity *</label>
+                            <select class="field" id="complexity">
+                                <option value="simple">Simple</option>
+                                <option value="moderate">Moderate</option>
+                                <option value="complex">Complex</option>
                             </select>
                         </div>
                         <div><label for="minutes">Approx. minutes per scene</label>
@@ -258,7 +255,7 @@
         title: 'The Lost Backpack',
         image_url: null,
         language: 'pt-PT',
-        level: 'A1–A2',
+        complexity: 'moderate',
         minutes: '5',
         setting: 'Lisbon. The student is spending a week in the city for work.',
         description: 'Shortly after arriving at the hotel, the student discovers their backpack is missing. It contains a laptop needed for work. They retrace their steps, visit a café, speak to a taxi driver, and eventually learn that another traveler took it by mistake.',
@@ -295,7 +292,7 @@
     let selected = -1;
 
     const overviewFields = [
-        'title', 'language', 'level', 'minutes', 'setting',
+        'title', 'language', 'complexity', 'minutes', 'setting',
         'description', 'intro', 'objectives', 'storyOutline', 'cliffhanger'
     ];
 
@@ -541,8 +538,8 @@
         if (!String(adventure.language ?? '').trim()) {
             issues.push('Target language is required');
         }
-        if (!String(adventure.level ?? '').trim()) {
-            issues.push('Target level is required');
+        if (!['simple', 'moderate', 'complex'].includes(String(adventure.complexity ?? '').trim())) {
+            issues.push('Adventure complexity must be Simple, Moderate, or Complex');
         }
         if (adventure.minutes !== '' && adventure.minutes != null) {
             const minutes = Number(adventure.minutes);
@@ -669,7 +666,7 @@
 
         try {
             localStorage.setItem(
-                'linguadventure_editor_draft_v3',
+                'linguadventure_editor_draft_v4',
                 JSON.stringify(data)
             );
 
@@ -714,7 +711,6 @@
         for (const key of overviewFields) {
             const value = imported[key] ?? (
                 key === 'language' ? (imported.target_locale ?? imported.target_language) :
-                key === 'level' ? imported.target_level :
                 key === 'storyOutline' ? imported.story_outline : undefined
             );
             normalized[key] = value == null ? '' : String(value);
@@ -741,7 +737,10 @@
         el('saveAdventureBtn').textContent = 'Save Adventure';
         renderPoster();
         render();
-        el('status').textContent = `Imported ${data.scenes.length} scene(s) into a new draft. Reassign personas, then click Save Adventure to store in SQLite.`;
+        const complexityNote = data.complexity
+            ? ''
+            : ' Select an adventure complexity before saving.';
+        el('status').textContent = `Imported ${data.scenes.length} scene(s) into a new draft. Reassign personas, then click Save Adventure to store in SQLite.${complexityNote}`;
     });
 
     el('exportBtn').addEventListener('click', () => {
@@ -824,7 +823,7 @@
 
     if (!editingId) try {
         const saved = localStorage.getItem(
-            'linguadventure_editor_draft_v3'
+            'linguadventure_editor_draft_v4'
         );
 
         if (saved) {
@@ -899,7 +898,7 @@
             ...example(),
             ...adventure,
             language: adventure.target_locale ?? 'pt-PT',
-            level: adventure.level ?? adventure.target_level ?? 'A1',
+            complexity: adventure.complexity ?? '',
             storyOutline: adventure.storyOutline ?? adventure.story_outline ?? '',
             image_url: adventure.image_url ?? null,
             scenes: adventure.scenes.map(scene => ({
