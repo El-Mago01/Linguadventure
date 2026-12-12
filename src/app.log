@@ -294,3 +294,84 @@
 12-Dec-26 14:34:54 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 14:34:54] "GET /admin/adventure_admin/ HTTP/1.1" 200 -
 12-Dec-26 14:34:54 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 14:34:54] "GET /api/content-locales HTTP/1.1" 200 -
 12-Dec-26 14:34:54 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 14:34:54] "GET /api/adventures?target_locale=pt-PT HTTP/1.1" 200 -
+12-Dec-26 14:41:36 - werkzeug - INFO - [31m[1mWARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.[0m
+ * Running on http://127.0.0.1:5000
+12-Dec-26 14:41:36 - werkzeug - INFO - [33mPress CTRL+C to quit[0m
+12-Dec-26 14:41:41 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 14:41:41] "GET /admin/adventure_admin/ HTTP/1.1" 200 -
+12-Dec-26 14:41:41 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 14:41:41] "GET /api/content-locales HTTP/1.1" 200 -
+12-Dec-26 14:41:41 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 14:41:41] "GET /api/adventures HTTP/1.1" 200 -
+12-Dec-26 14:41:52 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 14:41:52] "GET /api/adventures?target_locale=pt-PT HTTP/1.1" 200 -
+12-Dec-26 14:41:55 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 14:41:55] "GET /api/adventures HTTP/1.1" 200 -
+12-Dec-26 14:42:08 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 14:42:08] "GET /admin/adventures/new HTTP/1.1" 200 -
+12-Dec-26 14:42:09 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 14:42:09] "GET /api/personas?target_locale=Portuguese HTTP/1.1" 200 -
+12-Dec-26 14:42:09 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 14:42:09] "[33mGET /static/images/adventures/c0a2fd769c1842418df660d77650e23d.jpg HTTP/1.1[0m" 404 -
+12-Dec-26 14:42:48 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 14:42:48] "GET /admin/adventure_admin/ HTTP/1.1" 200 -
+12-Dec-26 14:42:48 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 14:42:48] "GET /api/content-locales HTTP/1.1" 200 -
+12-Dec-26 14:42:48 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 14:42:48] "GET /api/adventures HTTP/1.1" 200 -
+12-Dec-26 14:42:52 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 14:42:52] "GET /admin/personas/new HTTP/1.1" 200 -
+12-Dec-26 14:42:52 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 14:42:52] "GET /api/content-locales HTTP/1.1" 200 -
+12-Dec-26 14:42:52 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 14:42:52] "GET /api/personas?target_locale=pt-PT HTTP/1.1" 200 -
+12-Dec-26 14:42:52 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 14:42:52] "[36mGET /static/images/personas/8fded875dd684417b426a77d2cbddc44.jpg HTTP/1.1[0m" 304 -
+12-Dec-26 14:42:52 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 14:42:52] "[36mGET /static/images/personas/fcaead6746874545bd0bc202cc11a41c.jpg HTTP/1.1[0m" 304 -
+12-Dec-26 14:43:08 - security.audit - INFO - {"action": "persona.create", "actor_id": 1, "success": true, "target": "persona:5"}
+12-Dec-26 14:43:08 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 14:43:08] "[35m[1mPOST /admin/personas/new HTTP/1.1[0m" 201 -
+12-Dec-26 14:43:08 - security.audit - INFO - {"action": "persona.create", "actor_id": 1, "success": true, "target": "persona:6"}
+12-Dec-26 14:43:08 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 14:43:08] "[35m[1mPOST /admin/personas/new HTTP/1.1[0m" 201 -
+12-Dec-26 14:43:08 - security.audit - INFO - {"action": "persona.create", "actor_id": 1, "success": true, "target": "persona:7"}
+12-Dec-26 14:43:08 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 14:43:08] "[35m[1mPOST /admin/personas/new HTTP/1.1[0m" 201 -
+12-Dec-26 14:43:08 - security.audit - INFO - {"action": "persona.create", "actor_id": 1, "success": true, "target": "persona:8"}
+12-Dec-26 14:43:08 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 14:43:08] "[35m[1mPOST /admin/personas/new HTTP/1.1[0m" 201 -
+12-Dec-26 14:43:08 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 14:43:08] "GET /api/personas?target_locale=pt-PT HTTP/1.1" 200 -
+12-Dec-26 14:45:36 - security.audit - INFO - {"action": "persona.update", "actor_id": 1, "success": true, "target": "persona:8"}
+12-Dec-26 14:45:36 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 14:45:36] "PUT /api/personas/8 HTTP/1.1" 200 -
+12-Dec-26 14:45:36 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 14:45:36] "GET /api/personas?target_locale=pt-PT HTTP/1.1" 200 -
+12-Dec-26 14:45:36 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 14:45:36] "GET /static/images/personas/a72bd071dd2c452d8cb49b67bb145c70.jpg HTTP/1.1" 200 -
+12-Dec-26 14:47:08 - security.audit - INFO - {"action": "persona.update", "actor_id": 1, "success": true, "target": "persona:5"}
+12-Dec-26 14:47:08 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 14:47:08] "PUT /api/personas/5 HTTP/1.1" 200 -
+12-Dec-26 14:47:08 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 14:47:08] "GET /api/personas?target_locale=pt-PT HTTP/1.1" 200 -
+12-Dec-26 14:47:08 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 14:47:08] "GET /static/images/personas/f024f1b02cbd4c8eb8a6163d95fe04cc.jpg HTTP/1.1" 200 -
+12-Dec-26 14:47:28 - security.audit - INFO - {"action": "persona.update", "actor_id": 1, "success": true, "target": "persona:7"}
+12-Dec-26 14:47:28 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 14:47:28] "PUT /api/personas/7 HTTP/1.1" 200 -
+12-Dec-26 14:47:28 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 14:47:28] "GET /api/personas?target_locale=pt-PT HTTP/1.1" 200 -
+12-Dec-26 14:47:28 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 14:47:28] "GET /static/images/personas/973aaf933e764e53920b053083fe17b3.jpg HTTP/1.1" 200 -
+12-Dec-26 14:48:23 - security.audit - INFO - {"action": "persona.update", "actor_id": 1, "success": true, "target": "persona:6"}
+12-Dec-26 14:48:23 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 14:48:23] "PUT /api/personas/6 HTTP/1.1" 200 -
+12-Dec-26 14:48:23 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 14:48:23] "GET /api/personas?target_locale=pt-PT HTTP/1.1" 200 -
+12-Dec-26 14:48:23 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 14:48:23] "GET /static/images/personas/715bd0ccd0ed418a9529990e6a5a63f8.jpg HTTP/1.1" 200 -
+12-Dec-26 14:48:30 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 14:48:30] "GET /admin/adventure_admin/ HTTP/1.1" 200 -
+12-Dec-26 14:48:30 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 14:48:30] "GET /api/content-locales HTTP/1.1" 200 -
+12-Dec-26 14:48:30 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 14:48:30] "GET /api/adventures HTTP/1.1" 200 -
+12-Dec-26 14:48:32 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 14:48:32] "GET /admin/personas/new HTTP/1.1" 200 -
+12-Dec-26 14:48:32 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 14:48:32] "GET /api/content-locales HTTP/1.1" 200 -
+12-Dec-26 14:48:32 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 14:48:32] "GET /api/personas?target_locale=pt-PT HTTP/1.1" 200 -
+12-Dec-26 14:48:32 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 14:48:32] "[36mGET /static/images/personas/fcaead6746874545bd0bc202cc11a41c.jpg HTTP/1.1[0m" 304 -
+12-Dec-26 14:48:32 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 14:48:32] "[36mGET /static/images/personas/f024f1b02cbd4c8eb8a6163d95fe04cc.jpg HTTP/1.1[0m" 304 -
+12-Dec-26 14:48:32 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 14:48:32] "[36mGET /static/images/personas/973aaf933e764e53920b053083fe17b3.jpg HTTP/1.1[0m" 304 -
+12-Dec-26 14:48:32 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 14:48:32] "[36mGET /static/images/personas/8fded875dd684417b426a77d2cbddc44.jpg HTTP/1.1[0m" 304 -
+12-Dec-26 14:48:32 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 14:48:32] "[36mGET /static/images/personas/a72bd071dd2c452d8cb49b67bb145c70.jpg HTTP/1.1[0m" 304 -
+12-Dec-26 14:48:32 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 14:48:32] "[36mGET /static/images/personas/715bd0ccd0ed418a9529990e6a5a63f8.jpg HTTP/1.1[0m" 304 -
+12-Dec-26 14:48:35 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 14:48:35] "GET /admin/adventure_admin/ HTTP/1.1" 200 -
+12-Dec-26 14:48:36 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 14:48:36] "GET /api/content-locales HTTP/1.1" 200 -
+12-Dec-26 14:48:36 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 14:48:36] "GET /api/adventures HTTP/1.1" 200 -
+12-Dec-26 14:48:38 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 14:48:38] "GET /admin/adventures/new HTTP/1.1" 200 -
+12-Dec-26 14:48:38 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 14:48:38] "[33mGET /static/images/adventures/c0a2fd769c1842418df660d77650e23d.jpg HTTP/1.1[0m" 404 -
+12-Dec-26 14:48:38 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 14:48:38] "GET /api/personas?target_locale=Portuguese HTTP/1.1" 200 -
+12-Dec-26 14:49:13 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 14:49:13] "GET /api/personas?target_locale=pt-PT HTTP/1.1" 200 -
+12-Dec-26 14:50:35 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 14:50:35] "[32mPOST /api/adventures HTTP/1.1[0m" 308 -
+12-Dec-26 14:50:35 - security.audit - INFO - {"action": "adventure.create", "actor_id": 1, "success": true, "target": "adventure:3"}
+12-Dec-26 14:50:35 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 14:50:35] "[35m[1mPOST /api/adventures/ HTTP/1.1[0m" 201 -
+12-Dec-26 14:50:39 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 14:50:39] "GET /admin/adventure_admin/ HTTP/1.1" 200 -
+12-Dec-26 14:50:39 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 14:50:39] "GET /api/content-locales HTTP/1.1" 200 -
+12-Dec-26 14:50:39 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 14:50:39] "GET /api/adventures HTTP/1.1" 200 -
+12-Dec-26 14:50:48 - security.audit - INFO - {"action": "adventure.activation_update", "actor_id": 1, "success": true, "target": "adventure:3"}
+12-Dec-26 14:50:48 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 14:50:48] "[35m[1mPATCH /api/adventures/3 HTTP/1.1[0m" 201 -
+12-Dec-26 14:50:48 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 14:50:48] "GET /api/adventures HTTP/1.1" 200 -
+12-Dec-26 14:51:21 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 14:51:21] "GET /student_home HTTP/1.1" 200 -
+12-Dec-26 14:51:21 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 14:51:21] "GET /api/learning_journey HTTP/1.1" 200 -
+12-Dec-26 14:51:21 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 14:51:21] "GET /api/all_adventures HTTP/1.1" 200 -
+12-Dec-26 14:51:21 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 14:51:21] "GET /api/student_adventures HTTP/1.1" 200 -
+12-Dec-26 14:51:21 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 14:51:21] "[36mGET /static/images/adventures/b709fa4964e3480c92acac28ac3edd43.jpg HTTP/1.1[0m" 304 -
+12-Dec-26 14:51:21 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 14:51:21] "GET /static/images/adventures/70e39f025f834f739b4654a2da015718.jpg HTTP/1.1" 200 -
+12-Dec-26 14:51:47 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 14:51:47] "GET /admin/adventure_admin/ HTTP/1.1" 200 -
+12-Dec-26 14:51:47 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 14:51:47] "GET /api/content-locales HTTP/1.1" 200 -
+12-Dec-26 14:51:47 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 14:51:47] "GET /api/adventures HTTP/1.1" 200 -
