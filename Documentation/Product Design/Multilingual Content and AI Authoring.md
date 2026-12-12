@@ -1,5 +1,38 @@
 # Multilingual content and AI authoring
 
+## Introduction
+
+The key idea is that a “family” represents one conceptual character or story, while the related adventure/persona rows represent concrete language-specific versions of that concept.
+
+For example:
+
+AdventureFamily: “A coffee-shop encounter”
+├── Portuguese adventure, pt-PT, version 1, published
+│   └── Scene → Miguel, pt-PT
+└── English adventure, en-GB, version 1, draft
+    └── Scene → John, en-GB
+
+PersonaFamily: “Friendly café owner”
+├── Miguel, pt-PT, version 1, published
+└── John, en-GB, version 1, draft
+    source_content_id → Miguel’s content_id
+
+Miguel and John are not translations of the same database row. They are separate persona variants connected by a shared family_id.
+
+## Why families exist
+
+Without families, converting an adventure from Portuguese to English would create an unrelated new adventure. LinguAdventure would have no way to know that they represent the same underlying story.
+
+Families make it possible to say:
+
+- These adventures are different localized editions of the same story.
+- These personas perform the same narrative role in different cultures.
+- This English edition originated from that Portuguese edition.
+- These versions belong to one conceptual work.
+- Learner progress still belongs to the exact edition the learner selected.
+
+An AdventureFamily groups adventure editions. A PersonaFamily groups persona variants. They are separate structures: an adventure family does not contain persona families directly. Scenes connect a specific adventure edition to specific persona variants.
+
 ## Purpose
 
 LinguAdventure stores each adventure and persona for one target locale. Related
@@ -87,7 +120,7 @@ source of truth. The generated JSON Schema is stored at
 Contract rules include:
 
 - All personas and adventures match their bundle target locale.
-- Adventure authoring locales match the bundle authoring locale.
+- Adventure authoring locales match the bundle authoring locale. (i.e. the language in which the jsons are provided)
 - Content UUIDs, content slugs, and scene keys are unique in their scopes.
 - Every scene persona reference resolves inside the same locale bundle.
 - Adventures contain between 1 and 30 scenes.

@@ -89,6 +89,18 @@ async function loadAdmin() {
             is_active: false,
             scenes: [],
         },
+        {
+            adventure_id: 3,
+            title: 'Retired Bologna',
+            description: 'An Italian adventure kept for history.',
+            language: 'Italian',
+            target_locale: 'it-IT',
+            status: 'retired',
+            version: 3,
+            level: 'A2',
+            is_active: false,
+            scenes: [],
+        },
     ];
     const context = vm.createContext({
         console: {log() {}, error() {}},
@@ -103,8 +115,20 @@ async function loadAdmin() {
                 ok: true,
                 status: 200,
                 async json() {
-                    return url === '/api/content-locales'
-                        ? [{code: 'pt-PT', label: 'Portuguese (Portugal)'}]
+                    if (url === '/api/content-locales') {
+                        return [
+                            {code: 'pt-PT', label: 'Portuguese (Portugal)'},
+                            {code: 'it-IT', label: 'Italian (Italy)'},
+                        ];
+                    }
+                    const selectedLocale = new URL(
+                        url,
+                        'https://linguadventure.test',
+                    ).searchParams.get('target_locale');
+                    return selectedLocale
+                        ? adventures.filter(
+                            adventure => adventure.target_locale === selectedLocale,
+                        )
                         : adventures;
                 },
                 async text() { return ''; },
@@ -122,17 +146,29 @@ test('admin counters and row badges use content lifecycle metadata', async () =>
     const tableText = visibleText(page.getElement('adventure-table-body'));
 
     assert.equal(page.getElement('active-count')?.textContent, '1');
-    assert.equal(page.getElement('inactive-count')?.textContent, '1');
+    assert.equal(page.getElement('inactive-count')?.textContent, '2');
     assert.match(tableText, /Active Lisbon/);
     assert.match(tableText, /Inactive Porto/);
+    assert.match(tableText, /Retired Bologna/);
     assert.match(tableText, /Published · v2/);
     assert.match(tableText, /Draft · v1/);
+    assert.match(tableText, /Retired · v3/);
 });
 
-test('admin locale selection scopes the server request', async () => {
+test('admin defaults to the complete adventure catalog', async () => {
     const page = await loadAdmin();
     const locale = page.getElement('locale-filter');
 
-    assert.equal(locale?.value, 'pt-PT');
+    assert.equal(locale?.value, '');
+    assert.ok(page.requests.includes('/api/adventures'));
+});
+
+test('selecting a locale scopes the server request', async () => {
+    const page = await loadAdmin();
+    const locale = page.getElement('locale-filter');
+
+    locale.value = 'pt-PT';
+    await page.handlers.get('locale-filter:change')();
+
     assert.ok(page.requests.includes('/api/adventures?target_locale=pt-PT'));
 });

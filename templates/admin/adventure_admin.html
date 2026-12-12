@@ -287,7 +287,10 @@
 
         async function loadAdventures() {
             try {
-                const url = `${API_URL}?target_locale=${encodeURIComponent(localeFilter.value)}`;
+                const selectedLocale = localeFilter.value;
+                const url = selectedLocale
+                    ? `${API_URL}?target_locale=${encodeURIComponent(selectedLocale)}`
+                    : API_URL;
                 console.log('Loading adventures...', url);
                 const response = await fetch(url, {headers: {'Accept': 'application/json'}});
                 if (!response.ok) throw new Error(`HTTP ${response.status}`);
@@ -353,15 +356,17 @@
             if (!response.ok) throw new Error(`HTTP ${response.status}`);
             const locales = await response.json();
             localeFilter.replaceChildren();
+            const allLocales = document.createElement('option');
+            allLocales.value = '';
+            allLocales.textContent = 'All target locales';
+            localeFilter.append(allLocales);
             locales.forEach(locale => {
                 const option = document.createElement('option');
                 option.value = locale.code;
                 option.textContent = locale.label;
                 localeFilter.append(option);
             });
-            localeFilter.value = locales.some(locale => locale.code === 'pt-PT')
-                ? 'pt-PT'
-                : (locales[0]?.code ?? '');
+            localeFilter.value = '';
         }
 
         loadLocales().then(loadAdventures).catch(error => {

@@ -191,6 +191,57 @@ async function clickRetake() {
     };
 }
 
+async function startSpeechForAdventure(responseData) {
+    const handlers = new Map();
+    const elements = new Map();
+    let recognition = null;
+
+    const getElement = (id) => {
+        if (!elements.has(id)) elements.set(id, makeElement(id, handlers));
+        return elements.get(id);
+    };
+
+    class FakeSpeechRecognition {
+        constructor() {
+            recognition = this;
+        }
+
+        start() {}
+        abort() {}
+        stop() {}
+    }
+
+    const context = vm.createContext({
+        console,
+        navigator: {language: 'en-US'},
+        document: {
+            getElementById: getElement,
+            createElement: (tag) => makeElement(tag, handlers),
+        },
+        fetch: async () => ({
+            ok: true,
+            status: 200,
+            async json() {
+                return responseData;
+            },
+            async text() {
+                return '';
+            },
+        }),
+        window: {
+            location: {pathname: '/play_scene/1/1'},
+            SpeechRecognition: FakeSpeechRecognition,
+            addEventListener() {},
+        },
+    });
+
+    vm.runInContext(playerScript, context);
+    await new Promise((resolve) => setImmediate(resolve));
+    handlers.get('speak-button:click')();
+
+    return recognition?.lang;
+}
+
 test('retaking a completed scene explicitly starts a fresh temporary attempt', async () => {
     const result = await clickRetake();
 
@@ -214,4 +265,26 @@ test('persona first and last names label the scene and conversation', async () =
 
     assert.equal(labels.heading, 'Miguel (Pereira)');
     assert.equal(labels.turnLabel, 'Miguel (Pereira)');
+});
+
+test('speech recognition uses the adventure target locale, not scene learning focus', async () => {
+    const recognitionLanguage = await startSpeechForAdventure({
+        adventure: {
+            title: 'Lisbon Adventure',
+            target_locale: 'pt-PT',
+        },
+        scene: {
+            title: 'At the café',
+            goal: 'Order a coffee',
+            vocabulary: '',
+            grammar: '',
+            language: 'No objective for this scene',
+            learning_focus: 'No objective for this scene',
+        },
+        persona: {},
+        can_play: true,
+        turns: [],
+    });
+
+    assert.equal(recognitionLanguage, 'pt-PT');
 });

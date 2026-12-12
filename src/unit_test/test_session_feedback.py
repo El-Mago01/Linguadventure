@@ -86,6 +86,55 @@ def test_scene_player_api_derives_persona_display_name():
     assert persona["last_name"] == "Pereira"
 
 
+def test_scene_player_api_exposes_canonical_adventure_locale():
+    from src.play import routes
+
+    app = Flask(__name__)
+    app.config.update(SECRET_KEY="test-secret", TESTING=True)
+    app.register_blueprint(routes.play)
+    adventure_data = {
+        "title": "Lisbon Adventure",
+        "language": "Portuguese",
+        "target_locale": "pt-PT",
+        "scenes": [
+            {
+                "scene_id": 1,
+                "title": "At the café",
+                "language": "No objective for this scene",
+                "learning_focus": "No objective for this scene",
+                "can_play": True,
+                "persona": {},
+            }
+        ],
+    }
+
+    with (
+        _authorized_scene(routes),
+        patch.object(
+            routes,
+            "current_user",
+            SimpleNamespace(is_active=True, student_id=1),
+        ),
+        patch.object(
+            routes.dm,
+            "get_full_student_adventure_data",
+            return_value=(adventure_data, "OK"),
+        ),
+        patch.object(
+            routes.dm,
+            "get_all_session_data_for_scene",
+            return_value=None,
+        ),
+    ):
+        with app.test_client() as client:
+            response = client.get("/api/play_scene/1/1")
+
+    assert response.status_code == 200
+    payload = response.get_json()
+    assert payload["language_code"] == "pt-PT"
+    assert payload["adventure"]["target_locale"] == "pt-PT"
+
+
 def test_store_session_data_preserves_evaluated_words_and_phrases():
     app = Flask(__name__)
     app.config.update(

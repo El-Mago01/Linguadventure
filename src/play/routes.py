@@ -442,14 +442,17 @@ def scene_execution(adventure_id:int, scene_id:int):
         current_user.student_id,
         scenes,
     )
+    target_locale = adventure_info.get("target_locale")
     scene_info = {
         "adventure" : {
             "adventure_id" : adventure_id,
-            "title" : adventure_info["title"]
+            "title" : adventure_info["title"],
+            "target_locale": target_locale,
         },
         "scene": this_scene,
         "can_play": can_play,
         "persona": persona,
+        "language_code": target_locale,
         "language": adventure_info["language"],
         "adventure_completed": adventure_info.get(
             "adventure_completed", False
