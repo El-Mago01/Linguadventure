@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Create an adventure with AI · LinguAdventure</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="min-h-screen bg-slate-950 text-slate-100">
+<main class="mx-auto max-w-7xl px-5 py-10 sm:px-8">
+    <header class="mb-8 flex flex-wrap items-start justify-between gap-5">
+        <div>
+            <p class="text-xs font-semibold uppercase tracking-[0.2em] text-teal-400">Administration · AI creator</p>
+            <h1 class="mt-2 text-3xl font-bold">Create an adventure outline</h1>
+            <p class="mt-3 max-w-3xl text-slate-400">Describe the experience you want. The AI may ask one short round of questions before preparing a reviewable outline. Nothing is stored in the database yet.</p>
+        </div>
+        <div class="flex flex-wrap gap-3">
+            <a href="/admin/adventures/new" class="rounded-xl border border-white/15 px-4 py-2.5 text-sm font-semibold hover:bg-white/5">Create manually</a>
+            <a href="/admin/adventure_admin/" class="rounded-xl border border-white/15 px-4 py-2.5 text-sm font-semibold hover:bg-white/5">Back to library</a>
+        </div>
+    </header>
+
+    <div class="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <section class="rounded-2xl border border-white/10 bg-white/5 p-6">
+            <div class="mb-6">
+                <p class="text-xs font-semibold uppercase tracking-widest text-teal-400">Step 1</p>
+                <h2 class="mt-1 text-xl font-bold">Authoring brief</h2>
+            </div>
+            <form id="creator-form" class="grid gap-5">
+                <div class="grid gap-4 sm:grid-cols-3">
+                    <label class="grid gap-2 text-sm font-medium">Target locale
+                        <select id="target_locale" class="rounded-xl border border-white/15 bg-slate-900 px-3 py-2.5">
+                            <option value="en-GB">English (United Kingdom)</option><option value="nl-NL">Dutch (Netherlands)</option><option value="de-DE">German (Germany)</option><option value="pt-PT">Portuguese (Portugal)</option><option value="es-ES">Spanish (Spain)</option><option value="it-IT">Italian (Italy)</option><option value="pl-PL">Polish (Poland)</option>
+                        </select>
+                    </label>
+                    <label class="grid gap-2 text-sm font-medium">Authoring locale
+                        <select id="authoring_locale" class="rounded-xl border border-white/15 bg-slate-900 px-3 py-2.5">
+                            <option value="en-GB">English (United Kingdom)</option><option value="nl-NL">Dutch (Netherlands)</option><option value="de-DE">German (Germany)</option><option value="pt-PT">Portuguese (Portugal)</option><option value="es-ES">Spanish (Spain)</option><option value="it-IT">Italian (Italy)</option><option value="pl-PL">Polish (Poland)</option>
+                        </select>
+                    </label>
+                    <label class="grid gap-2 text-sm font-medium">Complexity
+                        <select id="complexity" class="rounded-xl border border-white/15 bg-slate-900 px-3 py-2.5"><option value="simple">Simple</option><option value="moderate">Moderate</option><option value="complex">Complex</option></select>
+                    </label>
+                </div>
+                <label class="grid gap-2 text-sm font-medium">Premise or rough idea
+                    <textarea id="premise" rows="4" maxlength="2000" class="rounded-xl border border-white/15 bg-slate-900 px-3 py-2.5" placeholder="A cake order has gone missing at a bakery in Porto..."></textarea>
+                </label>
+                <label class="grid gap-2 text-sm font-medium">Learning objectives
+                    <textarea id="learning_objectives" rows="3" maxlength="1000" class="rounded-xl border border-white/15 bg-slate-900 px-3 py-2.5" placeholder="Ask about dates, describe an item, negotiate an alternative..."></textarea>
+                </label>
+                <div class="grid gap-4 sm:grid-cols-2">
+                    <label class="grid gap-2 text-sm font-medium">Setting<input id="setting" maxlength="500" class="rounded-xl border border-white/15 bg-slate-900 px-3 py-2.5"></label>
+                    <label class="grid gap-2 text-sm font-medium">Tone<input id="tone" maxlength="200" class="rounded-xl border border-white/15 bg-slate-900 px-3 py-2.5" placeholder="Realistic, humorous, suspenseful..."></label>
+                    <label class="grid gap-2 text-sm font-medium">Approximate minutes<input id="approximate_minutes" type="number" min="5" max="120" class="rounded-xl border border-white/15 bg-slate-900 px-3 py-2.5"></label>
+                    <label class="grid gap-2 text-sm font-medium">Preferred scene count<input id="preferred_scene_count" type="number" min="1" max="10" class="rounded-xl border border-white/15 bg-slate-900 px-3 py-2.5"></label>
+                </div>
+                <details class="rounded-xl border border-white/10 bg-slate-900/60 p-4">
+                    <summary class="cursor-pointer font-semibold">Additional guidance</summary>
+                    <div class="mt-4 grid gap-4">
+                        <label class="grid gap-2 text-sm">Language focus<textarea id="language_focus" rows="2" maxlength="1000" class="rounded-xl border border-white/15 bg-slate-950 px-3 py-2.5"></textarea></label>
+                        <label class="grid gap-2 text-sm">Persona requirements<textarea id="persona_requirements" rows="2" maxlength="1000" class="rounded-xl border border-white/15 bg-slate-950 px-3 py-2.5"></textarea></label>
+                        <label class="grid gap-2 text-sm">Events or facts that must be included<textarea id="required_events" rows="2" maxlength="1000" class="rounded-xl border border-white/15 bg-slate-950 px-3 py-2.5"></textarea></label>
+                        <label class="grid gap-2 text-sm">Things that must not happen<textarea id="prohibited_content" rows="2" maxlength="1000" class="rounded-xl border border-white/15 bg-slate-950 px-3 py-2.5"></textarea></label>
+                        <label class="grid gap-2 text-sm">Ending preference<textarea id="ending_preference" rows="2" maxlength="500" class="rounded-xl border border-white/15 bg-slate-950 px-3 py-2.5"></textarea></label>
+                    </div>
+                </details>
+                <div class="flex flex-wrap gap-3">
+                    <button id="generate-outline" type="button" class="rounded-xl bg-teal-400 px-5 py-3 font-bold text-slate-950 hover:bg-teal-300">Generate outline</button>
+                    <button id="reset-creator" type="button" class="rounded-xl border border-white/15 px-5 py-3 font-semibold hover:bg-white/5">Start over</button>
+                </div>
+            </form>
+        </section>
+
+        <div class="grid content-start gap-6">
+            <section id="questions-panel" class="hidden rounded-2xl border border-amber-300/30 bg-amber-300/5 p-6">
+                <p class="text-xs font-semibold uppercase tracking-widest text-amber-300">Step 2 · Clarification</p>
+                <h2 class="mt-1 text-xl font-bold">A few focused questions</h2>
+                <div id="questions-list" class="mt-5 grid gap-4"></div>
+                <div class="mt-5 flex flex-wrap gap-3">
+                    <button id="submit-answers" type="button" class="rounded-xl bg-teal-400 px-4 py-2.5 font-bold text-slate-950">Answer and generate</button>
+                    <button id="use-defaults" type="button" class="rounded-xl border border-white/15 px-4 py-2.5 font-semibold">Use sensible defaults</button>
+                </div>
+            </section>
+
+            <section id="outline-panel" class="hidden rounded-2xl border border-teal-400/25 bg-white/5 p-6">
+                <p class="text-xs font-semibold uppercase tracking-widest text-teal-400">Step 3 · Review</p>
+                <h2 id="outline-title" class="mt-1 text-2xl font-bold"></h2>
+                <p id="outline-summary" class="mt-3 leading-relaxed text-slate-300"></p>
+                <p id="outline-meta" class="mt-3 text-sm text-slate-400"></p>
+                <div class="mt-6 grid gap-5">
+                    <div><h3 class="font-bold">Learning objectives</h3><div id="objectives-list" class="mt-2 grid gap-1 text-slate-300"></div></div>
+                    <div><h3 class="font-bold">Persona proposals</h3><div id="personas-list" class="mt-2 grid gap-3"></div></div>
+                    <div><h3 class="font-bold">Scene sequence</h3><div id="scenes-list" class="mt-2 grid gap-3"></div></div>
+                    <div><h3 class="font-bold">Ending</h3><p id="outline-ending" class="mt-2 text-slate-300"></p></div>
+                    <div><h3 class="font-bold">Assumptions</h3><div id="assumptions-list" class="mt-2 grid gap-1 text-slate-300"></div></div>
+                </div>
+                <div class="mt-6 flex flex-wrap gap-3">
+                    <button id="approve-outline" type="button" class="rounded-xl bg-teal-400 px-4 py-2.5 font-bold text-slate-950">Approve outline</button>
+                    <button id="regenerate-outline" type="button" class="rounded-xl border border-white/15 px-4 py-2.5 font-semibold">Regenerate</button>
+                </div>
+            </section>
+            <p id="status" class="min-h-6 text-sm text-slate-300" role="status" aria-live="polite"></p>
+        </div>
+    </div>
+</main>
+<script>
+(() => {
+    'use strict';
+    const STORAGE_KEY = 'linguadventure_ai_creator_v1';
+    const API_URL = '/api/adventures/ai/outline';
+    const fieldIds = [
+        'target_locale', 'authoring_locale', 'complexity', 'premise',
+        'learning_objectives', 'setting', 'tone', 'language_focus',
+        'persona_requirements', 'required_events', 'prohibited_content',
+        'ending_preference', 'approximate_minutes', 'preferred_scene_count'
+    ];
+    const el = id => document.getElementById(id);
+    const emptyState = () => ({
+        brief: {
+            target_locale: 'pt-PT', authoring_locale: 'en-GB', complexity: 'moderate',
+            premise: '', learning_objectives: '', setting: '', tone: '',
+            language_focus: '', persona_requirements: '', required_events: '',
+            prohibited_content: '', ending_preference: '', approximate_minutes: null,
+            preferred_scene_count: null
+        },
+        questions: [], clarification_answers: [], outline: null, approved: false,
+    });
+    let state = emptyState();
+    const answerInputs = new Map();
+
+    function save() {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+    function textNode(text, className = '') {
+        const node = document.createElement('p');
+        node.className = className;
+        node.textContent = text;
+        return node;
+    }
+    function captureBrief() {
+        for (const id of fieldIds) {
+            const value = el(id).value;
+            state.brief[id] = ['approximate_minutes', 'preferred_scene_count'].includes(id)
+                ? (value === '' ? null : Number(value))
+                : value;
+        }
+        state.approved = false;
+        save();
+    }
+    function renderBrief() {
+        for (const id of fieldIds) {
+            el(id).value = state.brief[id] ?? '';
+        }
+    }
+    function renderQuestions() {
+        const list = el('questions-list');
+        list.replaceChildren();
+        answerInputs.clear();
+        for (const question of state.questions) {
+            const card = document.createElement('label');
+            card.className = 'grid gap-2 rounded-xl bg-slate-900 p-4';
+            card.textContent = `${question.question} ${question.reason}`;
+            const input = document.createElement('textarea');
+            input.value = state.clarification_answers.find(
+                answer => answer.question_id === question.question_id
+            )?.answer ?? '';
+            input.maxLength = 1000;
+            input.className = 'rounded-xl border border-white/15 bg-slate-950 px-3 py-2.5';
+            card.append(input);
+            answerInputs.set(question.question_id, input);
+            list.append(card);
+        }
+        el('questions-panel').classList.toggle('hidden', state.questions.length === 0);
+    }
+    function renderOutline() {
+        const outline = state.outline;
+        el('outline-panel').classList.toggle('hidden', !outline);
+        if (!outline) return;
+        el('outline-title').textContent = outline.title;
+        el('outline-summary').textContent = outline.summary;
+        el('outline-meta').textContent = `${outline.complexity.charAt(0).toUpperCase()}${outline.complexity.slice(1)} complexity · approximately ${outline.estimated_minutes} minutes · ${outline.setting} · ${outline.tone}`;
+        el('outline-ending').textContent = outline.ending;
+        el('objectives-list').replaceChildren(...outline.objectives.map(item => textNode(`• ${item}`)));
+        el('assumptions-list').replaceChildren(...outline.assumptions.map(item => textNode(`• ${item}`)));
+        el('personas-list').replaceChildren(...outline.personas.map(persona => {
+            const reuseNames = (persona.reuse_candidates ?? []).map(candidate => `${candidate.display_name} (${candidate.role}, ${candidate.status})`);
+            const reuse = reuseNames.length
+                ? ` Possible existing personas: ${reuseNames.join('; ')}.` : '';
+            return textNode(`${persona.name_or_role} — ${persona.narrative_role}. ${persona.description}.${reuse}`, 'rounded-xl bg-slate-900 p-3 text-slate-300');
+        }));
+        el('scenes-list').replaceChildren(...outline.scenes.map((scene, index) =>
+            textNode(`${index + 1}. ${scene.title} — ${scene.story_purpose} Learning purpose: ${scene.learning_purpose}. Goal: ${scene.goal}. ${scene.transition}`, 'rounded-xl bg-slate-900 p-3 text-slate-300')
+        ));
+        el('approve-outline').textContent = state.approved ? 'Outline approved' : 'Approve outline';
+    }
+    function render() {
+        renderBrief();
+        renderQuestions();
+        renderOutline();
+    }
+    function setBusy(busy) {
+        for (const id of ['generate-outline', 'submit-answers', 'use-defaults', 'regenerate-outline']) {
+            el(id).disabled = busy;
+        }
+    }
+    async function generate(useDefaults = false) {
+        captureBrief();
+        if (!state.brief.premise.trim() && !state.brief.learning_objectives.trim()) {
+            el('status').textContent = 'Enter a premise or at least one learning objective.';
+            return;
+        }
+        setBusy(true);
+        el('status').textContent = 'Generating a structured outline...';
+        const payload = {
+            ...state.brief,
+            clarification_answers: state.clarification_answers,
+            clarification_round: state.questions.length ? 1 : 0,
+            use_sensible_defaults: useDefaults,
+        };
+        try {
+            const response = await fetch(API_URL, {
+                method: 'POST', headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify(payload),
+            });
+            const result = await response.json().catch(() => ({}));
+            if (!response.ok) throw new Error(result.message || `Outline generation failed (HTTP ${response.status}).`);
+            if (result.status === 'needs_clarification') {
+                state.questions = result.questions;
+                state.clarification_answers = [];
+                state.outline = null;
+                state.approved = false;
+                el('status').textContent = 'Answer the focused questions or use sensible defaults.';
+            } else if (result.status === 'outline_ready') {
+                state.questions = [];
+                state.clarification_answers = [];
+                state.outline = result.outline;
+                state.approved = false;
+                el('status').textContent = 'Outline generated. Review it before approval.';
+            } else {
+                throw new Error('The server returned an unexpected outline result.');
+            }
+            save();
+            renderQuestions();
+            renderOutline();
+        } catch (error) {
+            console.error(error);
+            el('status').textContent = error.message;
+        } finally {
+            setBusy(false);
+        }
+    }
+
+    for (const id of fieldIds) el(id).addEventListener('input', captureBrief);
+    el('generate-outline').addEventListener('click', () => generate(false));
+    el('regenerate-outline').addEventListener('click', () => {
+        state.questions = []; state.clarification_answers = []; generate(false);
+    });
+    el('use-defaults').addEventListener('click', () => generate(true));
+    el('submit-answers').addEventListener('click', () => {
+        state.clarification_answers = [...answerInputs.entries()].map(([question_id, input]) => ({question_id, answer: input.value.trim()}));
+        if (state.clarification_answers.some(answer => !answer.answer)) {
+            el('status').textContent = 'Answer every clarification question or use sensible defaults.';
+            return;
+        }
+        generate(false);
+    });
+    el('approve-outline').addEventListener('click', () => {
+        if (!state.outline) return;
+        state.approved = true;
+        save();
+        renderOutline();
+        el('status').textContent = 'Outline approved and saved in this browser. MC-6c will turn it into a complete draft.';
+    });
+    el('reset-creator').addEventListener('click', () => {
+        if (!confirm('Clear this browser-local authoring draft?')) return;
+        localStorage.removeItem(STORAGE_KEY);
+        state = emptyState();
+        render();
+        el('status').textContent = 'The browser-local authoring draft was cleared.';
+    });
+
+    try {
+        const stored = JSON.parse(localStorage.getItem(STORAGE_KEY));
+        const validBrief = stored?.brief
+            && typeof stored.brief.target_locale === 'string'
+            && typeof stored.brief.authoring_locale === 'string'
+            && typeof stored.brief.complexity === 'string';
+        const validOutline = stored?.outline == null || (
+            typeof stored.outline.title === 'string'
+            && typeof stored.outline.summary === 'string'
+            && typeof stored.outline.complexity === 'string'
+            && Array.isArray(stored.outline.objectives)
+            && Array.isArray(stored.outline.personas)
+            && Array.isArray(stored.outline.scenes)
+            && Array.isArray(stored.outline.assumptions)
+        );
+        if (!validBrief || !Array.isArray(stored.questions) || !validOutline) {
+            if (stored !== null) throw new Error('Invalid browser-local project');
+        } else {
+            const defaults = emptyState();
+            state = {
+                ...defaults,
+                ...stored,
+                brief: {...defaults.brief, ...stored.brief},
+            };
+        }
+    } catch (_error) {
+        localStorage.removeItem(STORAGE_KEY);
+    }
+    render();
+})();
+</script>
+</body>
+</html>

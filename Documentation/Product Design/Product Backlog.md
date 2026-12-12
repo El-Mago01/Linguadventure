@@ -143,7 +143,7 @@ renumbered.
 | MC-3 | Locale-aware persistence and clean reset | Recreate the development database with adventure/persona families, localized variants, versions, source relationships, and lifecycle status. No legacy data migration is required. | 🟢 Complete |
 | MC-4 | Locale-aware administration and learner selection | Filter administration by locale, expose only same-locale personas to an adventure, enforce the rule server-side, and route learners to suitable content. | 🟢 Complete |
 | MC-5 | Optional v2 import/export and static reseeding | If operational scale requires it, import locale bundles atomically, map portable references to SQL IDs, export portable bundles, and reseed an environment. This is optional infrastructure rather than a prerequisite for AI authoring. | ⏸ Optional / deferred |
-| MC-6 | AI adventure creator | Generate structured adventure/persona drafts from locale, intrinsic adventure complexity, learning objectives, scenario, duration, and safety constraints. Adapt persona language to the learner separately, and keep proficiency evaluation blind to both learner level and adventure complexity. Validate, preview, and store drafts through the application data managers before publication. | 🟡 MC-6a complete; later increments planned independently of MC-5 |
+| MC-6 | AI adventure creator | Generate structured adventure/persona drafts from locale, intrinsic adventure complexity, learning objectives, scenario, duration, and safety constraints. Adapt persona language to the learner separately, and keep proficiency evaluation blind to both learner level and adventure complexity. Validate, preview, and store drafts through the application data managers before publication. | 🟡 MC-6a and MC-6b complete; later increments planned independently of MC-5 |
 | MC-7 | AI converter/localizer | Create related target-locale variants while preserving family lineage, pedagogical intent, narrative roles, and safety rules. Localization is the default; translation is optional. | ⚪ Planned after MC-6 |
 | MC-8 | Quality and publishing gates | Add linguistic, CEFR, continuity, safety, provenance, native-speaker review, versioning, and controlled publishing checks. | ⚪ Planned alongside MC-6/MC-7 |
 
@@ -215,9 +215,11 @@ MC-6 is split into independently testable increments:
    them consistently in administration and learner views; adapt persona
    language from the learner profile; and keep evaluators blind to both the
    profile level and adventure complexity.
-2. **MC-6b — authoring brief and outline.** Collect the locale, complexity,
+2. **MC-6b — authoring brief and outline (complete).** Collect the locale, complexity,
    objectives, premise, constraints, and duration, then generate a reviewable
-   outline and persona proposal.
+   outline and persona proposal. The dedicated administrator page supports one
+   clarification round, read-only reuse suggestions from the target-locale
+   persona catalog, and browser-local approval without database writes.
 3. **MC-6c — structured draft.** Generate the complete validated adventure and
    persona structures, preview them in the existing editors, and persist them
    as drafts through the application data managers.

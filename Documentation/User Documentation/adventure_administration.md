@@ -1,6 +1,12 @@
 
 ## Administrator workflow
 
+Implementation status: the dedicated **Create with AI** page currently supports
+steps 1–3 through a browser-local, reviewable outline. It may ask one round of
+up to three clarification questions and can suggest existing personas from the
+selected target locale. Approving an outline does not yet write to SQLite;
+complete draft and persona persistence belongs to MC-6c.
+
 ### 1. Start with an authoring brief
 
 The administrator opens “Create adventure with AI” and provides as much or as little information as available:

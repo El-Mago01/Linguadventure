@@ -11,11 +11,19 @@ PATCH	    /api/adventures/<id>	        Update activation status
 DELETE	    /api/adventures/<id>	        Delete adventure
 """
 
-from flask import Blueprint, render_template, request, abort, jsonify
+from flask import Blueprint, current_app, render_template, request, abort, jsonify
+from pydantic import ValidationError
 from src.data_manager import DataManager as dm
 from helper_functions import is_valid_email_address
 from flask_login import current_user
 from src.authorization import admin_required
+from src.adventures.ai_creator import (
+    AdventureOutlineService,
+    AuthoringBrief,
+    AuthoringGenerationError,
+    LangChainAuthoringGateway,
+    authoring_result_payload,
+)
 from src.security_audit import record_admin_action
 admin = Blueprint("admin", __name__)
 
@@ -74,6 +82,67 @@ def add_adventure():
             student = dm.get_student(email)
             return render_template("admin/adventure_editor.html", student=student)
     abort(404, description="Invalid email address") #XXXX FIND THE RIGHT ERROR CODE
+
+
+@admin.route("/admin/adventures/ai/new", methods=["GET"])
+@admin_required(user_getter=lambda: current_user)
+def create_adventure_with_ai():
+    return render_template(
+        "admin/adventure_creator.html",
+        student=current_user,
+    )
+
+
+def _outline_generation_failure_response():
+    record_admin_action(
+        actor_id=current_user.student_id,
+        action="adventure_outline.generate",
+        target="adventure:outline",
+        success=False,
+    )
+    return jsonify({
+        "message": "The AI could not generate a valid outline. Please try again."
+    }), 502
+
+
+@admin.route("/api/adventures/ai/outline", methods=["POST"])
+@admin_required(api=True, user_getter=lambda: current_user)
+def generate_adventure_outline():
+    try:
+        brief = AuthoringBrief.model_validate(request.get_json(silent=True))
+    except ValidationError as exc:
+        reasons = "; ".join(error["msg"] for error in exc.errors())
+        return jsonify({
+            "message": f"Please correct the authoring brief: {reasons}."
+        }), 400
+
+    gateway = current_app.extensions.get("ai_authoring_gateway")
+    if gateway is None:
+        try:
+            gateway = LangChainAuthoringGateway.create(
+                model_name=current_app.config.get(
+                    "AI_AUTHORING_MODEL", "gpt-4.1-mini"
+                ),
+                temperature=current_app.config.get(
+                    "AI_AUTHORING_TEMPERATURE", 0.3
+                ),
+            )
+        except Exception:
+            return _outline_generation_failure_response()
+    service = AdventureOutlineService(gateway)
+    personas = dm.list_personas_for_locale(brief.target_locale)
+    try:
+        result = service.generate(brief, personas)
+    except AuthoringGenerationError:
+        return _outline_generation_failure_response()
+
+    record_admin_action(
+        actor_id=current_user.student_id,
+        action="adventure_outline.generate",
+        target="adventure:outline",
+        success=True,
+    )
+    return jsonify(authoring_result_payload(result, personas)), 200
 
 
 @admin.route("/api/adventures/", methods=["POST"])

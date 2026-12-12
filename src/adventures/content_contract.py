@@ -1,7 +1,7 @@
 """Portable multilingual content contracts for adventures and personas.
 
-These models deliberately have no Flask or database dependencies.  They are the
-boundary shared by future JSON import/export and AI-assisted authoring.
+These historical v2 bundle models deliberately have no Flask or database
+dependencies. Current AI-assisted authoring uses its own runtime contracts.
 """
 
 from enum import StrEnum
