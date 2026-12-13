@@ -109,6 +109,12 @@ When a proposal is rejected, the status message includes a safe reason, such as
 an unchanged section, a changed stable key, or an existing persona-name
 collision.
 
+When the AI proposes an existing name while refining a new persona, it is asked
+once automatically to generate a different name. The administrator does not
+need to supply a replacement name. Older browser-local drafts with more than
+one colliding persona can be repaired one persona at a time; all names are
+checked together before the adventure is saved.
+
 Administrator:
 Scene 2 resolves the problem too quickly. Let the learner discover
 that the cake was delivered to the wrong address.

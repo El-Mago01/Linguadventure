@@ -91,6 +91,15 @@ proposal failures HTTP 502. A 502 response includes a safe `reason` explaining
 whether structured output or deterministic validation rejected the proposal;
 provider internals are never exposed.
 
+For a persona refinement, name validation is scoped to the selected persona so
+an older browser-local collision in another new persona does not prevent an
+incremental repair. If the selected persona's proposed name conflicts with the
+target-locale catalog or another new draft persona, the service automatically
+makes one corrective model call with the rejected name. If that call also
+collides, no proposal is returned and the safe reason attributes the failure to
+the AI rather than asking the administrator to invent a name. Full generation
+and final save continue to validate all new persona names together.
+
 The browser stores the working project under
 `linguadventure_ai_creator_v1`. It clears that local project only after a
 successful save. Duplicate save submission is prevented in the page while the

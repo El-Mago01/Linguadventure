@@ -150,16 +150,18 @@ def full_draft_payload():
 
 class StubGateway:
     def __init__(self, result):
-        self.result = result
+        self.results = result if isinstance(result, list) else [result]
         self.payload = None
+        self.payloads = []
         self.output_schema = None
         self.system_prompt = None
 
     def generate(self, *, payload, output_schema=None, system_prompt=None, **_kwargs):
         self.payload = payload
+        self.payloads.append(payload)
         self.output_schema = output_schema
         self.system_prompt = system_prompt
-        return self.result
+        return self.results.pop(0)
 
 
 def reusable_persona(status="published", target_locale="pt-PT"):
@@ -470,23 +472,104 @@ def test_refinement_service_rejects_proposal_without_changes():
         )
 
 
-def test_persona_refinement_rejects_existing_catalog_name():
+def test_persona_refinement_retries_name_collision_and_returns_unique_name():
+    from src.adventures.ai_creator import (
+        DraftRefinementRequest,
+        DraftRefinementService,
+    )
+
+    colliding = deepcopy(full_draft_payload()["new_personas"][0])
+    colliding.update(first_name="Sofia", last_name="Silva")
+    corrected = deepcopy(colliding)
+    corrected.update(first_name="Ines", last_name="Matos")
+    gateway = StubGateway([
+        refinement_result("persona", colliding),
+        refinement_result("persona", corrected),
+    ])
+
+    result = DraftRefinementService(gateway).refine(
+        DraftRefinementRequest.model_validate(refinement_request_payload({
+            "type": "persona",
+            "key": "delivery-driver",
+        })),
+        [reusable_persona()],
+    )
+
+    assert result.proposed_draft.new_personas[0].first_name == "Ines"
+    assert result.proposed_draft.new_personas[0].last_name == "Matos"
+    assert len(gateway.payloads) == 2
+    assert gateway.payloads[1]["validation_feedback"] == {
+        "code": "persona_name_collision",
+        "rejected_name": "Sofia Silva",
+        "instruction": (
+            "Generate a different full name that is not used by an existing "
+            "or newly generated persona."
+        ),
+    }
+
+
+def test_persona_refinement_reports_ai_failure_after_two_name_collisions():
     from src.adventures.ai_creator import (
         AuthoringGenerationError,
         DraftRefinementRequest,
         DraftRefinementService,
     )
 
-    persona = deepcopy(full_draft_payload()["new_personas"][0])
-    persona.update(first_name="Sofia", last_name="Silva")
+    colliding = deepcopy(full_draft_payload()["new_personas"][0])
+    colliding.update(first_name="Sofia", last_name="Silva")
 
-    with pytest.raises(AuthoringGenerationError, match="persona name already exists"):
-        DraftRefinementService(
-            StubGateway(refinement_result("persona", persona))
-        ).refine(
+    with pytest.raises(
+        AuthoringGenerationError,
+        match="AI proposed an existing persona name twice",
+    ):
+        DraftRefinementService(StubGateway([
+            refinement_result("persona", colliding),
+            refinement_result("persona", colliding),
+        ])).refine(
             DraftRefinementRequest.model_validate(refinement_request_payload({
                 "type": "persona",
                 "key": "delivery-driver",
             })),
             [reusable_persona()],
         )
+
+
+def test_persona_refinement_allows_incremental_repair_of_legacy_collisions():
+    from src.adventures.ai_creator import (
+        DraftRefinementRequest,
+        DraftRefinementService,
+    )
+
+    project = project_payload()
+    project["persona_resolutions"][0] = {
+        "proposal_key": "bakery-owner",
+        "mode": "create",
+    }
+    draft = full_draft_payload()
+    draft["new_personas"].insert(0, {
+        "proposal_key": "bakery-owner",
+        "first_name": "Sofia",
+        "last_name": "Silva",
+        "nationality": "Portuguese",
+        "description": "A helpful bakery owner",
+        "gender": "female",
+        "age": 35,
+        "role": "Bakery owner",
+    })
+    request_payload = refinement_request_payload(
+        {"type": "persona", "key": "delivery-driver"},
+        draft,
+    )
+    request_payload["project"] = project
+    corrected = deepcopy(draft["new_personas"][1])
+    corrected.update(first_name="Teresa", last_name="Nunes")
+    gateway = StubGateway(refinement_result("persona", corrected))
+
+    result = DraftRefinementService(gateway).refine(
+        DraftRefinementRequest.model_validate(request_payload),
+        [reusable_persona()],
+    )
+
+    assert result.proposed_draft.new_personas[0].first_name == "Sofia"
+    assert result.proposed_draft.new_personas[1].first_name == "Teresa"
+    assert len(gateway.payloads) == 1
