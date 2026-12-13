@@ -78,6 +78,36 @@ function fullDraftResult() {
 }
 
 
+function refinableDraftResult() {
+    const draft = fullDraftResult();
+    draft.new_personas = [{
+        proposal_key: 'bakery-owner', first_name: 'Sofia', last_name: 'Silva',
+        nationality: 'Portuguese', description: 'A practical bakery owner',
+        gender: 'female', age: 35, role: 'Bakery owner',
+    }];
+    return draft;
+}
+
+
+function storedCreatorState(draft = refinableDraftResult()) {
+    return JSON.stringify({
+        brief: {
+            target_locale: 'pt-PT', authoring_locale: 'en-GB', complexity: 'moderate',
+            premise: 'A bakery loses a cake order.', learning_objectives: '', setting: '',
+            tone: '', language_focus: '', persona_requirements: '', required_events: '',
+            prohibited_content: '', ending_preference: '', approximate_minutes: null,
+            preferred_scene_count: null,
+        },
+        questions: [], clarification_answers: [], outline: outlineResult().outline,
+        approved: true,
+        persona_resolutions: [{proposal_key: 'bakery-owner', mode: 'create'}],
+        full_draft: draft,
+        active_refinement: null,
+        refinement_proposal: null,
+    });
+}
+
+
 function makeElement(id, handlers) {
     const classes = new Set(['hidden']);
     const children = [];
@@ -99,7 +129,7 @@ function makeElement(id, handlers) {
             contains(name) { return classes.has(name); },
         },
         addEventListener(type, handler) {
-            handlers.set(`${id}:${type}`, handler);
+            handlers.set(`${this.id}:${type}`, handler);
         },
         append(...nodes) { children.push(...nodes); },
         replaceChildren(...nodes) {
@@ -425,4 +455,117 @@ test('legacy browser-local persona suggestions are migrated out of the outline',
         role: 'Bakery owner',
         status: 'published',
     }]);
+});
+
+
+test('complete preview offers adventure, scene, and new-persona refinement', async () => {
+    const page = await loadCreator({responses: [], stored: storedCreatorState()});
+
+    assert.equal(typeof page.handlers.get('refine-adventure:click'), 'function');
+    assert.equal(typeof page.handlers.get('refine-scene-bakery-counter:click'), 'function');
+    assert.equal(typeof page.handlers.get('refine-persona-bakery-owner:click'), 'function');
+});
+
+
+test('scene feedback produces a reviewed proposal that can be applied', async () => {
+    const proposedDraft = refinableDraftResult();
+    proposedDraft.scenes[0].goal = 'Find the receipt and verify the collection date.';
+    const proposal = {
+        summary: 'The scene goal now makes the investigation more explicit.',
+        changes: [{
+            path: 'scenes.bakery-counter.goal',
+            before: 'Find the receipt.',
+            after: 'Find the receipt and verify the collection date.',
+        }],
+        proposed_draft: proposedDraft,
+    };
+    const page = await loadCreator({
+        responses: [response(200, proposal)],
+        stored: storedCreatorState(),
+    });
+
+    await page.handlers.get('refine-scene-bakery-counter:click')();
+    assert.equal(page.elements.get('refinement-panel').classList.contains('hidden'), false);
+    assert.match(page.elements.get('refinement-scope-label').textContent, /At the counter/);
+    page.elements.get('refinement-feedback').value = (
+        'Make the learner verify the collection date before continuing.'
+    );
+    await page.handlers.get('request-refinement:click')();
+
+    const request = page.requests[0];
+    assert.equal(request.url, '/api/adventures/ai/draft/refine');
+    const payload = JSON.parse(request.options.body);
+    assert.deepEqual(payload.scope, {type: 'scene', key: 'bakery-counter'});
+    assert.equal(
+        payload.feedback,
+        'Make the learner verify the collection date before continuing.',
+    );
+    assert.equal(page.elements.get('refinement-proposal-panel').classList.contains('hidden'), false);
+    assert.match(page.elements.get('refinement-proposal-summary').textContent, /more explicit/);
+    assert.match(page.elements.get('refinement-changes').children[0].textContent, /Find the receipt\./);
+    assert.match(page.elements.get('refinement-changes').children[0].textContent, /verify the collection date/);
+    assert.equal(page.elements.get('save-draft').disabled, true);
+
+    await page.handlers.get('apply-refinement:click')();
+
+    const applied = JSON.parse(page.writes.at(-1)[1]);
+    assert.equal(
+        applied.full_draft.scenes[0].goal,
+        'Find the receipt and verify the collection date.',
+    );
+    assert.equal(applied.active_refinement, null);
+    assert.equal(applied.refinement_proposal, null);
+    assert.equal(page.elements.get('save-draft').disabled, false);
+});
+
+
+test('pending proposal survives reload and discard leaves the draft unchanged', async () => {
+    const originalDraft = refinableDraftResult();
+    const proposedDraft = refinableDraftResult();
+    proposedDraft.adventure.description = 'A more detailed investigation.';
+    const stored = JSON.parse(storedCreatorState(originalDraft));
+    stored.active_refinement = {
+        scope: {type: 'adventure'},
+        label: 'Adventure overview',
+        feedback: 'Explain the investigation more clearly.',
+    };
+    stored.refinement_proposal = {
+        summary: 'The overview is more explicit.',
+        changes: [{
+            path: 'adventure.description',
+            before: 'Trace a missing order.',
+            after: 'A more detailed investigation.',
+        }],
+        proposed_draft: proposedDraft,
+    };
+    const page = await loadCreator({responses: [], stored: JSON.stringify(stored)});
+
+    assert.equal(page.elements.get('refinement-proposal-panel').classList.contains('hidden'), false);
+    assert.equal(page.elements.get('save-draft').disabled, true);
+    await page.handlers.get('discard-refinement:click')();
+
+    const discarded = JSON.parse(page.writes.at(-1)[1]);
+    assert.equal(discarded.full_draft.adventure.description, 'Trace a missing order.');
+    assert.equal(discarded.active_refinement, null);
+    assert.equal(discarded.refinement_proposal, null);
+    assert.equal(page.elements.get('save-draft').disabled, false);
+});
+
+
+test('failed refinement retains the feedback and original draft', async () => {
+    const page = await loadCreator({
+        responses: [response(502, {message: 'Refinement failed.'})],
+        stored: storedCreatorState(),
+    });
+    await page.handlers.get('refine-adventure:click')();
+    page.elements.get('refinement-feedback').value = 'Make the overview warmer.';
+
+    await page.handlers.get('request-refinement:click')();
+
+    const retained = JSON.parse(page.writes.at(-1)[1]);
+    assert.equal(retained.active_refinement.feedback, 'Make the overview warmer.');
+    assert.equal(retained.full_draft.adventure.description, 'Trace a missing order.');
+    assert.equal(retained.refinement_proposal, null);
+    assert.match(page.elements.get('status').textContent, /Refinement failed/);
+    assert.equal(page.elements.get('request-refinement').disabled, false);
 });

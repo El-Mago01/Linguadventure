@@ -254,3 +254,156 @@ def test_full_draft_generation_rejects_stale_reused_persona(status, target_local
             FullDraftProject.model_validate(project_payload()),
             [reusable_persona(status=status, target_locale=target_locale)],
         )
+
+
+def refinement_request_payload(scope=None, draft=None):
+    return {
+        "project": project_payload(),
+        "draft": draft or full_draft_payload(),
+        "scope": scope or {"type": "adventure"},
+        "feedback": "Make this section clearer and less rushed.",
+    }
+
+
+def refinement_result(draft):
+    return {
+        "summary": "The selected section is clearer and better paced.",
+        "draft": draft,
+    }
+
+
+@pytest.mark.parametrize(
+    "scope",
+    [
+        {"type": "scene"},
+        {"type": "adventure", "key": "not-allowed"},
+        {"type": "scene", "key": "unknown-scene"},
+        {"type": "persona", "key": "bakery-owner"},
+    ],
+)
+def test_refinement_request_rejects_invalid_scope_target(scope):
+    from src.adventures.ai_creator import DraftRefinementRequest
+
+    with pytest.raises(ValidationError):
+        DraftRefinementRequest.model_validate(refinement_request_payload(scope))
+
+
+@pytest.mark.parametrize(
+    ("scope", "mutation", "expected_path"),
+    [
+        (
+            {"type": "adventure"},
+            lambda draft: draft["adventure"].update(
+                description="A clearer search for the cake order."
+            ),
+            "adventure.description",
+        ),
+        (
+            {"type": "scene", "key": "delivery-van"},
+            lambda draft: draft["scenes"][1].update(
+                goal="Confirm the address and agree on a careful recovery plan."
+            ),
+            "scenes.delivery-van.goal",
+        ),
+        (
+            {"type": "persona", "key": "delivery-driver"},
+            lambda draft: draft["new_personas"][0].update(
+                description="A calm, methodical, and helpful delivery driver"
+            ),
+            "new_personas.delivery-driver.description",
+        ),
+    ],
+)
+def test_refinement_service_returns_server_computed_scoped_change(
+    scope,
+    mutation,
+    expected_path,
+):
+    from src.adventures.ai_creator import (
+        DraftRefinementRequest,
+        DraftRefinementService,
+    )
+
+    proposed = deepcopy(full_draft_payload())
+    mutation(proposed)
+    gateway = StubGateway(refinement_result(proposed))
+
+    result = DraftRefinementService(gateway).refine(
+        DraftRefinementRequest.model_validate(refinement_request_payload(scope)),
+        [reusable_persona()],
+    )
+
+    assert result.summary == "The selected section is clearer and better paced."
+    assert len(result.changes) == 1
+    assert result.changes[0].path == expected_path
+    assert result.changes[0].before != result.changes[0].after
+    assert gateway.payload["scope"] == scope
+    assert gateway.payload["feedback"] == (
+        "Make this section clearer and less rushed."
+    )
+    assert "current_level" not in str(gateway.payload)
+    assert "CEFR" not in str(gateway.payload)
+
+
+@pytest.mark.parametrize(
+    ("scope", "mutation", "message"),
+    [
+        (
+            {"type": "adventure"},
+            lambda draft: draft["scenes"][0].update(goal="An unrelated change"),
+            "selected adventure",
+        ),
+        (
+            {"type": "scene", "key": "delivery-van"},
+            lambda draft: draft["scenes"][0].update(goal="Wrong scene changed"),
+            "selected scene",
+        ),
+        (
+            {"type": "scene", "key": "delivery-van"},
+            lambda draft: draft["scenes"][1].update(persona_key="bakery-owner"),
+            "persona",
+        ),
+        (
+            {"type": "persona", "key": "delivery-driver"},
+            lambda draft: draft["adventure"].update(title="Unrelated title"),
+            "selected persona",
+        ),
+    ],
+)
+def test_refinement_service_rejects_changes_outside_scope(
+    scope,
+    mutation,
+    message,
+):
+    from src.adventures.ai_creator import (
+        AuthoringGenerationError,
+        DraftRefinementRequest,
+        DraftRefinementService,
+    )
+
+    proposed = deepcopy(full_draft_payload())
+    mutation(proposed)
+
+    with pytest.raises(AuthoringGenerationError, match=message):
+        DraftRefinementService(StubGateway(refinement_result(proposed))).refine(
+            DraftRefinementRequest.model_validate(
+                refinement_request_payload(scope)
+            ),
+            [reusable_persona()],
+        )
+
+
+def test_refinement_service_rejects_proposal_without_changes():
+    from src.adventures.ai_creator import (
+        AuthoringGenerationError,
+        DraftRefinementRequest,
+        DraftRefinementService,
+    )
+
+    with pytest.raises(AuthoringGenerationError, match="did not change"):
+        DraftRefinementService(
+            StubGateway(refinement_result(full_draft_payload()))
+        ).refine(
+            DraftRefinementRequest.model_validate(refinement_request_payload()),
+            [reusable_persona()],
+        )

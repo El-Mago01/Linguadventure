@@ -263,6 +263,14 @@ generated content remain browser-local until the administrator accepts the
 read-only final preview. Saving creates the adventure, scenes, and any new draft
 personas atomically; reused personas are revalidated and never modified.
 
+MC-6d begins with controlled browser-local refinement of the final preview. An
+administrator can provide feedback for the adventure overview, one scene, or
+one newly generated persona. The model returns a complete proposed draft, but
+the server verifies that only the selected section changed and computes the
+before/after field list itself. The proposal must be applied or discarded as a
+whole. Reused personas remain immutable, and no refinement is written to the
+database before the ordinary draft save.
+
 Language adaptation and proficiency evaluation are separate concerns. During
 play, the persona may use the learner's current CEFR profile level to choose
 appropriate vocabulary, grammar, and sentence length, and should adapt further

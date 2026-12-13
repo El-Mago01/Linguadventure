@@ -225,9 +225,11 @@ MC-6 is split into independently testable increments:
    the complete validated adventure, and show a read-only final preview on the
    dedicated creator page. One save transaction creates the adventure, its
    scenes, and any new draft personas before redirecting to the normal editor.
-4. **MC-6d — controlled refinement and readiness.** Add scoped change
-   proposals, authoring revisions, deterministic readiness checks, provenance,
-   and the transition from draft to review.
+4. **MC-6d — controlled refinement and readiness (in progress).** Section-level
+   refinement is implemented for the adventure overview, one scene, or one new
+   persona at a time. The administrator reviews a validated before/after
+   proposal and applies or discards it. Authoring revisions, undo, deterministic
+   readiness checks, provenance, and the transition from draft to review remain.
 
 Adventure complexity compares adventures with each other. It describes the
 story and task structure—such as the number of dependencies, ambiguity,

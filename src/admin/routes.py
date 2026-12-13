@@ -24,6 +24,8 @@ from src.adventures.ai_creator import (
     AuthoringConflictError,
     AuthoringBrief,
     AuthoringGenerationError,
+    DraftRefinementRequest,
+    DraftRefinementService,
     FullAdventureDraft,
     FullDraftProject,
     FullDraftService,
@@ -262,6 +264,96 @@ def generate_full_adventure_draft():
         success=True,
     )
     return jsonify(draft.model_dump(mode="json")), 200
+
+
+@admin.route("/api/adventures/ai/draft/refine", methods=["POST"])
+@admin_required(api=True, user_getter=lambda: current_user)
+def refine_full_adventure_draft():
+    try:
+        refinement_request = DraftRefinementRequest.model_validate(
+            request.get_json(silent=True)
+        )
+    except ValidationError as exc:
+        return _validation_failure_response(exc, context="draft_refinement")
+
+    scope = refinement_request.scope
+    try:
+        FullDraftService.validate_draft(
+            refinement_request.project,
+            refinement_request.draft,
+        )
+    except AuthoringGenerationError as exc:
+        logger.warning(
+            "AI refinement rejected invalid current draft actor_id=%s scope=%s key=%s error_type=%s",
+            current_user.student_id,
+            scope.type,
+            scope.key or "",
+            type(exc).__name__,
+        )
+        return jsonify({
+            "message": "The current draft is invalid. Regenerate it before requesting refinement."
+        }), 400
+
+    try:
+        gateway = _authoring_gateway()
+        personas = dm.list_personas_for_locale(
+            refinement_request.project.brief.target_locale
+        )
+        proposal = DraftRefinementService(gateway).refine(
+            refinement_request,
+            personas,
+        )
+    except AuthoringConflictError as exc:
+        logger.warning(
+            "AI adventure refinement conflict actor_id=%s scope=%s key=%s",
+            current_user.student_id,
+            scope.type,
+            scope.key or "",
+        )
+        return jsonify({"message": str(exc)}), 409
+    except AuthoringGenerationError:
+        logger.exception(
+            "AI adventure refinement failed actor_id=%s scope=%s key=%s",
+            current_user.student_id,
+            scope.type,
+            scope.key or "",
+        )
+        record_admin_action(
+            actor_id=current_user.student_id,
+            action="adventure_draft.refine",
+            target=f"adventure:draft:{scope.type}:{scope.key or 'overview'}",
+            success=False,
+        )
+        return jsonify({
+            "message": "The AI could not produce a valid refinement. Please try again."
+        }), 502
+    except Exception as exc:
+        logger.error(
+            "AI adventure refinement gateway failed actor_id=%s scope=%s key=%s error_type=%s",
+            current_user.student_id,
+            scope.type,
+            scope.key or "",
+            type(exc).__name__,
+        )
+        return jsonify({
+            "message": "The AI could not produce a valid refinement. Please try again."
+        }), 502
+
+    changed_paths = [change.path for change in proposal.changes]
+    logger.info(
+        "AI adventure refinement proposed actor_id=%s scope=%s key=%s changed_paths=%s",
+        current_user.student_id,
+        scope.type,
+        scope.key or "",
+        changed_paths,
+    )
+    record_admin_action(
+        actor_id=current_user.student_id,
+        action="adventure_draft.refine",
+        target=f"adventure:draft:{scope.type}:{scope.key or 'overview'}",
+        success=True,
+    )
+    return jsonify(proposal.model_dump(mode="json")), 200
 
 
 @admin.route("/api/adventures/ai/draft/save", methods=["POST"])

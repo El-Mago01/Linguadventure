@@ -58,9 +58,36 @@ the adventure ID, created and reused persona mappings, and the normal editor
 redirect URL. A stale selection returns HTTP 409; a storage failure returns HTTP
 500 after rolling the whole transaction back.
 
+## `POST /api/adventures/ai/draft/refine`
+
+The request contains the approved `project`, current `draft`, a required
+feedback string of at most 2,000 characters, and one scope:
+
+- `{"type": "adventure"}` for the overview;
+- `{"type": "scene", "key": "<scene_key>"}` for one scene; or
+- `{"type": "persona", "key": "<proposal_key>"}` for one newly generated
+  persona.
+
+The current draft is validated before any model call. The model receives the
+complete project and draft for context, but no learner profile or proficiency
+level. Reused persona records may be supplied as trusted context and cannot be
+changed.
+
+The response contains a short `summary`, a server-computed `changes` list with
+field path, before value, and after value, and the complete `proposed_draft`.
+The server rejects proposals that make no change, alter complexity or stable
+identities, change an unrelated section, or otherwise violate the full-draft
+contract. Refinement performs no database writes. Invalid requests return HTTP
+400, stale reused personas HTTP 409, and provider or invalid proposal failures
+HTTP 502.
+
 The browser stores the working project under
 `linguadventure_ai_creator_v1`. It clears that local project only after a
 successful save. Duplicate save submission is prevented in the page while the
 request is active; MC-6c does not add a persistent idempotency record.
 Older browser-local projects that contain nested `reuse_candidates` display
 metadata are migrated automatically when the creator page is reloaded.
+Active feedback and a pending proposal are also browser-local. While a proposal
+is pending, save, regeneration, navigation, and additional refinement are
+disabled. The proposal is applied or discarded as a whole; this increment has
+no undo or authoring revision history.

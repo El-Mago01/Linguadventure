@@ -659,6 +659,108 @@ def generated_full_draft():
     }
 
 
+def refinement_api_payload(persona_id, *, scope=None):
+    return {
+        "project": full_project_payload(persona_id),
+        "draft": generated_full_draft(),
+        "scope": scope or {"type": "adventure"},
+        "feedback": "Make the overview clearer and less rushed.",
+    }
+
+
+def test_refinement_api_returns_proposal_without_writing(creator_api):
+    from src.models import Adventure, Persona, db
+
+    app, ids = creator_api
+    proposed = deepcopy(generated_full_draft())
+    proposed["adventure"]["description"] = (
+        "Trace a missing order through two clear, connected clues."
+    )
+    gateway = StubGateway({
+        "summary": "The overview now explains the investigation more clearly.",
+        "draft": proposed,
+    })
+    app.extensions["ai_authoring_gateway"] = gateway
+
+    with app.test_client() as client:
+        log_in(client, ids["admin"])
+        response = client.post(
+            "/api/adventures/ai/draft/refine",
+            json=refinement_api_payload(ids["persona"]),
+        )
+
+    assert response.status_code == 200
+    assert response.get_json()["changes"] == [{
+        "path": "adventure.description",
+        "before": "Trace a misplaced cake order.",
+        "after": "Trace a missing order through two clear, connected clues.",
+    }]
+    assert response.get_json()["proposed_draft"]["adventure"]["description"] == (
+        "Trace a missing order through two clear, connected clues."
+    )
+    with app.app_context():
+        assert db.session.query(Adventure).count() == 0
+        assert db.session.query(Persona).count() == 1
+
+
+def test_refinement_api_reports_invalid_scope(creator_api):
+    app, ids = creator_api
+
+    with app.test_client() as client:
+        log_in(client, ids["admin"])
+        response = client.post(
+            "/api/adventures/ai/draft/refine",
+            json=refinement_api_payload(
+                ids["persona"],
+                scope={"type": "scene", "key": "unknown-scene"},
+            ),
+        )
+
+    assert response.status_code == 400
+    assert "selected scene does not exist" in response.get_json()["message"]
+    assert response.get_json()["errors"][0]["path"] == "request"
+
+
+def test_refinement_api_rejects_invalid_current_draft_before_model_call(
+    creator_api,
+):
+    app, ids = creator_api
+    gateway = StubGateway({})
+    app.extensions["ai_authoring_gateway"] = gateway
+    payload = refinement_api_payload(ids["persona"])
+    payload["draft"]["adventure"]["complexity"] = "complex"
+
+    with app.test_client() as client:
+        log_in(client, ids["admin"])
+        response = client.post("/api/adventures/ai/draft/refine", json=payload)
+
+    assert response.status_code == 400
+    assert "current draft is invalid" in response.get_json()["message"]
+    assert gateway.payload == {}
+
+
+def test_refinement_api_hides_invalid_model_proposal(creator_api):
+    app, ids = creator_api
+    proposed = deepcopy(generated_full_draft())
+    proposed["scenes"][0]["goal"] = "An out-of-scope change"
+    app.extensions["ai_authoring_gateway"] = StubGateway({
+        "summary": "Changed the wrong section.",
+        "draft": proposed,
+    })
+
+    with app.test_client() as client:
+        log_in(client, ids["admin"])
+        response = client.post(
+            "/api/adventures/ai/draft/refine",
+            json=refinement_api_payload(ids["persona"]),
+        )
+
+    assert response.status_code == 502
+    assert response.get_json() == {
+        "message": "The AI could not produce a valid refinement. Please try again."
+    }
+
+
 def test_full_draft_api_generates_preview_without_writing(creator_api):
     from src.models import Adventure, Persona, db
 
@@ -770,7 +872,7 @@ def test_full_draft_save_rechecks_reused_persona_before_writing(creator_api):
         assert db.session.query(Persona).count() == 1
 
 
-@pytest.mark.parametrize("endpoint", ["draft", "draft/save"])
+@pytest.mark.parametrize("endpoint", ["draft", "draft/save", "draft/refine"])
 def test_full_draft_apis_are_admin_only(creator_api, endpoint):
     app, ids = creator_api
     with app.test_client() as client:

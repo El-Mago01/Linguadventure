@@ -100,9 +100,10 @@ administrator can return to persona choices, regenerate the full draft, or save
 it. Save is the first database write. After it succeeds, the normal Adventure
 Editor opens for manual changes.
 
-Controlled conversational refinement is planned for MC-6d:
-
-A conversational refinement panel can sit beside it:
+The final preview supports controlled section-level refinement. Choose **Refine
+this** on the adventure overview, one scene, or one newly generated persona,
+then describe what should improve. Existing reused personas cannot be edited;
+refine the relevant scene to adjust how they behave in the adventure.
 
 Administrator:
 Scene 2 resolves the problem too quickly. Let the learner discover
@@ -113,11 +114,14 @@ I propose changing:
 • Scene 2 goal
 • Scene 2 required facts
 • Scene 2 exit condition
-• Scene 3 introduction
 
-[Review changes] [Apply all] [Apply selected] [Discard]
+[Review changes] [Apply proposal] [Discard proposal]
 
-The AI should never silently replace the draft. Every refinement should produce a visible change proposal.
+The AI never silently replaces the draft. The page shows each changed field
+with its before and after values. Apply accepts the complete scoped proposal;
+Discard keeps the current draft. Feedback and pending proposals remain in this
+browser across a reload. Undo, selective field application, and revision
+history are intentionally deferred.
 
 ### Troubleshooting AI creation
 
@@ -133,15 +137,11 @@ terminal's working directory. Deployments can override it with
 root. Authoring validation logs contain field paths and error types but not the
 brief, generated content, persona descriptions, or credentials.
 
-Useful refinement scopes would be:
+Implemented refinement scopes are:
 
-- Entire adventure.
+- Adventure overview.
 - Selected scene.
-- Selected persona.
-- Learning objectives only.
-- Adventure complexity only.
-- Story continuity only.
-- Images only.
+- Selected newly generated persona.
 
 ### 6. Keep an authoring revision history
 
