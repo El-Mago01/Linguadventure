@@ -63,6 +63,27 @@ the adventure ID, created and reused persona mappings, and the normal editor
 redirect URL. A stale selection returns HTTP 409; a storage failure returns HTTP
 500 after rolling the whole transaction back.
 
+## `POST /api/adventures/ai/outline/refine`
+
+The request contains the current approved `project`, full `draft`, and a
+required structural feedback string of at most 2,000 characters. The model may
+add, remove, reorder, or revise outline scenes and persona proposals, including
+their assignments, but must preserve the brief's intrinsic complexity. It
+receives trusted target-locale persona context but no learner profile or CEFR
+level.
+
+The response contains a short `summary`, server-computed `changes`, the complete
+`proposed_outline`, and trusted `persona_reuse_suggestions`. The server validates
+outline references, persona usage, reuse IDs, complexity, and that at least one
+change exists. The endpoint performs no database writes. Invalid requests
+return HTTP 400, stale reused personas HTTP 409, and provider or invalid
+proposal failures HTTP 502 with a safe `reason`.
+
+Discarding a browser-local structural proposal leaves the current project
+untouched. Applying replaces the outline, clears outline approval, every
+persona resolution, the full draft, and all refinement state, then returns the
+administrator to Step 3.
+
 ## `POST /api/adventures/ai/draft/refine`
 
 The request contains the approved `project`, current `draft`, a required

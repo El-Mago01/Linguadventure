@@ -227,9 +227,12 @@ MC-6 is split into independently testable increments:
    scenes, and any new draft personas before redirecting to the normal editor.
 4. **MC-6d — controlled refinement and readiness (in progress).** Section-level
    refinement is implemented for the adventure overview, one scene, or one new
-   persona at a time. The administrator reviews a validated before/after
-   proposal and applies or discards it. Authoring revisions, undo, deterministic
-   readiness checks, provenance, and the transition from draft to review remain.
+   persona at a time. Structural refinement can also add, remove, reorder, or
+   reassign scenes and persona proposals, deliberately clearing downstream
+   persona choices and draft content when applied. The administrator reviews a
+   validated before/after proposal and applies or discards it. Authoring
+   revisions, undo, deterministic readiness checks, provenance, and the
+   transition from draft to review remain.
 
 Adventure complexity compares adventures with each other. It describes the
 story and task structure—such as the number of dependencies, ambiguity,

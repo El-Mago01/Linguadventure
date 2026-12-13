@@ -133,10 +133,32 @@
                         <button id="discard-refinement" type="button" class="rounded-xl border border-white/15 px-4 py-2.5 font-semibold">Discard proposal</button>
                     </div>
                 </section>
+                <section id="structure-revision-panel" class="mt-5 hidden rounded-xl border border-violet-300/30 bg-violet-300/5 p-4">
+                    <p class="text-xs font-semibold uppercase tracking-widest text-violet-300">Revise adventure structure</p>
+                    <p class="mt-2 text-sm text-slate-300">Use this when scenes or personas must be added, removed, reordered, or reassigned.</p>
+                    <label class="mt-4 grid gap-2 text-sm">What should change structurally?
+                        <textarea id="structure-revision-feedback" rows="4" maxlength="2000" class="rounded-xl border border-white/15 bg-slate-950 px-3 py-2.5" placeholder="For example: Visit four different banks and use a distinct employee at each bank."></textarea>
+                    </label>
+                    <div class="mt-4 flex flex-wrap gap-3">
+                        <button id="request-structure-revision" type="button" class="rounded-xl bg-violet-300 px-4 py-2.5 font-bold text-slate-950">Prepare structural proposal</button>
+                        <button id="cancel-structure-revision" type="button" class="rounded-xl border border-white/15 px-4 py-2.5 font-semibold">Cancel</button>
+                    </div>
+                </section>
+                <section id="structure-revision-proposal-panel" class="mt-5 hidden rounded-xl border border-violet-300/30 bg-violet-300/5 p-4">
+                    <p class="text-xs font-semibold uppercase tracking-widest text-violet-300">Review structural proposal</p>
+                    <p class="mt-2 text-sm text-amber-200">Applying this proposal clears all persona choices and the generated full draft.</p>
+                    <p id="structure-revision-summary" class="mt-2 text-slate-200"></p>
+                    <div id="structure-revision-changes" class="mt-4 grid gap-3"></div>
+                    <div class="mt-4 flex flex-wrap gap-3">
+                        <button id="apply-structure-revision" type="button" class="rounded-xl bg-violet-300 px-4 py-2.5 font-bold text-slate-950">Apply and return to outline</button>
+                        <button id="discard-structure-revision" type="button" class="rounded-xl border border-white/15 px-4 py-2.5 font-semibold">Discard proposal</button>
+                    </div>
+                </section>
                 <div class="mt-6 flex flex-wrap gap-3">
                     <button id="save-draft" type="button" class="rounded-xl bg-teal-400 px-4 py-2.5 font-bold text-slate-950">Save draft</button>
                     <button id="regenerate-draft" type="button" class="rounded-xl border border-white/15 px-4 py-2.5 font-semibold">Regenerate full draft</button>
                     <button id="back-to-personas" type="button" class="rounded-xl border border-white/15 px-4 py-2.5 font-semibold">Back to persona choices</button>
+                    <button id="revise-structure" type="button" class="rounded-xl border border-violet-300/40 px-4 py-2.5 font-semibold text-violet-200">Revise structure</button>
                 </div>
             </section>
             <p id="status" class="min-h-6 text-sm text-slate-300" role="status" aria-live="polite"></p>
@@ -150,6 +172,7 @@
     const OUTLINE_API_URL = '/api/adventures/ai/outline';
     const DRAFT_API_URL = '/api/adventures/ai/draft';
     const REFINE_API_URL = '/api/adventures/ai/draft/refine';
+    const STRUCTURE_REVISION_API_URL = '/api/adventures/ai/outline/refine';
     const SAVE_API_URL = '/api/adventures/ai/draft/save';
     const fieldIds = [
         'target_locale', 'authoring_locale', 'complexity', 'premise',
@@ -169,10 +192,12 @@
         questions: [], clarification_answers: [], outline: null, approved: false,
         persona_reuse_suggestions: {}, persona_resolutions: [], full_draft: null,
         active_refinement: null, refinement_proposal: null,
+        active_structure_revision: null, structure_revision_proposal: null,
     });
     let state = emptyState();
     let personaCatalog = [];
     let refinementBusy = false;
+    let structureRevisionBusy = false;
     const answerInputs = new Map();
 
     function save() {
@@ -199,6 +224,8 @@
             state.full_draft = null;
             state.active_refinement = null;
             state.refinement_proposal = null;
+            state.active_structure_revision = null;
+            state.structure_revision_proposal = null;
         }
         save();
     }
@@ -369,12 +396,22 @@
         button.type = 'button';
         button.className = 'justify-self-start rounded-lg border border-sky-300/30 px-3 py-2 text-sm font-semibold text-sky-200';
         button.textContent = 'Refine this';
-        button.disabled = refinementBusy || Boolean(state.refinement_proposal);
+        button.disabled = refinementBusy
+            || structureRevisionBusy
+            || Boolean(state.refinement_proposal)
+            || Boolean(state.active_structure_revision)
+            || Boolean(state.structure_revision_proposal);
         button.addEventListener('click', () => beginRefinement(scope, label));
         return button;
     }
     function beginRefinement(scope, label) {
-        if (refinementBusy || state.refinement_proposal) return;
+        if (
+            refinementBusy
+            || structureRevisionBusy
+            || state.refinement_proposal
+            || state.active_structure_revision
+            || state.structure_revision_proposal
+        ) return;
         state.active_refinement = {scope, label, feedback: ''};
         save();
         renderRefinement();
@@ -382,12 +419,17 @@
         el('refinement-panel').scrollIntoView({behavior: 'smooth', block: 'start'});
     }
     function setRefinementControls() {
-        const locked = refinementBusy || Boolean(state.refinement_proposal);
-        for (const id of ['save-draft', 'regenerate-draft', 'back-to-personas']) {
+        const locked = refinementBusy
+            || structureRevisionBusy
+            || Boolean(state.refinement_proposal)
+            || Boolean(state.structure_revision_proposal);
+        for (const id of ['save-draft', 'regenerate-draft', 'back-to-personas', 'revise-structure']) {
             el(id).disabled = locked;
         }
-        el('request-refinement').disabled = refinementBusy;
-        el('cancel-refinement').disabled = refinementBusy;
+        el('request-refinement').disabled = refinementBusy || structureRevisionBusy;
+        el('cancel-refinement').disabled = refinementBusy || structureRevisionBusy;
+        el('request-structure-revision').disabled = structureRevisionBusy || refinementBusy;
+        el('cancel-structure-revision').disabled = structureRevisionBusy || refinementBusy;
     }
     function renderRefinement() {
         const active = state.active_refinement;
@@ -411,6 +453,43 @@
         }
         setRefinementControls();
     }
+    function beginStructureRevision() {
+        if (
+            refinementBusy
+            || structureRevisionBusy
+            || state.active_refinement
+            || state.refinement_proposal
+            || state.structure_revision_proposal
+        ) return;
+        state.active_structure_revision = {feedback: ''};
+        save();
+        renderStructureRevision();
+        el('status').textContent = 'Describe how the scenes or personas should change.';
+        el('structure-revision-panel').scrollIntoView({behavior: 'smooth', block: 'start'});
+    }
+    function renderStructureRevision() {
+        const active = state.active_structure_revision;
+        const proposal = state.structure_revision_proposal;
+        el('structure-revision-panel').classList.toggle(
+            'hidden', !active || Boolean(proposal)
+        );
+        el('structure-revision-proposal-panel').classList.toggle('hidden', !proposal);
+        if (active) {
+            el('structure-revision-feedback').value = active.feedback ?? '';
+        }
+        if (proposal) {
+            el('structure-revision-summary').textContent = proposal.summary;
+            el('structure-revision-changes').replaceChildren(...proposal.changes.map(change =>
+                textNode(
+                    `${change.path} Before: ${change.before ?? ''} After: ${change.after ?? ''}`,
+                    'rounded-lg bg-slate-950 p-3 text-sm text-slate-300'
+                )
+            ));
+        } else {
+            el('structure-revision-changes').replaceChildren();
+        }
+        setRefinementControls();
+    }
     function render() {
         renderBrief();
         renderQuestions();
@@ -418,6 +497,7 @@
         renderPersonaResolutions();
         renderFullDraft();
         renderRefinement();
+        renderStructureRevision();
     }
     function setBusy(busy) {
         for (const id of ['generate-outline', 'submit-answers', 'use-defaults', 'regenerate-outline', 'generate-draft', 'regenerate-draft']) {
@@ -455,6 +535,8 @@
                 state.full_draft = null;
                 state.active_refinement = null;
                 state.refinement_proposal = null;
+                state.active_structure_revision = null;
+                state.structure_revision_proposal = null;
                 el('status').textContent = 'Answer the focused questions or use sensible defaults.';
             } else if (result.status === 'outline_ready') {
                 state.questions = [];
@@ -466,6 +548,8 @@
                 state.full_draft = null;
                 state.active_refinement = null;
                 state.refinement_proposal = null;
+                state.active_structure_revision = null;
+                state.structure_revision_proposal = null;
                 el('status').textContent = 'Outline generated. Review it before approval.';
             } else {
                 throw new Error('The server returned an unexpected outline result.');
@@ -523,6 +607,8 @@
             state.full_draft = result;
             state.active_refinement = null;
             state.refinement_proposal = null;
+            state.active_structure_revision = null;
+            state.structure_revision_proposal = null;
             save();
             renderPersonaResolutions();
             renderFullDraft();
@@ -536,7 +622,13 @@
     }
 
     async function saveFullDraft() {
-        if (!state.full_draft || refinementBusy || state.refinement_proposal) return;
+        if (
+            !state.full_draft
+            || refinementBusy
+            || structureRevisionBusy
+            || state.refinement_proposal
+            || state.structure_revision_proposal
+        ) return;
         el('save-draft').disabled = true;
         el('status').textContent = 'Saving the adventure and new personas...';
         try {
@@ -556,7 +648,13 @@
     }
 
     async function requestRefinement() {
-        if (!state.full_draft || !state.active_refinement || state.refinement_proposal) return;
+        if (
+            !state.full_draft
+            || !state.active_refinement
+            || state.refinement_proposal
+            || structureRevisionBusy
+            || state.structure_revision_proposal
+        ) return;
         const feedback = el('refinement-feedback').value.trim();
         if (!feedback) {
             el('status').textContent = 'Describe what the AI should improve.';
@@ -605,6 +703,65 @@
         renderRefinement();
     }
 
+    async function requestStructureRevision() {
+        if (
+            !state.full_draft
+            || !state.active_structure_revision
+            || state.structure_revision_proposal
+            || refinementBusy
+            || state.refinement_proposal
+        ) return;
+        const feedback = el('structure-revision-feedback').value.trim();
+        if (!feedback) {
+            el('status').textContent = 'Describe how the structure should change.';
+            return;
+        }
+        state.active_structure_revision.feedback = feedback;
+        save();
+        structureRevisionBusy = true;
+        renderFullDraft();
+        renderStructureRevision();
+        el('status').textContent = 'Preparing a structural change proposal...';
+        try {
+            const response = await fetch(STRUCTURE_REVISION_API_URL, {
+                method: 'POST', headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({
+                    project: projectPayload(),
+                    draft: state.full_draft,
+                    feedback,
+                }),
+            });
+            const result = await response.json().catch(() => ({}));
+            if (!response.ok) {
+                const detail = result.reason ? ` ${result.reason}` : '';
+                throw new Error(
+                    (result.message || `Structural revision failed (HTTP ${response.status}).`) + detail
+                );
+            }
+            state.structure_revision_proposal = result;
+            save();
+            el('status').textContent = 'Review the structural changes before applying them.';
+            el('structure-revision-proposal-panel').scrollIntoView({
+                behavior: 'smooth', block: 'start'
+            });
+        } catch (error) {
+            console.error(error);
+            el('status').textContent = error.message;
+        } finally {
+            structureRevisionBusy = false;
+            renderFullDraft();
+            renderStructureRevision();
+        }
+    }
+
+    function clearStructureRevision() {
+        state.active_structure_revision = null;
+        state.structure_revision_proposal = null;
+        save();
+        renderFullDraft();
+        renderStructureRevision();
+    }
+
     for (const id of fieldIds) el(id).addEventListener('input', captureBrief);
     el('generate-outline').addEventListener('click', () => generate(false));
     el('regenerate-outline').addEventListener('click', () => {
@@ -643,6 +800,8 @@
         state.full_draft = null;
         state.active_refinement = null;
         state.refinement_proposal = null;
+        state.active_structure_revision = null;
+        state.structure_revision_proposal = null;
         save();
         try {
             if (!personaCatalog.length) await loadPersonaCatalog();
@@ -673,6 +832,37 @@
         renderFullDraft();
         renderRefinement();
         el('status').textContent = 'The proposed changes were applied to this browser-local draft.';
+    });
+    el('revise-structure').addEventListener('click', beginStructureRevision);
+    el('structure-revision-feedback').addEventListener('input', () => {
+        if (!state.active_structure_revision) return;
+        state.active_structure_revision.feedback = el('structure-revision-feedback').value;
+        save();
+    });
+    el('request-structure-revision').addEventListener('click', requestStructureRevision);
+    el('cancel-structure-revision').addEventListener('click', clearStructureRevision);
+    el('discard-structure-revision').addEventListener('click', () => {
+        clearStructureRevision();
+        el('status').textContent = 'The structural proposal was discarded.';
+    });
+    el('apply-structure-revision').addEventListener('click', () => {
+        const proposal = state.structure_revision_proposal;
+        if (!proposal) return;
+        state.outline = proposal.proposed_outline;
+        state.persona_reuse_suggestions = proposal.persona_reuse_suggestions ?? {};
+        state.approved = false;
+        state.questions = [];
+        state.clarification_answers = [];
+        state.persona_resolutions = [];
+        state.full_draft = null;
+        state.active_refinement = null;
+        state.refinement_proposal = null;
+        state.active_structure_revision = null;
+        state.structure_revision_proposal = null;
+        save();
+        render();
+        el('status').textContent = 'Structural proposal applied. Review and approve the revised outline.';
+        el('outline-panel').scrollIntoView({behavior: 'smooth', block: 'start'});
     });
     el('save-draft').addEventListener('click', saveFullDraft);
     el('reset-creator').addEventListener('click', () => {
@@ -728,7 +918,26 @@
             && Array.isArray(stored.refinement_proposal.changes)
             && typeof stored.refinement_proposal.proposed_draft?.adventure?.title === 'string'
         );
-        if (!validBrief || !Array.isArray(stored.questions) || !validOutline || !validResolutions || !validFullDraft || !validRefinement || !validProposal) {
+        const validStructureRevision = stored?.active_structure_revision == null || (
+            typeof stored.active_structure_revision.feedback === 'string'
+        );
+        const validStructureProposal = stored?.structure_revision_proposal == null || (
+            typeof stored.structure_revision_proposal.summary === 'string'
+            && Array.isArray(stored.structure_revision_proposal.changes)
+            && typeof stored.structure_revision_proposal.proposed_outline?.title === 'string'
+            && typeof stored.structure_revision_proposal.persona_reuse_suggestions === 'object'
+        );
+        if (
+            !validBrief
+            || !Array.isArray(stored.questions)
+            || !validOutline
+            || !validResolutions
+            || !validFullDraft
+            || !validRefinement
+            || !validProposal
+            || !validStructureRevision
+            || !validStructureProposal
+        ) {
             if (stored !== null) throw new Error('Invalid browser-local project');
         } else {
             const defaults = emptyState();

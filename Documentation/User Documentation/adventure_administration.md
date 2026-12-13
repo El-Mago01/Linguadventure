@@ -115,6 +115,13 @@ need to supply a replacement name. Older browser-local drafts with more than
 one colliding persona can be repaired one persona at a time; all names are
 checked together before the adventure is saved.
 
+Use **Revise structure** when feedback requires different numbers or ordering of
+scenes or personas—for example, four separate bank employees at four banks.
+Discard keeps the current draft. Apply replaces the outline, clears every
+reuse-or-create persona choice and the generated full draft, and returns to
+Step 3. Approve the revised outline and make all persona choices again before
+generating the new full draft.
+
 Administrator:
 Scene 2 resolves the problem too quickly. Let the learner discover
 that the cake was delivered to the wrong address.

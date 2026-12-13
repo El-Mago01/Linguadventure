@@ -668,6 +668,37 @@ def refinement_api_payload(persona_id, *, scope=None):
     }
 
 
+def outline_revision_api_payload(persona_id):
+    project = full_project_payload(persona_id)
+    project["outline"]["personas"][0]["reuse_candidate_ids"] = [persona_id]
+    return {
+        "project": project,
+        "draft": generated_full_draft(),
+        "feedback": "Use a separate employee for every bank visit.",
+    }
+
+
+def structurally_revised_outline(persona_id):
+    outline = deepcopy(outline_revision_api_payload(persona_id)["project"]["outline"])
+    outline["personas"].append({
+        "proposal_key": "second-bank-employee",
+        "name_or_role": "Second bank employee",
+        "narrative_role": "Handles the enquiry at the second bank",
+        "description": "A distinct employee who works only at the second bank",
+        "reuse_candidate_ids": [],
+    })
+    outline["scenes"].append({
+        "scene_key": "second-bank-visit",
+        "title": "At the second bank",
+        "story_purpose": "Compare a second account record",
+        "learning_purpose": "Explain the problem to a new employee",
+        "goal": "Obtain the second bank's account information",
+        "persona_keys": ["second-bank-employee"],
+        "transition": "The two records can now be compared",
+    })
+    return outline
+
+
 def test_refinement_api_returns_proposal_without_writing(creator_api):
     from src.models import Adventure, Persona, db
 
@@ -757,6 +788,63 @@ def test_refinement_api_hides_invalid_model_proposal(creator_api):
     assert response.get_json() == {
         "message": "The AI could not produce a valid refinement.",
         "reason": "The AI response did not contain a valid revised adventure section",
+    }
+
+
+def test_outline_revision_api_returns_proposal_without_writing(creator_api):
+    from src.models import Adventure, Persona, db
+
+    app, ids = creator_api
+    app.extensions["ai_authoring_gateway"] = StubGateway({
+        "summary": "A second bank now has its own employee.",
+        "outline": structurally_revised_outline(ids["persona"]),
+    })
+
+    with app.test_client() as client:
+        log_in(client, ids["admin"])
+        response = client.post(
+            "/api/adventures/ai/outline/refine",
+            json=outline_revision_api_payload(ids["persona"]),
+        )
+
+    assert response.status_code == 200
+    result = response.get_json()
+    assert result["proposed_outline"]["scenes"][-1]["scene_key"] == (
+        "second-bank-visit"
+    )
+    assert any(
+        change["path"] == "personas.second-bank-employee"
+        for change in result["changes"]
+    )
+    assert result["persona_reuse_suggestions"]["bakery-owner"] == [{
+        "persona_id": ids["persona"],
+        "display_name": "Sofia Silva",
+        "role": "Bakery owner",
+        "status": "published",
+    }]
+    with app.app_context():
+        assert db.session.query(Adventure).count() == 0
+        assert db.session.query(Persona).count() == 1
+
+
+def test_outline_revision_api_returns_safe_invalid_proposal_reason(creator_api):
+    app, ids = creator_api
+    app.extensions["ai_authoring_gateway"] = StubGateway({
+        "summary": "Nothing changed.",
+        "outline": outline_revision_api_payload(ids["persona"])["project"]["outline"],
+    })
+
+    with app.test_client() as client:
+        log_in(client, ids["admin"])
+        response = client.post(
+            "/api/adventures/ai/outline/refine",
+            json=outline_revision_api_payload(ids["persona"]),
+        )
+
+    assert response.status_code == 502
+    assert response.get_json() == {
+        "message": "The AI could not produce a valid structural revision.",
+        "reason": "The structural refinement did not change the outline",
     }
 
 
@@ -898,7 +986,10 @@ def test_full_draft_save_rechecks_reused_persona_before_writing(creator_api):
         assert db.session.query(Persona).count() == 1
 
 
-@pytest.mark.parametrize("endpoint", ["draft", "draft/save", "draft/refine"])
+@pytest.mark.parametrize(
+    "endpoint",
+    ["draft", "draft/save", "draft/refine", "outline/refine"],
+)
 def test_full_draft_apis_are_admin_only(creator_api, endpoint):
     app, ids = creator_api
     with app.test_client() as client:

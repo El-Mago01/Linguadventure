@@ -89,6 +89,37 @@ function refinableDraftResult() {
 }
 
 
+function structureRevisionProposal() {
+    const proposedOutline = JSON.parse(JSON.stringify(outlineResult().outline));
+    proposedOutline.personas.push({
+        proposal_key: 'second-bank-employee',
+        name_or_role: 'Second bank employee',
+        narrative_role: 'Handles the enquiry at the second bank',
+        description: 'Works only at the second bank',
+        reuse_candidate_ids: [],
+    });
+    proposedOutline.scenes.push({
+        scene_key: 'second-bank-visit',
+        title: 'At the second bank',
+        story_purpose: 'Compare a second account record',
+        learning_purpose: 'Explain the problem to a new employee',
+        goal: 'Obtain the second bank account information',
+        persona_keys: ['second-bank-employee'],
+        transition: 'The records can now be compared',
+    });
+    return {
+        summary: 'The second bank now has a distinct employee and scene.',
+        changes: [{
+            path: 'personas.second-bank-employee',
+            before: null,
+            after: 'Second bank employee',
+        }],
+        proposed_outline: proposedOutline,
+        persona_reuse_suggestions: {},
+    };
+}
+
+
 function storedCreatorState(draft = refinableDraftResult()) {
     return JSON.stringify({
         brief: {
@@ -576,4 +607,77 @@ test('failed refinement retains the feedback and original draft', async () => {
     assert.match(page.elements.get('status').textContent, /could not produce/);
     assert.match(page.elements.get('status').textContent, /persona name already exists/);
     assert.equal(page.elements.get('request-refinement').disabled, false);
+});
+
+
+test('structural revision proposal applies by returning to unapproved outline', async () => {
+    const proposal = structureRevisionProposal();
+    const page = await loadCreator({
+        responses: [response(200, proposal)],
+        stored: storedCreatorState(),
+    });
+
+    await page.handlers.get('revise-structure:click')();
+    assert.equal(
+        page.elements.get('structure-revision-panel').classList.contains('hidden'),
+        false,
+    );
+    assert.equal(page.scrolls.at(-1).id, 'structure-revision-panel');
+    page.elements.get('structure-revision-feedback').value = (
+        'Use a distinct employee at each bank.'
+    );
+    await page.handlers.get('request-structure-revision:click')();
+
+    const request = page.requests[0];
+    assert.equal(request.url, '/api/adventures/ai/outline/refine');
+    const payload = JSON.parse(request.options.body);
+    assert.equal(payload.feedback, 'Use a distinct employee at each bank.');
+    assert.equal(payload.project.persona_resolutions.length, 1);
+    assert.equal(payload.draft.adventure.title, 'The Missing Cake Order');
+    assert.equal(
+        page.elements.get('structure-revision-proposal-panel')
+            .classList.contains('hidden'),
+        false,
+    );
+    assert.equal(page.elements.get('save-draft').disabled, true);
+
+    await page.handlers.get('apply-structure-revision:click')();
+
+    const applied = JSON.parse(page.writes.at(-1)[1]);
+    assert.equal(applied.outline.scenes.at(-1).scene_key, 'second-bank-visit');
+    assert.equal(applied.approved, false);
+    assert.deepEqual(applied.persona_resolutions, []);
+    assert.deepEqual(applied.persona_reuse_suggestions, {});
+    assert.equal(applied.full_draft, null);
+    assert.equal(applied.active_refinement, null);
+    assert.equal(applied.refinement_proposal, null);
+    assert.equal(applied.active_structure_revision, null);
+    assert.equal(applied.structure_revision_proposal, null);
+    assert.equal(page.scrolls.at(-1).id, 'outline-panel');
+});
+
+
+test('discarding a persisted structural proposal keeps the current draft', async () => {
+    const stored = JSON.parse(storedCreatorState());
+    stored.active_structure_revision = {
+        feedback: 'Use a distinct employee at each bank.',
+    };
+    stored.structure_revision_proposal = structureRevisionProposal();
+    const page = await loadCreator({responses: [], stored: JSON.stringify(stored)});
+
+    assert.equal(
+        page.elements.get('structure-revision-proposal-panel')
+            .classList.contains('hidden'),
+        false,
+    );
+    assert.equal(page.elements.get('save-draft').disabled, true);
+    await page.handlers.get('discard-structure-revision:click')();
+
+    const discarded = JSON.parse(page.writes.at(-1)[1]);
+    assert.equal(discarded.outline.title, 'The Missing Cake Order');
+    assert.equal(discarded.full_draft.adventure.title, 'The Missing Cake Order');
+    assert.equal(discarded.persona_resolutions.length, 1);
+    assert.equal(discarded.active_structure_revision, null);
+    assert.equal(discarded.structure_revision_proposal, null);
+    assert.equal(page.elements.get('save-draft').disabled, false);
 });

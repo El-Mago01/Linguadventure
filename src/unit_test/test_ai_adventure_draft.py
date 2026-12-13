@@ -148,6 +148,45 @@ def full_draft_payload():
     }
 
 
+def four_bank_outline_payload():
+    outline = outline_payload()
+    outline.update(
+        summary="Visit four banks to trace a delayed transfer.",
+        setting="Four different banks in Porto",
+        complexity_rationale=(
+            "Four related enquiries must be compared before choosing a solution."
+        ),
+        personas=[
+            {
+                "proposal_key": f"bank-{number}-employee",
+                "name_or_role": f"Bank {number} employee",
+                "narrative_role": f"Handles the enquiry at bank {number}",
+                "description": f"A distinct employee working only at bank {number}",
+                "reuse_candidate_ids": [],
+            }
+            for number in range(1, 5)
+        ],
+        scenes=[
+            {
+                "scene_key": f"bank-{number}-visit",
+                "title": f"Visit bank {number}",
+                "story_purpose": f"Collect clue {number} about the transfer",
+                "learning_purpose": "Explain a banking problem and ask follow-up questions",
+                "goal": f"Obtain the relevant information from bank {number}",
+                "persona_keys": [f"bank-{number}-employee"],
+                "transition": (
+                    f"The answer points to bank {number + 1}"
+                    if number < 4
+                    else "Compare the four answers"
+                ),
+            }
+            for number in range(1, 5)
+        ],
+        ending="The learner identifies where the transfer was delayed.",
+    )
+    return outline
+
+
 class StubGateway:
     def __init__(self, result):
         self.results = result if isinstance(result, list) else [result]
@@ -573,3 +612,101 @@ def test_persona_refinement_allows_incremental_repair_of_legacy_collisions():
     assert result.proposed_draft.new_personas[0].first_name == "Sofia"
     assert result.proposed_draft.new_personas[1].first_name == "Teresa"
     assert len(gateway.payloads) == 1
+
+
+def test_outline_revision_can_add_four_distinct_bank_employees_and_scenes():
+    from src.adventures.ai_creator import (
+        OutlineRevisionRequest,
+        OutlineRevisionService,
+    )
+
+    gateway = StubGateway({
+        "summary": "Each bank now has its own employee and scene.",
+        "outline": four_bank_outline_payload(),
+    })
+
+    result = OutlineRevisionService(gateway).revise(
+        OutlineRevisionRequest.model_validate({
+            "project": project_payload(),
+            "draft": full_draft_payload(),
+            "feedback": (
+                "Visit four different banks and use a distinct employee at each bank."
+            ),
+        }),
+        [reusable_persona()],
+    )
+
+    assert len(result.proposed_outline.personas) == 4
+    assert len(result.proposed_outline.scenes) == 4
+    assert {scene.persona_keys[0] for scene in result.proposed_outline.scenes} == {
+        "bank-1-employee",
+        "bank-2-employee",
+        "bank-3-employee",
+        "bank-4-employee",
+    }
+    changed_paths = {change.path for change in result.changes}
+    assert "personas.bank-1-employee" in changed_paths
+    assert "scenes.bank-4-visit" in changed_paths
+    assert gateway.payload["feedback"].startswith("Visit four different banks")
+    assert "current_level" not in str(gateway.payload)
+    assert "CEFR" not in str(gateway.payload)
+
+
+@pytest.mark.parametrize(
+    ("mutation", "message"),
+    [
+        (
+            lambda outline: outline.update(complexity="complex"),
+            "complexity",
+        ),
+        (
+            lambda outline: outline["personas"][0].update(
+                reuse_candidate_ids=[999]
+            ),
+            "persona reference",
+        ),
+    ],
+)
+def test_outline_revision_rejects_invalid_structural_proposal(mutation, message):
+    from src.adventures.ai_creator import (
+        AuthoringGenerationError,
+        OutlineRevisionRequest,
+        OutlineRevisionService,
+    )
+
+    proposed = four_bank_outline_payload()
+    mutation(proposed)
+
+    with pytest.raises(AuthoringGenerationError, match=message):
+        OutlineRevisionService(StubGateway({
+            "summary": "A revised structure.",
+            "outline": proposed,
+        })).revise(
+            OutlineRevisionRequest.model_validate({
+                "project": project_payload(),
+                "draft": full_draft_payload(),
+                "feedback": "Use four distinct employees.",
+            }),
+            [reusable_persona()],
+        )
+
+
+def test_outline_revision_rejects_proposal_without_changes():
+    from src.adventures.ai_creator import (
+        AuthoringGenerationError,
+        OutlineRevisionRequest,
+        OutlineRevisionService,
+    )
+
+    with pytest.raises(AuthoringGenerationError, match="did not change"):
+        OutlineRevisionService(StubGateway({
+            "summary": "No structural changes were needed.",
+            "outline": outline_payload(),
+        })).revise(
+            OutlineRevisionRequest.model_validate({
+                "project": project_payload(),
+                "draft": full_draft_payload(),
+                "feedback": "Use four distinct employees.",
+            }),
+            [reusable_persona()],
+        )

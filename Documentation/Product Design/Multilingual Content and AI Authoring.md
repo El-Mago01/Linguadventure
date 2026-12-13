@@ -272,6 +272,12 @@ The proposal must be applied or discarded as a whole. Reused personas remain
 immutable, and no refinement is written to the database before the ordinary
 draft save.
 
+Structural refinement is a separate final-preview operation for changes that
+add, remove, reorder, or reassign scenes and persona proposals. Applying a
+structural proposal invalidates outline approval, clears all persona decisions
+and the full draft, and returns to outline review; discarding preserves the
+current project unchanged.
+
 Language adaptation and proficiency evaluation are separate concerns. During
 play, the persona may use the learner's current CEFR profile level to choose
 appropriate vocabulary, grammar, and sentence length, and should adapt further

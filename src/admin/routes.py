@@ -30,6 +30,9 @@ from src.adventures.ai_creator import (
     FullDraftProject,
     FullDraftService,
     LangChainAuthoringGateway,
+    OutlineReady,
+    OutlineRevisionRequest,
+    OutlineRevisionService,
     authoring_result_payload,
 )
 from src.security_audit import record_admin_action
@@ -152,6 +155,89 @@ def generate_adventure_outline():
         success=True,
     )
     return jsonify(authoring_result_payload(result, personas)), 200
+
+
+@admin.route("/api/adventures/ai/outline/refine", methods=["POST"])
+@admin_required(api=True, user_getter=lambda: current_user)
+def refine_adventure_outline():
+    try:
+        revision_request = OutlineRevisionRequest.model_validate(
+            request.get_json(silent=True)
+        )
+    except ValidationError as exc:
+        return _validation_failure_response(
+            exc,
+            context="outline_refinement",
+        )
+
+    try:
+        FullDraftService.validate_draft(
+            revision_request.project,
+            revision_request.draft,
+        )
+    except AuthoringGenerationError:
+        return jsonify({
+            "message": (
+                "The current draft is invalid. Regenerate it before revising "
+                "the structure."
+            )
+        }), 400
+
+    try:
+        gateway = _authoring_gateway()
+        personas = dm.list_personas_for_locale(
+            revision_request.project.brief.target_locale
+        )
+        proposal = OutlineRevisionService(gateway).revise(
+            revision_request,
+            personas,
+        )
+    except AuthoringConflictError as exc:
+        return jsonify({"message": str(exc)}), 409
+    except AuthoringGenerationError as exc:
+        logger.exception(
+            "AI adventure structural revision failed actor_id=%s",
+            current_user.student_id,
+        )
+        record_admin_action(
+            actor_id=current_user.student_id,
+            action="adventure_outline.refine",
+            target="adventure:outline",
+            success=False,
+        )
+        return jsonify({
+            "message": "The AI could not produce a valid structural revision.",
+            "reason": str(exc),
+        }), 502
+    except Exception as exc:
+        logger.error(
+            "AI adventure structural revision gateway failed actor_id=%s error_type=%s",
+            current_user.student_id,
+            type(exc).__name__,
+        )
+        return jsonify({
+            "message": "The AI could not produce a valid structural revision.",
+            "reason": (
+                "The AI service failed before a structural proposal could be "
+                "validated."
+            ),
+        }), 502
+
+    response = proposal.model_dump(mode="json")
+    enriched = authoring_result_payload(
+        OutlineReady(status="outline_ready", outline=proposal.proposed_outline),
+        personas,
+    )
+    response["persona_reuse_suggestions"] = enriched[
+        "persona_reuse_suggestions"
+    ]
+    record_admin_action(
+        actor_id=current_user.student_id,
+        action="adventure_outline.refine",
+        target="adventure:outline",
+        success=True,
+    )
+    return jsonify(response), 200
 
 
 def _authoring_gateway():
