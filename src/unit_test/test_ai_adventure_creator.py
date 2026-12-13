@@ -678,7 +678,7 @@ def test_refinement_api_returns_proposal_without_writing(creator_api):
     )
     gateway = StubGateway({
         "summary": "The overview now explains the investigation more clearly.",
-        "draft": proposed,
+        "adventure": proposed["adventure"],
     })
     app.extensions["ai_authoring_gateway"] = gateway
 
@@ -741,11 +741,9 @@ def test_refinement_api_rejects_invalid_current_draft_before_model_call(
 
 def test_refinement_api_hides_invalid_model_proposal(creator_api):
     app, ids = creator_api
-    proposed = deepcopy(generated_full_draft())
-    proposed["scenes"][0]["goal"] = "An out-of-scope change"
     app.extensions["ai_authoring_gateway"] = StubGateway({
-        "summary": "Changed the wrong section.",
-        "draft": proposed,
+        "summary": "Returned the wrong section.",
+        "scene": generated_full_draft()["scenes"][0],
     })
 
     with app.test_client() as client:
@@ -757,7 +755,8 @@ def test_refinement_api_hides_invalid_model_proposal(creator_api):
 
     assert response.status_code == 502
     assert response.get_json() == {
-        "message": "The AI could not produce a valid refinement. Please try again."
+        "message": "The AI could not produce a valid refinement.",
+        "reason": "The AI response did not contain a valid revised adventure section",
     }
 
 
@@ -817,6 +816,33 @@ def test_full_draft_save_is_atomic_and_redirects_to_editor(creator_api):
         assert [scene.persona_id for scene in scenes] == [
             ids["persona"], created.persona_id
         ]
+
+
+def test_full_draft_save_rejects_new_persona_name_collision(creator_api):
+    from src.models import Adventure, Persona, db
+
+    app, ids = creator_api
+    draft = generated_full_draft()
+    draft["new_personas"][0].update(
+        first_name="Sofia",
+        last_name="Silva",
+    )
+
+    with app.test_client() as client:
+        log_in(client, ids["admin"])
+        response = client.post(
+            "/api/adventures/ai/draft/save",
+            json={
+                "project": full_project_payload(ids["persona"]),
+                "draft": draft,
+            },
+        )
+
+    assert response.status_code == 400
+    assert "persona name already exists" in response.get_json()["message"]
+    with app.app_context():
+        assert db.session.query(Adventure).count() == 0
+        assert db.session.query(Persona).count() == 1
 
 
 def test_full_draft_save_rolls_back_persona_when_scene_storage_fails(

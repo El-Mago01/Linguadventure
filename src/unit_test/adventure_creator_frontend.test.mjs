@@ -108,7 +108,7 @@ function storedCreatorState(draft = refinableDraftResult()) {
 }
 
 
-function makeElement(id, handlers) {
+function makeElement(id, handlers, scrolls) {
     const classes = new Set(['hidden']);
     const children = [];
     return {
@@ -135,6 +135,7 @@ function makeElement(id, handlers) {
         replaceChildren(...nodes) {
             children.splice(0, children.length, ...nodes);
         },
+        scrollIntoView(options) { scrolls.push({id: this.id, options}); },
         setAttribute() {},
     };
 }
@@ -154,10 +155,11 @@ async function loadCreator({responses, stored = null}) {
     const requests = [];
     const writes = [];
     const navigations = [];
+    const scrolls = [];
     const queue = [...responses];
     const getElement = id => {
         if (!templateIds.has(id)) return null;
-        if (!elements.has(id)) elements.set(id, makeElement(id, handlers));
+        if (!elements.has(id)) elements.set(id, makeElement(id, handlers, scrolls));
         return elements.get(id);
     };
     const localStorage = {
@@ -170,7 +172,7 @@ async function loadCreator({responses, stored = null}) {
         confirm: () => true,
         document: {
             getElementById: getElement,
-            createElement: id => makeElement(id, handlers),
+            createElement: id => makeElement(id, handlers, scrolls),
         },
         fetch: async (url, options) => {
             requests.push({url, options});
@@ -182,7 +184,7 @@ async function loadCreator({responses, stored = null}) {
 
     vm.runInContext(script, context);
     await new Promise(resolve => setImmediate(resolve));
-    return {elements, handlers, requests, writes, navigations};
+    return {elements, handlers, requests, writes, navigations, scrolls};
 }
 
 
@@ -486,6 +488,7 @@ test('scene feedback produces a reviewed proposal that can be applied', async ()
 
     await page.handlers.get('refine-scene-bakery-counter:click')();
     assert.equal(page.elements.get('refinement-panel').classList.contains('hidden'), false);
+    assert.equal(page.scrolls.at(-1).id, 'refinement-panel');
     assert.match(page.elements.get('refinement-scope-label').textContent, /At the counter/);
     page.elements.get('refinement-feedback').value = (
         'Make the learner verify the collection date before continuing.'
@@ -501,6 +504,7 @@ test('scene feedback produces a reviewed proposal that can be applied', async ()
         'Make the learner verify the collection date before continuing.',
     );
     assert.equal(page.elements.get('refinement-proposal-panel').classList.contains('hidden'), false);
+    assert.equal(page.scrolls.at(-1).id, 'refinement-proposal-panel');
     assert.match(page.elements.get('refinement-proposal-summary').textContent, /more explicit/);
     assert.match(page.elements.get('refinement-changes').children[0].textContent, /Find the receipt\./);
     assert.match(page.elements.get('refinement-changes').children[0].textContent, /verify the collection date/);
@@ -554,7 +558,10 @@ test('pending proposal survives reload and discard leaves the draft unchanged', 
 
 test('failed refinement retains the feedback and original draft', async () => {
     const page = await loadCreator({
-        responses: [response(502, {message: 'Refinement failed.'})],
+        responses: [response(502, {
+            message: 'The AI could not produce a valid refinement.',
+            reason: 'The proposed persona name already exists; choose a different name.',
+        })],
         stored: storedCreatorState(),
     });
     await page.handlers.get('refine-adventure:click')();
@@ -566,6 +573,7 @@ test('failed refinement retains the feedback and original draft', async () => {
     assert.equal(retained.active_refinement.feedback, 'Make the overview warmer.');
     assert.equal(retained.full_draft.adventure.description, 'Trace a missing order.');
     assert.equal(retained.refinement_proposal, null);
-    assert.match(page.elements.get('status').textContent, /Refinement failed/);
+    assert.match(page.elements.get('status').textContent, /could not produce/);
+    assert.match(page.elements.get('status').textContent, /persona name already exists/);
     assert.equal(page.elements.get('request-refinement').disabled, false);
 });

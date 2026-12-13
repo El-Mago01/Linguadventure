@@ -21,7 +21,9 @@ Persona proposals may contain validated `reuse_candidate_ids`. The canonical
 outline remains valid input for the full-draft endpoint. Trusted display names,
 roles, and lifecycle states are returned separately in the top-level
 `persona_reuse_suggestions` map, keyed by proposal key. The model cannot
-introduce arbitrary persona IDs.
+introduce arbitrary persona IDs. Reuse suggestions must match the proposed
+narrative role and description; a shared locale, nationality, or similar name
+is not sufficient.
 
 Invalid briefs return HTTP 400. Provider failures, malformed structured output,
 changed complexity, and invalid persona references return a generic HTTP 502
@@ -40,6 +42,8 @@ only the new personas, and the complete ordered scenes. Scene keys and order,
 structural complexity, and persona decisions cannot drift from the approved
 project. Each scene has one primary persona allowed by its outline entry and
 every proposed persona must be used. The endpoint performs no database writes.
+Generated persona full names must be distinct from the target-locale persona
+catalog and from the other new personas.
 
 Invalid projects return HTTP 400, stale persona choices return HTTP 409, and
 provider or structured-output failures return a generic HTTP 502.
@@ -51,7 +55,8 @@ the administrator ID; authoring text is not logged.
 ## `POST /api/adventures/ai/draft/save`
 
 The request contains the project and the previously generated full draft. The
-server revalidates both without calling the model, then rechecks reused personas.
+server revalidates both without calling the model, rechecks reused personas, and
+rejects new-persona name collisions against the current target-locale catalog.
 It stores the new draft personas, draft adventure, and ordered scenes in one
 transaction. Existing personas are never changed. Success returns HTTP 201 with
 the adventure ID, created and reused persona mappings, and the normal editor
@@ -70,16 +75,21 @@ feedback string of at most 2,000 characters, and one scope:
 
 The current draft is validated before any model call. The model receives the
 complete project and draft for context, but no learner profile or proficiency
-level. Reused persona records may be supplied as trusted context and cannot be
-changed.
+level. Reused persona records and the target-locale persona catalog may be
+supplied as trusted context and cannot be changed. The structured model response
+contains only the selected revised adventure, scene, or persona. The server
+merges that section into a copy of the current draft, so the model cannot alter
+content outside the selected scope.
 
 The response contains a short `summary`, a server-computed `changes` list with
 field path, before value, and after value, and the complete `proposed_draft`.
 The server rejects proposals that make no change, alter complexity or stable
-identities, change an unrelated section, or otherwise violate the full-draft
-contract. Refinement performs no database writes. Invalid requests return HTTP
-400, stale reused personas HTTP 409, and provider or invalid proposal failures
-HTTP 502.
+identities, collide with an existing persona name, or otherwise violate the
+full-draft contract. Refinement performs no database writes. Invalid requests
+return HTTP 400, stale reused personas HTTP 409, and provider or invalid
+proposal failures HTTP 502. A 502 response includes a safe `reason` explaining
+whether structured output or deterministic validation rejected the proposal;
+provider internals are never exposed.
 
 The browser stores the working project under
 `linguadventure_ai_creator_v1`. It clears that local project only after a

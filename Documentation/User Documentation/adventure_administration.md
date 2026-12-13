@@ -102,8 +102,12 @@ Editor opens for manual changes.
 
 The final preview supports controlled section-level refinement. Choose **Refine
 this** on the adventure overview, one scene, or one newly generated persona,
-then describe what should improve. Existing reused personas cannot be edited;
-refine the relevant scene to adjust how they behave in the adventure.
+then describe what should improve. The page scrolls to the feedback form and,
+after generation, to the proposed changes. Existing reused personas cannot be
+edited; refine the relevant scene to adjust how they behave in the adventure.
+When a proposal is rejected, the status message includes a safe reason, such as
+an unchanged section, a changed stable key, or an existing persona-name
+collision.
 
 Administrator:
 Scene 2 resolves the problem too quickly. Let the learner discover

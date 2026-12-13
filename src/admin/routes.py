@@ -311,7 +311,7 @@ def refine_full_adventure_draft():
             scope.key or "",
         )
         return jsonify({"message": str(exc)}), 409
-    except AuthoringGenerationError:
+    except AuthoringGenerationError as exc:
         logger.exception(
             "AI adventure refinement failed actor_id=%s scope=%s key=%s",
             current_user.student_id,
@@ -325,7 +325,8 @@ def refine_full_adventure_draft():
             success=False,
         )
         return jsonify({
-            "message": "The AI could not produce a valid refinement. Please try again."
+            "message": "The AI could not produce a valid refinement.",
+            "reason": str(exc),
         }), 502
     except Exception as exc:
         logger.error(
@@ -336,7 +337,8 @@ def refine_full_adventure_draft():
             type(exc).__name__,
         )
         return jsonify({
-            "message": "The AI could not produce a valid refinement. Please try again."
+            "message": "The AI could not produce a valid refinement.",
+            "reason": "The AI service failed before a proposal could be validated.",
         }), 502
 
     changed_paths = [change.path for change in proposal.changes]
@@ -363,7 +365,12 @@ def save_full_adventure_draft():
     try:
         project = FullDraftProject.model_validate(payload.get("project"))
         draft = FullAdventureDraft.model_validate(payload.get("draft"))
-        FullDraftService.validate_draft(project, draft)
+        personas = dm.list_personas_for_locale(project.brief.target_locale)
+        persona_catalog = AdventureOutlineService._catalog(
+            project.brief,
+            personas,
+        )
+        FullDraftService.validate_draft(project, draft, persona_catalog)
     except ValidationError as exc:
         return _validation_failure_response(exc, context="draft_save")
     except AuthoringGenerationError as exc:

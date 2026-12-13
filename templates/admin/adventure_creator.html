@@ -379,6 +379,7 @@
         save();
         renderRefinement();
         el('status').textContent = `Describe how to improve ${label}.`;
+        el('refinement-panel').scrollIntoView({behavior: 'smooth', block: 'start'});
     }
     function setRefinementControls() {
         const locked = refinementBusy || Boolean(state.refinement_proposal);
@@ -578,10 +579,14 @@
                 }),
             });
             const result = await response.json().catch(() => ({}));
-            if (!response.ok) throw new Error(result.message || `Refinement failed (HTTP ${response.status}).`);
+            if (!response.ok) {
+                const detail = result.reason ? ` ${result.reason}` : '';
+                throw new Error((result.message || `Refinement failed (HTTP ${response.status}).`) + detail);
+            }
             state.refinement_proposal = result;
             save();
             el('status').textContent = 'Review the proposed changes before applying them.';
+            el('refinement-proposal-panel').scrollIntoView({behavior: 'smooth', block: 'start'});
         } catch (error) {
             console.error(error);
             el('status').textContent = error.message;

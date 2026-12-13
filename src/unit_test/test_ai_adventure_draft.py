@@ -152,9 +152,13 @@ class StubGateway:
     def __init__(self, result):
         self.result = result
         self.payload = None
+        self.output_schema = None
+        self.system_prompt = None
 
-    def generate(self, *, payload, **_kwargs):
+    def generate(self, *, payload, output_schema=None, system_prompt=None, **_kwargs):
         self.payload = payload
+        self.output_schema = output_schema
+        self.system_prompt = system_prompt
         return self.result
 
 
@@ -201,6 +205,14 @@ def test_full_draft_generation_preserves_outline_and_resolution_boundaries():
         "delivery-driver"
     ]
     assert gateway.payload["reused_personas"][0]["persona_id"] == 7
+    assert gateway.payload["persona_catalog"] == [{
+        "persona_id": 7,
+        "display_name": "Sofia Silva",
+        "role": "Bakery owner",
+        "description": "Helpful bakery owner",
+        "nationality": "Portuguese",
+        "status": "published",
+    }]
     assert "current_level" not in str(gateway.payload)
     assert "CEFR" not in str(gateway.payload)
 
@@ -241,6 +253,26 @@ def test_full_draft_generation_rejects_output_drift(mutation, message):
         )
 
 
+def test_full_draft_generation_rejects_new_persona_name_in_catalog():
+    from src.adventures.ai_creator import (
+        AuthoringGenerationError,
+        FullDraftProject,
+        FullDraftService,
+    )
+
+    draft = deepcopy(full_draft_payload())
+    draft["new_personas"][0].update(
+        first_name="  SOFIA ",
+        last_name="silva",
+    )
+
+    with pytest.raises(AuthoringGenerationError, match="persona name already exists"):
+        FullDraftService(StubGateway(draft)).generate(
+            FullDraftProject.model_validate(project_payload()),
+            [reusable_persona()],
+        )
+
+
 @pytest.mark.parametrize("status,target_locale", [("retired", "pt-PT"), ("published", "it-IT")])
 def test_full_draft_generation_rejects_stale_reused_persona(status, target_locale):
     from src.adventures.ai_creator import (
@@ -265,10 +297,10 @@ def refinement_request_payload(scope=None, draft=None):
     }
 
 
-def refinement_result(draft):
+def refinement_result(field, section):
     return {
         "summary": "The selected section is clearer and better paced.",
-        "draft": draft,
+        field: section,
     }
 
 
@@ -289,25 +321,31 @@ def test_refinement_request_rejects_invalid_scope_target(scope):
 
 
 @pytest.mark.parametrize(
-    ("scope", "mutation", "expected_path"),
+    ("scope", "result_field", "section_key", "mutation", "expected_path"),
     [
         (
             {"type": "adventure"},
-            lambda draft: draft["adventure"].update(
+            "adventure",
+            "adventure",
+            lambda section: section.update(
                 description="A clearer search for the cake order."
             ),
             "adventure.description",
         ),
         (
             {"type": "scene", "key": "delivery-van"},
-            lambda draft: draft["scenes"][1].update(
+            "scene",
+            "scene",
+            lambda section: section.update(
                 goal="Confirm the address and agree on a careful recovery plan."
             ),
             "scenes.delivery-van.goal",
         ),
         (
             {"type": "persona", "key": "delivery-driver"},
-            lambda draft: draft["new_personas"][0].update(
+            "persona",
+            "persona",
+            lambda section: section.update(
                 description="A calm, methodical, and helpful delivery driver"
             ),
             "new_personas.delivery-driver.description",
@@ -316,6 +354,8 @@ def test_refinement_request_rejects_invalid_scope_target(scope):
 )
 def test_refinement_service_returns_server_computed_scoped_change(
     scope,
+    result_field,
+    section_key,
     mutation,
     expected_path,
 ):
@@ -324,9 +364,15 @@ def test_refinement_service_returns_server_computed_scoped_change(
         DraftRefinementService,
     )
 
-    proposed = deepcopy(full_draft_payload())
-    mutation(proposed)
-    gateway = StubGateway(refinement_result(proposed))
+    draft = full_draft_payload()
+    if section_key == "adventure":
+        proposed_section = deepcopy(draft["adventure"])
+    elif section_key == "scene":
+        proposed_section = deepcopy(draft["scenes"][1])
+    else:
+        proposed_section = deepcopy(draft["new_personas"][0])
+    mutation(proposed_section)
+    gateway = StubGateway(refinement_result(result_field, proposed_section))
 
     result = DraftRefinementService(gateway).refine(
         DraftRefinementRequest.model_validate(refinement_request_payload(scope)),
@@ -341,37 +387,48 @@ def test_refinement_service_returns_server_computed_scoped_change(
     assert gateway.payload["feedback"] == (
         "Make this section clearer and less rushed."
     )
+    assert set(gateway.payload["selected_section"]) == set(proposed_section)
     assert "current_level" not in str(gateway.payload)
     assert "CEFR" not in str(gateway.payload)
 
 
 @pytest.mark.parametrize(
-    ("scope", "mutation", "message"),
+    ("scope", "field", "section", "mutation", "message"),
     [
         (
             {"type": "adventure"},
-            lambda draft: draft["scenes"][0].update(goal="An unrelated change"),
-            "selected adventure",
+            "adventure",
+            lambda: deepcopy(full_draft_payload()["adventure"]),
+            lambda section: section.update(complexity="complex"),
+            "complexity",
         ),
         (
             {"type": "scene", "key": "delivery-van"},
-            lambda draft: draft["scenes"][0].update(goal="Wrong scene changed"),
-            "selected scene",
+            "scene",
+            lambda: deepcopy(full_draft_payload()["scenes"][1]),
+            lambda section: section.update(scene_key="different-scene"),
+            "scene key",
         ),
         (
             {"type": "scene", "key": "delivery-van"},
-            lambda draft: draft["scenes"][1].update(persona_key="bakery-owner"),
+            "scene",
+            lambda: deepcopy(full_draft_payload()["scenes"][1]),
+            lambda section: section.update(persona_key="bakery-owner"),
             "persona",
         ),
         (
             {"type": "persona", "key": "delivery-driver"},
-            lambda draft: draft["adventure"].update(title="Unrelated title"),
-            "selected persona",
+            "persona",
+            lambda: deepcopy(full_draft_payload()["new_personas"][0]),
+            lambda section: section.update(proposal_key="different-persona"),
+            "proposal key",
         ),
     ],
 )
-def test_refinement_service_rejects_changes_outside_scope(
+def test_refinement_service_rejects_changed_section_identity(
     scope,
+    field,
+    section,
     mutation,
     message,
 ):
@@ -381,11 +438,13 @@ def test_refinement_service_rejects_changes_outside_scope(
         DraftRefinementService,
     )
 
-    proposed = deepcopy(full_draft_payload())
-    mutation(proposed)
+    proposed_section = section()
+    mutation(proposed_section)
 
     with pytest.raises(AuthoringGenerationError, match=message):
-        DraftRefinementService(StubGateway(refinement_result(proposed))).refine(
+        DraftRefinementService(
+            StubGateway(refinement_result(field, proposed_section))
+        ).refine(
             DraftRefinementRequest.model_validate(
                 refinement_request_payload(scope)
             ),
@@ -402,8 +461,32 @@ def test_refinement_service_rejects_proposal_without_changes():
 
     with pytest.raises(AuthoringGenerationError, match="did not change"):
         DraftRefinementService(
-            StubGateway(refinement_result(full_draft_payload()))
+            StubGateway(refinement_result(
+                "adventure", full_draft_payload()["adventure"]
+            ))
         ).refine(
             DraftRefinementRequest.model_validate(refinement_request_payload()),
+            [reusable_persona()],
+        )
+
+
+def test_persona_refinement_rejects_existing_catalog_name():
+    from src.adventures.ai_creator import (
+        AuthoringGenerationError,
+        DraftRefinementRequest,
+        DraftRefinementService,
+    )
+
+    persona = deepcopy(full_draft_payload()["new_personas"][0])
+    persona.update(first_name="Sofia", last_name="Silva")
+
+    with pytest.raises(AuthoringGenerationError, match="persona name already exists"):
+        DraftRefinementService(
+            StubGateway(refinement_result("persona", persona))
+        ).refine(
+            DraftRefinementRequest.model_validate(refinement_request_payload({
+                "type": "persona",
+                "key": "delivery-driver",
+            })),
             [reusable_persona()],
         )
