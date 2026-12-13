@@ -13,13 +13,6 @@ from src.models import db, Student
 from src.support_functions import normalize_CEFR_level
 
 
-logging.basicConfig(
-    filename="app.log",
-    level=logging.INFO,
-    format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
-    datefmt="%d-%b-%y %H:%M:%S",
-)
-
 class StudentDataManager:
     """
     Data manager class.

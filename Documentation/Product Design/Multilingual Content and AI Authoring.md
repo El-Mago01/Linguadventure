@@ -253,12 +253,15 @@ adventures; it is not a learner-relative challenge rating. The creator returns
 a structured draft that must pass deterministic validation and administrator
 preview before it can be stored through the application data managers.
 
-MC-6b implements the first half of this flow on a dedicated administrator page.
-It generates a validated outline, may ask one round of up to three clarification
+MC-6b and MC-6c implement this flow on a dedicated administrator page. The page
+generates a validated outline, may ask one round of up to three clarification
 questions, and suggests reusable non-retired personas from the target locale.
-Briefs, answers, outlines, and approval state remain browser-local; this phase
-does not create or update adventure or persona records. MC-6c will consume an
-approved outline and persist the full draft and any new personas together.
+After approval, the administrator makes an explicit reuse-or-create decision
+for every persona proposal. The AI then expands the outline into a validated
+full draft with one primary persona per scene. Briefs, answers, decisions, and
+generated content remain browser-local until the administrator accepts the
+read-only final preview. Saving creates the adventure, scenes, and any new draft
+personas atomically; reused personas are revalidated and never modified.
 
 Language adaptation and proficiency evaluation are separate concerns. During
 play, the persona may use the learner's current CEFR profile level to choose

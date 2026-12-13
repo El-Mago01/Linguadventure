@@ -11,6 +11,7 @@ Important clarification. The jargon in this application distinguishes 3 types of
 3. ADMIN: An entity that has a valid profile which has "is_admin" set as True, and logged-on
 """
 import os
+import logging
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -19,6 +20,20 @@ from flask import Flask
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 load_dotenv(dotenv_path=PROJECT_ROOT / ".env", override=False)
+
+configured_log_file = Path(
+    os.getenv("LINGUADVENTURE_LOG_FILE", str(PROJECT_ROOT / "app.log"))
+).expanduser()
+if not configured_log_file.is_absolute():
+    configured_log_file = PROJECT_ROOT / configured_log_file
+configured_log_file.parent.mkdir(parents=True, exist_ok=True)
+LOG_FILE_PATH = configured_log_file.resolve()
+logging.basicConfig(
+    filename=LOG_FILE_PATH,
+    level=logging.INFO,
+    format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
+    datefmt="%d-%b-%y %H:%M:%S",
+)
 
 from src.data_manager import DataManager, db, login_manager
 from src.site_landing.routes import site_landing
@@ -47,6 +62,7 @@ def create_app(database_uri=None, config=None):
             database_uri or "sqlite:///../../data/linguadventure.sqlite"
         ),
         SECRET_KEY=os.getenv("FLASK_SECRET_KEY"),
+        LOG_FILE=str(LOG_FILE_PATH),
         DEBUG=False,
     )
     if config:

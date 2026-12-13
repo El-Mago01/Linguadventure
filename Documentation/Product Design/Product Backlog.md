@@ -220,9 +220,11 @@ MC-6 is split into independently testable increments:
    outline and persona proposal. The dedicated administrator page supports one
    clarification round, read-only reuse suggestions from the target-locale
    persona catalog, and browser-local approval without database writes.
-3. **MC-6c — structured draft.** Generate the complete validated adventure and
-   persona structures, preview them in the existing editors, and persist them
-   as drafts through the application data managers.
+3. **MC-6c — structured draft (complete).** Resolve every proposed persona by
+   explicitly reusing a target-locale persona or creating a new one, generate
+   the complete validated adventure, and show a read-only final preview on the
+   dedicated creator page. One save transaction creates the adventure, its
+   scenes, and any new draft personas before redirecting to the normal editor.
 4. **MC-6d — controlled refinement and readiness.** Add scoped change
    proposals, authoring revisions, deterministic readiness checks, provenance,
    and the transition from draft to review.

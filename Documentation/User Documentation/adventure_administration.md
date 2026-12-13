@@ -1,11 +1,11 @@
 
 ## Administrator workflow
 
-Implementation status: the dedicated **Create with AI** page currently supports
-steps 1–3 through a browser-local, reviewable outline. It may ask one round of
-up to three clarification questions and can suggest existing personas from the
-selected target locale. Approving an outline does not yet write to SQLite;
-complete draft and persona persistence belongs to MC-6c.
+Implementation status: the dedicated **Create with AI** page supports the full
+workflow below. It may ask one round of up to three clarification questions,
+suggests existing personas from the selected target locale, and keeps work in
+the browser until the final save. Saving creates the adventure, scenes, and any
+new personas together as drafts, then opens the normal Adventure Editor.
 
 ### 1. Start with an authoring brief
 
@@ -93,9 +93,14 @@ After outline approval, the AI fills the actual LinguAdventure structure:
 
 The output must pass the existing structured validation before it can enter the editor.
 
-### 5. Review in the existing editor
+### 5. Preview, save, and continue in the existing editor
 
-The generated content should populate the familiar Adventure Editor rather than appearing as a wall of AI text.
+The page first shows the complete generated content as a read-only preview. The
+administrator can return to persona choices, regenerate the full draft, or save
+it. Save is the first database write. After it succeeds, the normal Adventure
+Editor opens for manual changes.
+
+Controlled conversational refinement is planned for MC-6d:
 
 A conversational refinement panel can sit beside it:
 
@@ -113,6 +118,20 @@ I propose changing:
 [Review changes] [Apply all] [Apply selected] [Discard]
 
 The AI should never silently replace the draft. Every refinement should produce a visible change proposal.
+
+### Troubleshooting AI creation
+
+Validation messages identify the affected field, including the persona or scene
+index where applicable. Reloading the creator page preserves and upgrades an
+existing browser-local project; it does not clear the project unless **Start
+over** is confirmed or a save succeeds.
+
+Application diagnostics are written to `app.log` in the repository root when
+the application is launched normally. The location no longer depends on the
+terminal's working directory. Deployments can override it with
+`LINGUADVENTURE_LOG_FILE`; a relative override is resolved from the repository
+root. Authoring validation logs contain field paths and error types but not the
+brief, generated content, persona descriptions, or credentials.
 
 Useful refinement scopes would be:
 

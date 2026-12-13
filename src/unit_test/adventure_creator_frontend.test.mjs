@@ -16,6 +16,14 @@ function response(status, body) {
 function outlineResult() {
     return {
         status: 'outline_ready',
+        persona_reuse_suggestions: {
+            'bakery-owner': [{
+                persona_id: 7,
+                display_name: 'Sofia Silva',
+                role: 'Bakery owner',
+                status: 'published',
+            }],
+        },
         outline: {
             title: 'The Missing Cake Order',
             summary: 'Trace a missing order through Porto.',
@@ -31,12 +39,6 @@ function outlineResult() {
                 narrative_role: 'Helps trace the order',
                 description: 'Helpful and practical',
                 reuse_candidate_ids: [7],
-                reuse_candidates: [{
-                    persona_id: 7,
-                    display_name: 'Sofia Silva',
-                    role: 'Bakery owner',
-                    status: 'published',
-                }],
             }],
             scenes: [{
                 scene_key: 'bakery-counter',
@@ -50,6 +52,28 @@ function outlineResult() {
             ending: 'A replacement is arranged.',
             assumptions: ['The ending should be realistic'],
         },
+    };
+}
+
+
+function fullDraftResult() {
+    return {
+        adventure: {
+            title: 'The Missing Cake Order', complexity: 'moderate', minutes: 20,
+            setting: 'A bakery in Porto', description: 'Trace a missing order.',
+            intro: 'Your order is missing.', objectives: 'Ask about dates',
+            story_outline: 'Inspect the receipt', cliff_hanger: 'A replacement is arranged.',
+        },
+        new_personas: [],
+        scenes: [{
+            scene_key: 'bakery-counter', persona_key: 'bakery-owner',
+            title: 'At the counter', situation: 'The order is missing.',
+            goal: 'Find the receipt.', steps: 'Ask for the date.', location: 'Bakery',
+            intro: 'Approach the counter.', learning_focus: 'Dates', vocabulary: 'data',
+            grammar: 'Questions', must: 'Reveal the receipt.', must_not: 'End early.',
+            exit: 'The receipt is found.', ending: 'A replacement is arranged.',
+        }],
+        assumptions: [],
     };
 }
 
@@ -99,6 +123,7 @@ async function loadCreator({responses, stored = null}) {
     const elements = new Map();
     const requests = [];
     const writes = [];
+    const navigations = [];
     const queue = [...responses];
     const getElement = id => {
         if (!templateIds.has(id)) return null;
@@ -122,11 +147,12 @@ async function loadCreator({responses, stored = null}) {
             return queue.shift();
         },
         localStorage,
+        window: {location: {assign(url) { navigations.push(url); }}},
     });
 
     vm.runInContext(script, context);
     await new Promise(resolve => setImmediate(resolve));
-    return {elements, handlers, requests, writes};
+    return {elements, handlers, requests, writes, navigations};
 }
 
 
@@ -200,7 +226,9 @@ test('creator can answer clarification by requesting sensible defaults', async (
 
 
 test('approving an outline remains browser-local', async () => {
-    const page = await loadCreator({responses: [response(200, outlineResult())]});
+    const page = await loadCreator({responses: [
+        response(200, outlineResult()), response(200, []),
+    ]});
     page.elements.get('target_locale').value = 'pt-PT';
     page.elements.get('authoring_locale').value = 'en-GB';
     page.elements.get('complexity').value = 'moderate';
@@ -212,7 +240,8 @@ test('approving an outline remains browser-local', async () => {
     const latest = JSON.parse(page.writes.at(-1)[1]);
     assert.equal(latest.approved, true);
     assert.match(page.elements.get('status').textContent, /saved in this browser/i);
-    assert.equal(page.requests.length, 1);
+    assert.equal(page.requests.length, 2);
+    assert.equal(page.requests[1].url, '/api/personas?target_locale=pt-PT');
 });
 
 
@@ -256,4 +285,144 @@ test('creator discards an incomplete browser-local outline safely', async () => 
     assert.equal(page.elements.get('target_locale').value, 'pt-PT');
     assert.equal(page.elements.get('outline-panel').classList.contains('hidden'), true);
     assert.deepEqual(page.writes.at(-1), ['linguadventure_ai_creator_v1', null]);
+});
+
+
+test('approved outline requires an explicit reuse-or-create persona decision', async () => {
+    const personas = [{
+        persona_id: 7, first_name: 'Sofia', last_name: 'Silva',
+        role: 'Bakery owner', status: 'published', target_locale: 'pt-PT',
+    }];
+    const page = await loadCreator({
+        responses: [response(200, outlineResult()), response(200, personas)],
+    });
+    page.elements.get('premise').value = 'A bakery loses a cake order.';
+    page.elements.get('target_locale').value = 'pt-PT';
+    page.elements.get('authoring_locale').value = 'en-GB';
+    page.elements.get('complexity').value = 'moderate';
+    await page.handlers.get('generate-outline:click')();
+    await page.handlers.get('approve-outline:click')();
+
+    assert.equal(page.requests[1].url, '/api/personas?target_locale=pt-PT');
+    assert.equal(page.elements.get('persona-resolution-panel').classList.contains('hidden'), false);
+    const select = page.elements.get('persona-resolution-list').children[0].children[1];
+    assert.equal(select.value, '');
+    assert.match(select.children[0].textContent, /Choose reuse or create/i);
+    assert.match(select.children.at(-1).textContent, /Sofia Silva/);
+});
+
+
+test('creator generates a read-only full preview then saves and redirects', async () => {
+    const personas = [{
+        persona_id: 7, first_name: 'Sofia', last_name: 'Silva',
+        role: 'Bakery owner', status: 'published', target_locale: 'pt-PT',
+    }];
+    const page = await loadCreator({responses: [
+        response(200, outlineResult()), response(200, personas),
+        response(200, fullDraftResult()),
+        response(201, {
+            adventure_id: 42, created_personas: {},
+            reused_personas: {'bakery-owner': 7},
+            redirect_url: '/admin/adventures/42/edit',
+        }),
+    ]});
+    page.elements.get('premise').value = 'A bakery loses a cake order.';
+    page.elements.get('target_locale').value = 'pt-PT';
+    page.elements.get('authoring_locale').value = 'en-GB';
+    page.elements.get('complexity').value = 'moderate';
+    await page.handlers.get('generate-outline:click')();
+    await page.handlers.get('approve-outline:click')();
+    const select = page.elements.get('persona-resolution-list').children[0].children[1];
+    select.value = 'reuse:7';
+    await page.handlers.get('select:change')();
+
+    await page.handlers.get('generate-draft:click')();
+    const generation = page.requests[2];
+    assert.equal(generation.url, '/api/adventures/ai/draft');
+    const generationPayload = JSON.parse(generation.options.body);
+    assert.deepEqual(generationPayload.persona_resolutions, [{
+        proposal_key: 'bakery-owner', mode: 'reuse', persona_id: 7,
+    }]);
+    assert.equal(
+        Object.hasOwn(generationPayload.outline.personas[0], 'reuse_candidates'),
+        false,
+    );
+    assert.equal(page.elements.get('full-draft-panel').classList.contains('hidden'), false);
+    assert.match(page.elements.get('full-draft-preview').textContent, /The Missing Cake Order/);
+
+    await page.handlers.get('save-draft:click')();
+    assert.equal(page.requests[3].url, '/api/adventures/ai/draft/save');
+    assert.deepEqual(page.navigations, ['/admin/adventures/42/edit']);
+    assert.deepEqual(page.writes.at(-1), ['linguadventure_ai_creator_v1', null]);
+});
+
+
+test('failed save keeps the preview and enables another save attempt', async () => {
+    const stored = JSON.stringify({
+        brief: {
+            target_locale: 'pt-PT', authoring_locale: 'en-GB', complexity: 'moderate',
+            premise: 'A bakery loses a cake order.', learning_objectives: '', setting: '',
+            tone: '', language_focus: '', persona_requirements: '', required_events: '',
+            prohibited_content: '', ending_preference: '', approximate_minutes: null,
+            preferred_scene_count: null,
+        },
+        questions: [], clarification_answers: [], outline: outlineResult().outline,
+        approved: true,
+        persona_resolutions: [{proposal_key: 'bakery-owner', mode: 'create'}],
+        full_draft: fullDraftResult(),
+    });
+    const page = await loadCreator({
+        stored,
+        responses: [response(500, {message: 'Storage failed.'})],
+    });
+
+    await page.handlers.get('save-draft:click')();
+
+    assert.match(page.elements.get('status').textContent, /Storage failed/);
+    assert.equal(page.elements.get('full-draft-panel').classList.contains('hidden'), false);
+    assert.equal(page.elements.get('save-draft').disabled, false);
+    assert.deepEqual(page.navigations, []);
+});
+
+
+test('legacy browser-local persona suggestions are migrated out of the outline', async () => {
+    const legacyOutline = outlineResult().outline;
+    legacyOutline.personas[0].reuse_candidates = [{
+        persona_id: 7,
+        display_name: 'Sofia Silva',
+        role: 'Bakery owner',
+        status: 'published',
+    }];
+    const stored = JSON.stringify({
+        brief: {
+            target_locale: 'pt-PT', authoring_locale: 'en-GB', complexity: 'moderate',
+            premise: 'A bakery loses a cake order.', learning_objectives: '', setting: '',
+            tone: '', language_focus: '', persona_requirements: '', required_events: '',
+            prohibited_content: '', ending_preference: '', approximate_minutes: null,
+            preferred_scene_count: null,
+        },
+        questions: [], clarification_answers: [], outline: legacyOutline,
+        approved: true,
+        persona_resolutions: [{
+            proposal_key: 'bakery-owner', mode: 'reuse', persona_id: 7,
+        }],
+        full_draft: null,
+    });
+    const page = await loadCreator({
+        stored,
+        responses: [response(200, fullDraftResult())],
+    });
+
+    await page.handlers.get('generate-draft:click')();
+
+    const payload = JSON.parse(page.requests[0].options.body);
+    assert.equal(Object.hasOwn(payload.outline.personas[0], 'reuse_candidates'), false);
+    assert.match(page.elements.get('personas-list').children[0].textContent, /Sofia Silva/);
+    const migratedState = JSON.parse(page.writes[0][1]);
+    assert.deepEqual(migratedState.persona_reuse_suggestions['bakery-owner'], [{
+        persona_id: 7,
+        display_name: 'Sofia Silva',
+        role: 'Bakery owner',
+        status: 'published',
+    }]);
 });

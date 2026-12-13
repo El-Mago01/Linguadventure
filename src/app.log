@@ -375,3 +375,457 @@
 12-Dec-26 14:51:47 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 14:51:47] "GET /admin/adventure_admin/ HTTP/1.1" 200 -
 12-Dec-26 14:51:47 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 14:51:47] "GET /api/content-locales HTTP/1.1" 200 -
 12-Dec-26 14:51:47 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 14:51:47] "GET /api/adventures HTTP/1.1" 200 -
+12-Dec-26 22:08:44 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 22:08:44] "GET /student_home HTTP/1.1" 200 -
+12-Dec-26 22:08:44 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 22:08:44] "GET /api/learning_journey HTTP/1.1" 200 -
+12-Dec-26 22:08:44 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 22:08:44] "GET /api/all_adventures HTTP/1.1" 200 -
+12-Dec-26 22:08:44 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 22:08:44] "GET /api/student_adventures HTTP/1.1" 200 -
+12-Dec-26 22:08:44 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 22:08:44] "[36mGET /static/images/adventures/b709fa4964e3480c92acac28ac3edd43.jpg HTTP/1.1[0m" 304 -
+12-Dec-26 22:08:44 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 22:08:44] "[36mGET /static/images/adventures/70e39f025f834f739b4654a2da015718.jpg HTTP/1.1[0m" 304 -
+12-Dec-26 22:08:53 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 22:08:53] "GET /admin/adventure_admin/ HTTP/1.1" 200 -
+12-Dec-26 22:08:53 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 22:08:53] "GET /api/content-locales HTTP/1.1" 200 -
+12-Dec-26 22:08:53 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 22:08:53] "GET /api/adventures HTTP/1.1" 200 -
+12-Dec-26 22:08:57 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 22:08:57] "GET /admin/adventures/new HTTP/1.1" 200 -
+12-Dec-26 22:08:57 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 22:08:57] "[33mGET /static/images/adventures/c0a2fd769c1842418df660d77650e23d.jpg HTTP/1.1[0m" 404 -
+12-Dec-26 22:08:57 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 22:08:57] "GET /api/personas?target_locale=Portuguese HTTP/1.1" 200 -
+12-Dec-26 22:09:07 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 22:09:07] "GET /admin/adventure_admin/ HTTP/1.1" 200 -
+12-Dec-26 22:09:07 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 22:09:07] "GET /api/content-locales HTTP/1.1" 200 -
+12-Dec-26 22:09:07 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 22:09:07] "GET /api/adventures HTTP/1.1" 200 -
+12-Dec-26 22:10:51 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 22:10:51] "GET /admin/personas/new HTTP/1.1" 200 -
+12-Dec-26 22:10:51 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 22:10:51] "GET /api/content-locales HTTP/1.1" 200 -
+12-Dec-26 22:10:51 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 22:10:51] "GET /api/personas?target_locale=pt-PT HTTP/1.1" 200 -
+12-Dec-26 22:10:51 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 22:10:51] "[36mGET /static/images/personas/f024f1b02cbd4c8eb8a6163d95fe04cc.jpg HTTP/1.1[0m" 304 -
+12-Dec-26 22:10:51 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 22:10:51] "[36mGET /static/images/personas/715bd0ccd0ed418a9529990e6a5a63f8.jpg HTTP/1.1[0m" 304 -
+12-Dec-26 22:10:51 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 22:10:51] "[36mGET /static/images/personas/fcaead6746874545bd0bc202cc11a41c.jpg HTTP/1.1[0m" 304 -
+12-Dec-26 22:10:51 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 22:10:51] "[36mGET /static/images/personas/a72bd071dd2c452d8cb49b67bb145c70.jpg HTTP/1.1[0m" 304 -
+12-Dec-26 22:10:51 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 22:10:51] "[36mGET /static/images/personas/8fded875dd684417b426a77d2cbddc44.jpg HTTP/1.1[0m" 304 -
+12-Dec-26 22:10:51 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 22:10:51] "[36mGET /static/images/personas/973aaf933e764e53920b053083fe17b3.jpg HTTP/1.1[0m" 304 -
+12-Dec-26 22:11:04 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 22:11:04] "GET /admin/adventure_admin/ HTTP/1.1" 200 -
+12-Dec-26 22:11:04 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 22:11:04] "GET /api/content-locales HTTP/1.1" 200 -
+12-Dec-26 22:11:04 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 22:11:04] "GET /api/adventures HTTP/1.1" 200 -
+12-Dec-26 23:49:40 - werkzeug - INFO - [31m[1mWARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.[0m
+ * Running on http://127.0.0.1:5000
+12-Dec-26 23:49:40 - werkzeug - INFO - [33mPress CTRL+C to quit[0m
+12-Dec-26 23:49:41 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 23:49:41] "GET / HTTP/1.1" 200 -
+12-Dec-26 23:49:45 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 23:49:45] "POST /login HTTP/1.1" 200 -
+12-Dec-26 23:49:45 - app - ERROR - Exception on /api/student_adventures [GET]
+Traceback (most recent call last):
+  File "/home/mago/My_Code/AI_Engineering_Project/Linguadventure/.venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1958, in _exec_single_context
+    self.dialect.do_execute(
+  File "/home/mago/My_Code/AI_Engineering_Project/Linguadventure/.venv/lib/python3.12/site-packages/sqlalchemy/engine/default.py", line 1192, in do_execute
+    cursor.execute(statement, parameters)
+sqlite3.OperationalError: no such column: adventure.complexity
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/home/mago/My_Code/AI_Engineering_Project/Linguadventure/.venv/lib/python3.12/site-packages/flask/app.py", line 1511, in wsgi_app
+    response = self.full_dispatch_request()
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/mago/My_Code/AI_Engineering_Project/Linguadventure/.venv/lib/python3.12/site-packages/flask/app.py", line 919, in full_dispatch_request
+    rv = self.handle_user_exception(e)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/mago/My_Code/AI_Engineering_Project/Linguadventure/.venv/lib/python3.12/site-packages/flask/app.py", line 917, in full_dispatch_request
+    rv = self.dispatch_request()
+         ^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/mago/My_Code/AI_Engineering_Project/Linguadventure/.venv/lib/python3.12/site-packages/flask/app.py", line 902, in dispatch_request
+    return self.ensure_sync(self.view_functions[rule.endpoint])(**view_args)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/mago/My_Code/AI_Engineering_Project/Linguadventure/src/authorization.py", line 53, in protected_view
+    return view(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "/home/mago/My_Code/AI_Engineering_Project/Linguadventure/src/play/routes.py", line 216, in all_student_adventures
+    student_adventures = dm.get_all_adventures_for_student(current_user.student_id)
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/mago/My_Code/AI_Engineering_Project/Linguadventure/src/data_manager.py", line 115, in get_all_adventures_for_student
+    return AdventureDataManager.get_all_adventures_for_student(student_id)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/mago/My_Code/AI_Engineering_Project/Linguadventure/src/adventures/data_manager.py", line 640, in get_all_adventures_for_student
+    rows = db.session.execute(stmt).all()
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/mago/My_Code/AI_Engineering_Project/Linguadventure/.venv/lib/python3.12/site-packages/sqlalchemy/orm/scoping.py", line 807, in execute
+    return self._proxied.execute(
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/mago/My_Code/AI_Engineering_Project/Linguadventure/.venv/lib/python3.12/site-packages/sqlalchemy/orm/session.py", line 2473, in execute
+    return self._execute_internal(
+           ^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/mago/My_Code/AI_Engineering_Project/Linguadventure/.venv/lib/python3.12/site-packages/sqlalchemy/orm/session.py", line 2363, in _execute_internal
+    compile_state_cls.orm_execute_statement(
+  File "/home/mago/My_Code/AI_Engineering_Project/Linguadventure/.venv/lib/python3.12/site-packages/sqlalchemy/orm/context.py", line 320, in orm_execute_statement
+    result = conn.execute(
+             ^^^^^^^^^^^^^
+  File "/home/mago/My_Code/AI_Engineering_Project/Linguadventure/.venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1463, in execute
+    return meth(
+           ^^^^^
+  File "/home/mago/My_Code/AI_Engineering_Project/Linguadventure/.venv/lib/python3.12/site-packages/sqlalchemy/sql/elements.py", line 533, in _execute_on_connection
+    return connection._execute_clauseelement(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/mago/My_Code/AI_Engineering_Project/Linguadventure/.venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1683, in _execute_clauseelement
+    ret = self._execute_context(
+          ^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/mago/My_Code/AI_Engineering_Project/Linguadventure/.venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1837, in _execute_context
+    return self._exec_single_context(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/mago/My_Code/AI_Engineering_Project/Linguadventure/.venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1977, in _exec_single_context
+    self._handle_dbapi_exception(
+  File "/home/mago/My_Code/AI_Engineering_Project/Linguadventure/.venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 2347, in _handle_dbapi_exception
+    raise sqlalchemy_exception.with_traceback(exc_info[2]) from e
+  File "/home/mago/My_Code/AI_Engineering_Project/Linguadventure/.venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1958, in _exec_single_context
+    self.dialect.do_execute(
+  File "/home/mago/My_Code/AI_Engineering_Project/Linguadventure/.venv/lib/python3.12/site-packages/sqlalchemy/engine/default.py", line 1192, in do_execute
+    cursor.execute(statement, parameters)
+sqlalchemy.exc.OperationalError: (sqlite3.OperationalError) no such column: adventure.complexity
+[SQL: SELECT adventure.adventure_id, adventure.content_id, adventure.family_id, adventure.source_content_id, adventure.slug, adventure.target_locale, adventure.authoring_locale, adventure.version, adventure.status, adventure.title, adventure.creator, adventure.complexity, adventure.minutes, adventure.current_scene, adventure.setting, adventure.description, adventure.intro, adventure.objectives, adventure.story_outline, adventure.cliff_hanger, adventure.image_url, student_adventure.adventure_id AS adventure_id_1, student_adventure.student_id, student_adventure.current_scene_id, student_adventure.status_code, student_adventure.adventure_achievement, student_adventure."estimated_CEFR_level", student_adventure.strengths, student_adventure.areas_to_improve, student_adventure.practice_tips, student_adventure.missing_to_next_level, student_adventure.status AS status_1, student_adventure.progress_percent, student_adventure.total_scenes, student_adventure.completed_scenes, student_adventure.adventure_completed 
+FROM adventure JOIN student_adventure ON student_adventure.adventure_id = adventure.adventure_id 
+WHERE student_adventure.student_id = ? AND adventure.target_locale = ? ORDER BY adventure.title ASC]
+[parameters: (1, 'pt-PT')]
+(Background on this error at: https://sqlalche.me/e/21/e3q8)
+12-Dec-26 23:49:45 - app - ERROR - Exception on /api/learning_journey [GET]
+Traceback (most recent call last):
+  File "/home/mago/My_Code/AI_Engineering_Project/Linguadventure/.venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1958, in _exec_single_context
+    self.dialect.do_execute(
+  File "/home/mago/My_Code/AI_Engineering_Project/Linguadventure/.venv/lib/python3.12/site-packages/sqlalchemy/engine/default.py", line 1192, in do_execute
+    cursor.execute(statement, parameters)
+sqlite3.OperationalError: no such column: adventure.complexity
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/home/mago/My_Code/AI_Engineering_Project/Linguadventure/.venv/lib/python3.12/site-packages/flask/app.py", line 1511, in wsgi_app
+    response = self.full_dispatch_request()
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/mago/My_Code/AI_Engineering_Project/Linguadventure/.venv/lib/python3.12/site-packages/flask/app.py", line 919, in full_dispatch_request
+    rv = self.handle_user_exception(e)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/mago/My_Code/AI_Engineering_Project/Linguadventure/.venv/lib/python3.12/site-packages/flask/app.py", line 917, in full_dispatch_request
+    rv = self.dispatch_request()
+         ^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/mago/My_Code/AI_Engineering_Project/Linguadventure/.venv/lib/python3.12/site-packages/flask/app.py", line 902, in dispatch_request
+    return self.ensure_sync(self.view_functions[rule.endpoint])(**view_args)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/mago/My_Code/AI_Engineering_Project/Linguadventure/src/authorization.py", line 53, in protected_view
+    return view(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "/home/mago/My_Code/AI_Engineering_Project/Linguadventure/src/play/routes.py", line 836, in learning_journey
+    student_adventures, reason = dm.get_all_student_adventures(student_id=current_user.student_id)
+                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/mago/My_Code/AI_Engineering_Project/Linguadventure/src/data_manager.py", line 111, in get_all_student_adventures
+    return AdventureDataManager.get_all_student_adventures(student_id)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/mago/My_Code/AI_Engineering_Project/Linguadventure/src/adventures/data_manager.py", line 575, in get_all_student_adventures
+    all_adventures = db.session.execute(stmt).all()
+                     ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/mago/My_Code/AI_Engineering_Project/Linguadventure/.venv/lib/python3.12/site-packages/sqlalchemy/orm/scoping.py", line 807, in execute
+    return self._proxied.execute(
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/mago/My_Code/AI_Engineering_Project/Linguadventure/.venv/lib/python3.12/site-packages/sqlalchemy/orm/session.py", line 2473, in execute
+    return self._execute_internal(
+           ^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/mago/My_Code/AI_Engineering_Project/Linguadventure/.venv/lib/python3.12/site-packages/sqlalchemy/orm/session.py", line 2363, in _execute_internal
+    compile_state_cls.orm_execute_statement(
+  File "/home/mago/My_Code/AI_Engineering_Project/Linguadventure/.venv/lib/python3.12/site-packages/sqlalchemy/orm/context.py", line 320, in orm_execute_statement
+    result = conn.execute(
+             ^^^^^^^^^^^^^
+  File "/home/mago/My_Code/AI_Engineering_Project/Linguadventure/.venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1463, in execute
+    return meth(
+           ^^^^^
+  File "/home/mago/My_Code/AI_Engineering_Project/Linguadventure/.venv/lib/python3.12/site-packages/sqlalchemy/sql/elements.py", line 533, in _execute_on_connection
+    return connection._execute_clauseelement(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/mago/My_Code/AI_Engineering_Project/Linguadventure/.venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1683, in _execute_clauseelement
+    ret = self._execute_context(
+          ^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/mago/My_Code/AI_Engineering_Project/Linguadventure/.venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1837, in _execute_context
+    return self._exec_single_context(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/mago/My_Code/AI_Engineering_Project/Linguadventure/.venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1977, in _exec_single_context
+    self._handle_dbapi_exception(
+  File "/home/mago/My_Code/AI_Engineering_Project/Linguadventure/.venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 2347, in _handle_dbapi_exception
+    raise sqlalchemy_exception.with_traceback(exc_info[2]) from e
+  File "/home/mago/My_Code/AI_Engineering_Project/Linguadventure/.venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1958, in _exec_single_context
+    self.dialect.do_execute(
+  File "/home/mago/My_Code/AI_Engineering_Project/Linguadventure/.venv/lib/python3.12/site-packages/sqlalchemy/engine/default.py", line 1192, in do_execute
+    cursor.execute(statement, parameters)
+sqlalchemy.exc.OperationalError: (sqlite3.OperationalError) no such column: adventure.complexity
+[SQL: SELECT adventure.adventure_id, adventure.content_id, adventure.family_id, adventure.source_content_id, adventure.slug, adventure.target_locale, adventure.authoring_locale, adventure.version, adventure.status, adventure.title, adventure.creator, adventure.complexity, adventure.minutes, adventure.current_scene, adventure.setting, adventure.description, adventure.intro, adventure.objectives, adventure.story_outline, adventure.cliff_hanger, adventure.image_url, student_adventure.adventure_id AS adventure_id_1, student_adventure.student_id, student_adventure.current_scene_id, student_adventure.status_code, student_adventure.adventure_achievement, student_adventure."estimated_CEFR_level", student_adventure.strengths, student_adventure.areas_to_improve, student_adventure.practice_tips, student_adventure.missing_to_next_level, student_adventure.status AS status_1, student_adventure.progress_percent, student_adventure.total_scenes, student_adventure.completed_scenes, student_adventure.adventure_completed 
+FROM adventure JOIN student_adventure ON student_adventure.adventure_id = adventure.adventure_id 
+WHERE student_adventure.student_id = ? ORDER BY adventure.title ASC]
+[parameters: (1,)]
+(Background on this error at: https://sqlalche.me/e/21/e3q8)
+12-Dec-26 23:49:45 - app - ERROR - Exception on /api/all_adventures [GET]
+Traceback (most recent call last):
+  File "/home/mago/My_Code/AI_Engineering_Project/Linguadventure/.venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1958, in _exec_single_context
+    self.dialect.do_execute(
+  File "/home/mago/My_Code/AI_Engineering_Project/Linguadventure/.venv/lib/python3.12/site-packages/sqlalchemy/engine/default.py", line 1192, in do_execute
+    cursor.execute(statement, parameters)
+sqlite3.OperationalError: no such column: adventure.complexity
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/home/mago/My_Code/AI_Engineering_Project/Linguadventure/.venv/lib/python3.12/site-packages/flask/app.py", line 1511, in wsgi_app
+    response = self.full_dispatch_request()
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/mago/My_Code/AI_Engineering_Project/Linguadventure/.venv/lib/python3.12/site-packages/flask/app.py", line 919, in full_dispatch_request
+    rv = self.handle_user_exception(e)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/mago/My_Code/AI_Engineering_Project/Linguadventure/.venv/lib/python3.12/site-packages/flask/app.py", line 917, in full_dispatch_request
+    rv = self.dispatch_request()
+         ^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/mago/My_Code/AI_Engineering_Project/Linguadventure/.venv/lib/python3.12/site-packages/flask/app.py", line 902, in dispatch_request
+    return self.ensure_sync(self.view_functions[rule.endpoint])(**view_args)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/mago/My_Code/AI_Engineering_Project/Linguadventure/src/authorization.py", line 53, in protected_view
+    return view(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "/home/mago/My_Code/AI_Engineering_Project/Linguadventure/src/play/routes.py", line 186, in all_adventures
+    all_the_adventures = dm.list_published_adventures(target_locale)
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/mago/My_Code/AI_Engineering_Project/Linguadventure/src/data_manager.py", line 107, in list_published_adventures
+    return AdventureDataManager.list_published_adventures(target_locale)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/mago/My_Code/AI_Engineering_Project/Linguadventure/src/adventures/data_manager.py", line 299, in list_published_adventures
+    adventures = db.session.execute(
+                 ^^^^^^^^^^^^^^^^^^^
+  File "/home/mago/My_Code/AI_Engineering_Project/Linguadventure/.venv/lib/python3.12/site-packages/sqlalchemy/orm/scoping.py", line 807, in execute
+    return self._proxied.execute(
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/mago/My_Code/AI_Engineering_Project/Linguadventure/.venv/lib/python3.12/site-packages/sqlalchemy/orm/session.py", line 2473, in execute
+    return self._execute_internal(
+           ^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/mago/My_Code/AI_Engineering_Project/Linguadventure/.venv/lib/python3.12/site-packages/sqlalchemy/orm/session.py", line 2363, in _execute_internal
+    compile_state_cls.orm_execute_statement(
+  File "/home/mago/My_Code/AI_Engineering_Project/Linguadventure/.venv/lib/python3.12/site-packages/sqlalchemy/orm/context.py", line 320, in orm_execute_statement
+    result = conn.execute(
+             ^^^^^^^^^^^^^
+  File "/home/mago/My_Code/AI_Engineering_Project/Linguadventure/.venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1463, in execute
+    return meth(
+           ^^^^^
+  File "/home/mago/My_Code/AI_Engineering_Project/Linguadventure/.venv/lib/python3.12/site-packages/sqlalchemy/sql/elements.py", line 533, in _execute_on_connection
+    return connection._execute_clauseelement(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/mago/My_Code/AI_Engineering_Project/Linguadventure/.venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1683, in _execute_clauseelement
+    ret = self._execute_context(
+          ^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/mago/My_Code/AI_Engineering_Project/Linguadventure/.venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1837, in _execute_context
+    return self._exec_single_context(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/mago/My_Code/AI_Engineering_Project/Linguadventure/.venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1977, in _exec_single_context
+    self._handle_dbapi_exception(
+  File "/home/mago/My_Code/AI_Engineering_Project/Linguadventure/.venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 2347, in _handle_dbapi_exception
+    raise sqlalchemy_exception.with_traceback(exc_info[2]) from e
+  File "/home/mago/My_Code/AI_Engineering_Project/Linguadventure/.venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1958, in _exec_single_context
+    self.dialect.do_execute(
+  File "/home/mago/My_Code/AI_Engineering_Project/Linguadventure/.venv/lib/python3.12/site-packages/sqlalchemy/engine/default.py", line 1192, in do_execute
+    cursor.execute(statement, parameters)
+sqlalchemy.exc.OperationalError: (sqlite3.OperationalError) no such column: adventure.complexity
+[SQL: SELECT adventure.adventure_id, adventure.content_id, adventure.family_id, adventure.source_content_id, adventure.slug, adventure.target_locale, adventure.authoring_locale, adventure.version, adventure.status, adventure.title, adventure.creator, adventure.complexity, adventure.minutes, adventure.current_scene, adventure.setting, adventure.description, adventure.intro, adventure.objectives, adventure.story_outline, adventure.cliff_hanger, adventure.image_url 
+FROM adventure 
+WHERE adventure.target_locale = ? AND adventure.status = ? ORDER BY adventure.title ASC]
+[parameters: ('pt-PT', 'published')]
+(Background on this error at: https://sqlalche.me/e/21/e3q8)
+12-Dec-26 23:49:45 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 23:49:45] "[35m[1mGET /api/student_adventures HTTP/1.1[0m" 500 -
+12-Dec-26 23:49:45 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 23:49:45] "[35m[1mGET /api/learning_journey HTTP/1.1[0m" 500 -
+12-Dec-26 23:49:45 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 23:49:45] "[35m[1mGET /api/all_adventures HTTP/1.1[0m" 500 -
+12-Dec-26 23:50:07 - app - ERROR - Exception on /admin/adventure_admin/ [GET]
+Traceback (most recent call last):
+  File "/home/mago/My_Code/AI_Engineering_Project/Linguadventure/.venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1958, in _exec_single_context
+    self.dialect.do_execute(
+  File "/home/mago/My_Code/AI_Engineering_Project/Linguadventure/.venv/lib/python3.12/site-packages/sqlalchemy/engine/default.py", line 1192, in do_execute
+    cursor.execute(statement, parameters)
+sqlite3.OperationalError: no such column: adventure.complexity
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/home/mago/My_Code/AI_Engineering_Project/Linguadventure/.venv/lib/python3.12/site-packages/flask/app.py", line 1511, in wsgi_app
+    response = self.full_dispatch_request()
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/mago/My_Code/AI_Engineering_Project/Linguadventure/.venv/lib/python3.12/site-packages/flask/app.py", line 919, in full_dispatch_request
+    rv = self.handle_user_exception(e)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/mago/My_Code/AI_Engineering_Project/Linguadventure/.venv/lib/python3.12/site-packages/flask/app.py", line 917, in full_dispatch_request
+    rv = self.dispatch_request()
+         ^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/mago/My_Code/AI_Engineering_Project/Linguadventure/.venv/lib/python3.12/site-packages/flask/app.py", line 902, in dispatch_request
+    return self.ensure_sync(self.view_functions[rule.endpoint])(**view_args)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/mago/My_Code/AI_Engineering_Project/Linguadventure/src/authorization.py", line 81, in protected_view
+    return view(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "/home/mago/My_Code/AI_Engineering_Project/Linguadventure/src/admin/routes.py", line 65, in adventure_admin
+    adventures = dm.get_all_adventures()
+                 ^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/mago/My_Code/AI_Engineering_Project/Linguadventure/src/data_manager.py", line 93, in get_all_adventures
+    return AdventureDataManager.get_all_adventures(target_language)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/mago/My_Code/AI_Engineering_Project/Linguadventure/src/adventures/data_manager.py", line 546, in get_all_adventures
+    return AdventureDataManager.list_admin_adventures(target_language)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/mago/My_Code/AI_Engineering_Project/Linguadventure/src/adventures/data_manager.py", line 287, in list_admin_adventures
+    adventures = db.session.execute(
+                 ^^^^^^^^^^^^^^^^^^^
+  File "/home/mago/My_Code/AI_Engineering_Project/Linguadventure/.venv/lib/python3.12/site-packages/sqlalchemy/orm/scoping.py", line 807, in execute
+    return self._proxied.execute(
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/mago/My_Code/AI_Engineering_Project/Linguadventure/.venv/lib/python3.12/site-packages/sqlalchemy/orm/session.py", line 2473, in execute
+    return self._execute_internal(
+           ^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/mago/My_Code/AI_Engineering_Project/Linguadventure/.venv/lib/python3.12/site-packages/sqlalchemy/orm/session.py", line 2363, in _execute_internal
+    compile_state_cls.orm_execute_statement(
+  File "/home/mago/My_Code/AI_Engineering_Project/Linguadventure/.venv/lib/python3.12/site-packages/sqlalchemy/orm/context.py", line 320, in orm_execute_statement
+    result = conn.execute(
+             ^^^^^^^^^^^^^
+  File "/home/mago/My_Code/AI_Engineering_Project/Linguadventure/.venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1463, in execute
+    return meth(
+           ^^^^^
+  File "/home/mago/My_Code/AI_Engineering_Project/Linguadventure/.venv/lib/python3.12/site-packages/sqlalchemy/sql/elements.py", line 533, in _execute_on_connection
+    return connection._execute_clauseelement(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/mago/My_Code/AI_Engineering_Project/Linguadventure/.venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1683, in _execute_clauseelement
+    ret = self._execute_context(
+          ^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/mago/My_Code/AI_Engineering_Project/Linguadventure/.venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1837, in _execute_context
+    return self._exec_single_context(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/mago/My_Code/AI_Engineering_Project/Linguadventure/.venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1977, in _exec_single_context
+    self._handle_dbapi_exception(
+  File "/home/mago/My_Code/AI_Engineering_Project/Linguadventure/.venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 2347, in _handle_dbapi_exception
+    raise sqlalchemy_exception.with_traceback(exc_info[2]) from e
+  File "/home/mago/My_Code/AI_Engineering_Project/Linguadventure/.venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1958, in _exec_single_context
+    self.dialect.do_execute(
+  File "/home/mago/My_Code/AI_Engineering_Project/Linguadventure/.venv/lib/python3.12/site-packages/sqlalchemy/engine/default.py", line 1192, in do_execute
+    cursor.execute(statement, parameters)
+sqlalchemy.exc.OperationalError: (sqlite3.OperationalError) no such column: adventure.complexity
+[SQL: SELECT adventure.adventure_id, adventure.content_id, adventure.family_id, adventure.source_content_id, adventure.slug, adventure.target_locale, adventure.authoring_locale, adventure.version, adventure.status, adventure.title, adventure.creator, adventure.complexity, adventure.minutes, adventure.current_scene, adventure.setting, adventure.description, adventure.intro, adventure.objectives, adventure.story_outline, adventure.cliff_hanger, adventure.image_url 
+FROM adventure ORDER BY adventure.title ASC, adventure.version DESC]
+(Background on this error at: https://sqlalche.me/e/21/e3q8)
+12-Dec-26 23:50:07 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 23:50:07] "[35m[1mGET /admin/adventure_admin/ HTTP/1.1[0m" 500 -
+12-Dec-26 23:50:10 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 23:50:10] "GET / HTTP/1.1" 200 -
+12-Dec-26 23:54:02 - werkzeug - INFO - [31m[1mWARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.[0m
+ * Running on http://127.0.0.1:5000
+12-Dec-26 23:54:02 - werkzeug - INFO - [33mPress CTRL+C to quit[0m
+12-Dec-26 23:54:06 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 23:54:06] "[32mPOST /login HTTP/1.1[0m" 302 -
+12-Dec-26 23:54:06 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 23:54:06] "GET / HTTP/1.1" 200 -
+12-Dec-26 23:54:18 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 23:54:18] "GET /register HTTP/1.1" 200 -
+12-Dec-26 23:54:53 - root - INFO - Request received to add a new user to the DB with email address: martin.gorren@gmail.com
+12-Dec-26 23:54:53 - root - INFO - Successfully storage of new user with email address martin.gorren@gmail.com has user id 1.
+12-Dec-26 23:54:53 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 23:54:53] "POST /register HTTP/1.1" 200 -
+12-Dec-26 23:54:53 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 23:54:53] "GET /api/learning_journey HTTP/1.1" 200 -
+12-Dec-26 23:54:53 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 23:54:53] "GET /api/student_adventures HTTP/1.1" 200 -
+12-Dec-26 23:54:53 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 23:54:53] "GET /api/all_adventures HTTP/1.1" 200 -
+12-Dec-26 23:56:19 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 23:56:19] "[32mGET /view_profile HTTP/1.1[0m" 308 -
+12-Dec-26 23:56:19 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 23:56:19] "GET /view_profile/ HTTP/1.1" 200 -
+12-Dec-26 23:56:19 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 23:56:19] "GET /api/student_profile_data/ HTTP/1.1" 200 -
+12-Dec-26 23:56:21 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 23:56:21] "[35m[1mPUT /api/student_profile_data/ HTTP/1.1[0m" 204 -
+12-Dec-26 23:56:21 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 23:56:21] "GET /student_home HTTP/1.1" 200 -
+12-Dec-26 23:56:21 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 23:56:21] "GET /api/student_adventures HTTP/1.1" 200 -
+12-Dec-26 23:56:21 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 23:56:21] "GET /api/all_adventures HTTP/1.1" 200 -
+12-Dec-26 23:56:21 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 23:56:21] "GET /api/learning_journey HTTP/1.1" 200 -
+12-Dec-26 23:56:24 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 23:56:24] "GET /admin/adventure_admin/ HTTP/1.1" 200 -
+12-Dec-26 23:56:24 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 23:56:24] "GET /api/content-locales HTTP/1.1" 200 -
+12-Dec-26 23:56:24 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 23:56:24] "GET /api/adventures HTTP/1.1" 200 -
+12-Dec-26 23:56:28 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 23:56:28] "GET /admin/adventures/ai/new HTTP/1.1" 200 -
+12-Dec-26 23:56:49 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 23:56:49] "GET /admin/adventures/new HTTP/1.1" 200 -
+12-Dec-26 23:56:49 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 23:56:49] "GET /api/personas?target_locale=pt-PT HTTP/1.1" 200 -
+12-Dec-26 23:57:50 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 23:57:50] "GET /admin/adventure_admin/ HTTP/1.1" 200 -
+12-Dec-26 23:57:50 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 23:57:50] "GET /api/content-locales HTTP/1.1" 200 -
+12-Dec-26 23:57:50 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 23:57:50] "GET /api/adventures HTTP/1.1" 200 -
+12-Dec-26 23:57:51 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 23:57:51] "GET /admin/personas/new HTTP/1.1" 200 -
+12-Dec-26 23:57:51 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 23:57:51] "GET /api/content-locales HTTP/1.1" 200 -
+12-Dec-26 23:57:51 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 23:57:51] "GET /api/personas?target_locale=pt-PT HTTP/1.1" 200 -
+12-Dec-26 23:58:03 - security.audit - INFO - {"action": "persona.create", "actor_id": 1, "success": true, "target": "persona:1"}
+12-Dec-26 23:58:03 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 23:58:03] "[35m[1mPOST /admin/personas/new HTTP/1.1[0m" 201 -
+12-Dec-26 23:58:03 - security.audit - INFO - {"action": "persona.create", "actor_id": 1, "success": true, "target": "persona:2"}
+12-Dec-26 23:58:03 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 23:58:03] "[35m[1mPOST /admin/personas/new HTTP/1.1[0m" 201 -
+12-Dec-26 23:58:03 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 23:58:03] "GET /api/personas?target_locale=pt-PT HTTP/1.1" 200 -
+12-Dec-26 23:58:03 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 23:58:03] "[36mGET /static/images/personas/8fded875dd684417b426a77d2cbddc44.jpg HTTP/1.1[0m" 304 -
+12-Dec-26 23:58:03 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 23:58:03] "[36mGET /static/images/personas/fcaead6746874545bd0bc202cc11a41c.jpg HTTP/1.1[0m" 304 -
+12-Dec-26 23:58:10 - security.audit - INFO - {"action": "persona.update", "actor_id": 1, "success": true, "target": "persona:1"}
+12-Dec-26 23:58:10 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 23:58:10] "PUT /api/personas/1 HTTP/1.1" 200 -
+12-Dec-26 23:58:10 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 23:58:10] "GET /api/personas?target_locale=pt-PT HTTP/1.1" 200 -
+12-Dec-26 23:59:10 - security.audit - INFO - {"action": "persona.update", "actor_id": 1, "success": true, "target": "persona:2"}
+12-Dec-26 23:59:10 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 23:59:10] "PUT /api/personas/2 HTTP/1.1" 200 -
+12-Dec-26 23:59:10 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 23:59:10] "GET /api/personas?target_locale=pt-PT HTTP/1.1" 200 -
+12-Dec-26 23:59:50 - security.audit - INFO - {"action": "persona.update", "actor_id": 1, "success": true, "target": "persona:1"}
+12-Dec-26 23:59:50 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 23:59:50] "PUT /api/personas/1 HTTP/1.1" 200 -
+12-Dec-26 23:59:50 - werkzeug - INFO - 127.0.0.1 - - [12/Dec/2026 23:59:50] "GET /api/personas?target_locale=pt-PT HTTP/1.1" 200 -
+13-Dec-26 00:00:03 - werkzeug - INFO - 127.0.0.1 - - [13/Dec/2026 00:00:03] "GET /api/personas?target_locale=it-IT HTTP/1.1" 200 -
+13-Dec-26 00:00:12 - security.audit - INFO - {"action": "persona.create", "actor_id": 1, "success": true, "target": "persona:3"}
+13-Dec-26 00:00:12 - werkzeug - INFO - 127.0.0.1 - - [13/Dec/2026 00:00:12] "[35m[1mPOST /admin/personas/new HTTP/1.1[0m" 201 -
+13-Dec-26 00:00:12 - security.audit - INFO - {"action": "persona.create", "actor_id": 1, "success": true, "target": "persona:4"}
+13-Dec-26 00:00:12 - werkzeug - INFO - 127.0.0.1 - - [13/Dec/2026 00:00:12] "[35m[1mPOST /admin/personas/new HTTP/1.1[0m" 201 -
+13-Dec-26 00:00:12 - werkzeug - INFO - 127.0.0.1 - - [13/Dec/2026 00:00:12] "GET /api/personas?target_locale=it-IT HTTP/1.1" 200 -
+13-Dec-26 00:00:12 - werkzeug - INFO - 127.0.0.1 - - [13/Dec/2026 00:00:12] "GET /static/images/personas/61253b23986a46a0a83bc19ffdbbdf8a.jpg HTTP/1.1" 200 -
+13-Dec-26 00:00:12 - werkzeug - INFO - 127.0.0.1 - - [13/Dec/2026 00:00:12] "GET /static/images/personas/2e4081a2885845ab960da6ea80514eff.jpg HTTP/1.1" 200 -
+13-Dec-26 00:00:22 - security.audit - INFO - {"action": "persona.update", "actor_id": 1, "success": true, "target": "persona:4"}
+13-Dec-26 00:00:22 - werkzeug - INFO - 127.0.0.1 - - [13/Dec/2026 00:00:22] "PUT /api/personas/4 HTTP/1.1" 200 -
+13-Dec-26 00:00:22 - werkzeug - INFO - 127.0.0.1 - - [13/Dec/2026 00:00:22] "GET /api/personas?target_locale=it-IT HTTP/1.1" 200 -
+13-Dec-26 00:00:32 - werkzeug - INFO - 127.0.0.1 - - [13/Dec/2026 00:00:32] "GET /admin/adventure_admin/ HTTP/1.1" 200 -
+13-Dec-26 00:00:32 - werkzeug - INFO - 127.0.0.1 - - [13/Dec/2026 00:00:32] "GET /api/content-locales HTTP/1.1" 200 -
+13-Dec-26 00:00:32 - werkzeug - INFO - 127.0.0.1 - - [13/Dec/2026 00:00:32] "GET /api/adventures HTTP/1.1" 200 -
+13-Dec-26 00:00:39 - werkzeug - INFO - 127.0.0.1 - - [13/Dec/2026 00:00:39] "GET /admin/adventures/new HTTP/1.1" 200 -
+13-Dec-26 00:00:39 - werkzeug - INFO - 127.0.0.1 - - [13/Dec/2026 00:00:39] "GET /api/personas?target_locale=pt-PT HTTP/1.1" 200 -
+13-Dec-26 00:01:07 - werkzeug - INFO - 127.0.0.1 - - [13/Dec/2026 00:01:07] "GET /api/personas?target_locale=it-IT HTTP/1.1" 200 -
+13-Dec-26 00:01:31 - werkzeug - INFO - 127.0.0.1 - - [13/Dec/2026 00:01:31] "GET /admin/adventure_admin/ HTTP/1.1" 200 -
+13-Dec-26 00:01:31 - werkzeug - INFO - 127.0.0.1 - - [13/Dec/2026 00:01:31] "GET /api/content-locales HTTP/1.1" 200 -
+13-Dec-26 00:01:31 - werkzeug - INFO - 127.0.0.1 - - [13/Dec/2026 00:01:31] "GET /api/adventures HTTP/1.1" 200 -
+13-Dec-26 00:01:33 - werkzeug - INFO - 127.0.0.1 - - [13/Dec/2026 00:01:33] "GET /admin/adventures/new HTTP/1.1" 200 -
+13-Dec-26 00:01:33 - werkzeug - INFO - 127.0.0.1 - - [13/Dec/2026 00:01:33] "GET /api/personas?target_locale=pt-PT HTTP/1.1" 200 -
+13-Dec-26 00:01:37 - werkzeug - INFO - 127.0.0.1 - - [13/Dec/2026 00:01:37] "GET /admin/adventure_admin/ HTTP/1.1" 200 -
+13-Dec-26 00:01:37 - werkzeug - INFO - 127.0.0.1 - - [13/Dec/2026 00:01:37] "GET /api/content-locales HTTP/1.1" 200 -
+13-Dec-26 00:01:37 - werkzeug - INFO - 127.0.0.1 - - [13/Dec/2026 00:01:37] "GET /api/adventures HTTP/1.1" 200 -
+13-Dec-26 00:01:39 - werkzeug - INFO - 127.0.0.1 - - [13/Dec/2026 00:01:39] "GET /student_home HTTP/1.1" 200 -
+13-Dec-26 00:01:39 - werkzeug - INFO - 127.0.0.1 - - [13/Dec/2026 00:01:39] "GET /api/all_adventures HTTP/1.1" 200 -
+13-Dec-26 00:01:39 - werkzeug - INFO - 127.0.0.1 - - [13/Dec/2026 00:01:39] "GET /api/learning_journey HTTP/1.1" 200 -
+13-Dec-26 00:01:39 - werkzeug - INFO - 127.0.0.1 - - [13/Dec/2026 00:01:39] "GET /api/student_adventures HTTP/1.1" 200 -
+13-Dec-26 00:01:47 - werkzeug - INFO - 127.0.0.1 - - [13/Dec/2026 00:01:47] "GET /admin/adventure_admin/ HTTP/1.1" 200 -
+13-Dec-26 00:01:48 - werkzeug - INFO - 127.0.0.1 - - [13/Dec/2026 00:01:48] "GET /api/content-locales HTTP/1.1" 200 -
+13-Dec-26 00:01:48 - werkzeug - INFO - 127.0.0.1 - - [13/Dec/2026 00:01:48] "GET /api/adventures HTTP/1.1" 200 -
+13-Dec-26 00:02:00 - werkzeug - INFO - 127.0.0.1 - - [13/Dec/2026 00:02:00] "GET /api/adventures?target_locale=it-IT HTTP/1.1" 200 -
+13-Dec-26 00:02:04 - werkzeug - INFO - 127.0.0.1 - - [13/Dec/2026 00:02:04] "GET /api/adventures?target_locale=pt-PT HTTP/1.1" 200 -
+13-Dec-26 00:02:39 - werkzeug - INFO - 127.0.0.1 - - [13/Dec/2026 00:02:39] "GET /admin/adventures/new HTTP/1.1" 200 -
+13-Dec-26 00:02:40 - werkzeug - INFO - 127.0.0.1 - - [13/Dec/2026 00:02:40] "GET /api/personas?target_locale=pt-PT HTTP/1.1" 200 -
+13-Dec-26 00:02:55 - werkzeug - INFO - 127.0.0.1 - - [13/Dec/2026 00:02:55] "GET /api/personas?target_locale=it-IT HTTP/1.1" 200 -
+13-Dec-26 00:03:25 - werkzeug - INFO - 127.0.0.1 - - [13/Dec/2026 00:03:25] "[32mPOST /api/adventures HTTP/1.1[0m" 308 -
+13-Dec-26 00:03:25 - security.audit - INFO - {"action": "adventure.create", "actor_id": 1, "success": true, "target": "adventure:1"}
+13-Dec-26 00:03:25 - werkzeug - INFO - 127.0.0.1 - - [13/Dec/2026 00:03:25] "[35m[1mPOST /api/adventures/ HTTP/1.1[0m" 201 -
+13-Dec-26 00:03:28 - werkzeug - INFO - 127.0.0.1 - - [13/Dec/2026 00:03:28] "GET /admin/adventure_admin/ HTTP/1.1" 200 -
+13-Dec-26 00:03:28 - werkzeug - INFO - 127.0.0.1 - - [13/Dec/2026 00:03:28] "GET /api/content-locales HTTP/1.1" 200 -
+13-Dec-26 00:03:28 - werkzeug - INFO - 127.0.0.1 - - [13/Dec/2026 00:03:28] "GET /api/adventures HTTP/1.1" 200 -
+13-Dec-26 00:03:30 - security.audit - INFO - {"action": "adventure.activation_update", "actor_id": 1, "success": true, "target": "adventure:1"}
+13-Dec-26 00:03:30 - werkzeug - INFO - 127.0.0.1 - - [13/Dec/2026 00:03:30] "[35m[1mPATCH /api/adventures/1 HTTP/1.1[0m" 201 -
+13-Dec-26 00:03:30 - werkzeug - INFO - 127.0.0.1 - - [13/Dec/2026 00:03:30] "GET /api/adventures HTTP/1.1" 200 -
+13-Dec-26 00:03:32 - werkzeug - INFO - 127.0.0.1 - - [13/Dec/2026 00:03:32] "GET /student_home HTTP/1.1" 200 -
+13-Dec-26 00:03:32 - werkzeug - INFO - 127.0.0.1 - - [13/Dec/2026 00:03:32] "GET /api/learning_journey HTTP/1.1" 200 -
+13-Dec-26 00:03:32 - werkzeug - INFO - 127.0.0.1 - - [13/Dec/2026 00:03:32] "GET /api/student_adventures HTTP/1.1" 200 -
+13-Dec-26 00:03:32 - werkzeug - INFO - 127.0.0.1 - - [13/Dec/2026 00:03:32] "GET /api/all_adventures HTTP/1.1" 200 -
+13-Dec-26 00:03:37 - werkzeug - INFO - 127.0.0.1 - - [13/Dec/2026 00:03:37] "GET /admin/adventure_admin/ HTTP/1.1" 200 -
+13-Dec-26 00:03:37 - werkzeug - INFO - 127.0.0.1 - - [13/Dec/2026 00:03:37] "GET /api/content-locales HTTP/1.1" 200 -
+13-Dec-26 00:03:37 - werkzeug - INFO - 127.0.0.1 - - [13/Dec/2026 00:03:37] "GET /api/adventures HTTP/1.1" 200 -
+13-Dec-26 00:03:39 - werkzeug - INFO - 127.0.0.1 - - [13/Dec/2026 00:03:39] "GET /admin/adventures/new HTTP/1.1" 200 -
+13-Dec-26 00:03:39 - werkzeug - INFO - 127.0.0.1 - - [13/Dec/2026 00:03:39] "GET /api/personas?target_locale=pt-PT HTTP/1.1" 200 -
+13-Dec-26 00:04:11 - werkzeug - INFO - 127.0.0.1 - - [13/Dec/2026 00:04:11] "GET /api/personas?target_locale=pt-PT HTTP/1.1" 200 -
+13-Dec-26 00:04:35 - werkzeug - INFO - 127.0.0.1 - - [13/Dec/2026 00:04:35] "[32mPOST /api/adventures HTTP/1.1[0m" 308 -
+13-Dec-26 00:04:35 - security.audit - INFO - {"action": "adventure.create", "actor_id": 1, "success": true, "target": "adventure:2"}
+13-Dec-26 00:04:35 - werkzeug - INFO - 127.0.0.1 - - [13/Dec/2026 00:04:35] "[35m[1mPOST /api/adventures/ HTTP/1.1[0m" 201 -
+13-Dec-26 00:04:37 - werkzeug - INFO - 127.0.0.1 - - [13/Dec/2026 00:04:37] "GET /admin/adventure_admin/ HTTP/1.1" 200 -
+13-Dec-26 00:04:37 - werkzeug - INFO - 127.0.0.1 - - [13/Dec/2026 00:04:37] "GET /api/content-locales HTTP/1.1" 200 -
+13-Dec-26 00:04:37 - werkzeug - INFO - 127.0.0.1 - - [13/Dec/2026 00:04:37] "GET /api/adventures HTTP/1.1" 200 -
+13-Dec-26 00:04:39 - security.audit - INFO - {"action": "adventure.activation_update", "actor_id": 1, "success": true, "target": "adventure:2"}
+13-Dec-26 00:04:39 - werkzeug - INFO - 127.0.0.1 - - [13/Dec/2026 00:04:39] "[35m[1mPATCH /api/adventures/2 HTTP/1.1[0m" 201 -
+13-Dec-26 00:04:39 - werkzeug - INFO - 127.0.0.1 - - [13/Dec/2026 00:04:39] "GET /api/adventures HTTP/1.1" 200 -
+13-Dec-26 00:04:43 - werkzeug - INFO - 127.0.0.1 - - [13/Dec/2026 00:04:43] "GET /student_home HTTP/1.1" 200 -
+13-Dec-26 00:04:43 - werkzeug - INFO - 127.0.0.1 - - [13/Dec/2026 00:04:43] "GET /api/learning_journey HTTP/1.1" 200 -
+13-Dec-26 00:04:43 - werkzeug - INFO - 127.0.0.1 - - [13/Dec/2026 00:04:43] "GET /api/student_adventures HTTP/1.1" 200 -
+13-Dec-26 00:04:43 - werkzeug - INFO - 127.0.0.1 - - [13/Dec/2026 00:04:43] "GET /api/all_adventures HTTP/1.1" 200 -
+13-Dec-26 00:04:43 - werkzeug - INFO - 127.0.0.1 - - [13/Dec/2026 00:04:43] "GET /static/images/adventures/b5370a8d8be34575932f9967efabf396.jpg HTTP/1.1" 200 -
+13-Dec-26 00:04:52 - werkzeug - INFO - 127.0.0.1 - - [13/Dec/2026 00:04:52] "GET /admin/adventure_admin/ HTTP/1.1" 200 -
+13-Dec-26 00:04:52 - werkzeug - INFO - 127.0.0.1 - - [13/Dec/2026 00:04:52] "GET /api/content-locales HTTP/1.1" 200 -
+13-Dec-26 00:04:52 - werkzeug - INFO - 127.0.0.1 - - [13/Dec/2026 00:04:52] "GET /api/adventures HTTP/1.1" 200 -
+13-Dec-26 00:04:54 - werkzeug - INFO - 127.0.0.1 - - [13/Dec/2026 00:04:54] "GET /admin/adventures/ai/new HTTP/1.1" 200 -
+13-Dec-26 00:14:15 - httpx2 - INFO - HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+13-Dec-26 00:14:15 - security.audit - INFO - {"action": "adventure_outline.generate", "actor_id": 1, "success": true, "target": "adventure:outline"}
+13-Dec-26 00:14:15 - werkzeug - INFO - 127.0.0.1 - - [13/Dec/2026 00:14:15] "POST /api/adventures/ai/outline HTTP/1.1" 200 -
+13-Dec-26 00:15:37 - werkzeug - INFO - 127.0.0.1 - - [13/Dec/2026 00:15:37] "GET /api/personas?target_locale=pt-PT HTTP/1.1" 200 -
+13-Dec-26 00:16:08 - werkzeug - INFO - 127.0.0.1 - - [13/Dec/2026 00:16:08] "[31m[1mPOST /api/adventures/ai/draft HTTP/1.1[0m" 400 -
+13-Dec-26 00:16:54 - werkzeug - INFO - 127.0.0.1 - - [13/Dec/2026 00:16:54] "[31m[1mPOST /api/adventures/ai/draft HTTP/1.1[0m" 400 -

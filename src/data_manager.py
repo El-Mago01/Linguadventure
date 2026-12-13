@@ -16,13 +16,6 @@ from src.play.data_manager import SessionDataManager, MessageDataManager
 from typing import Any
 
 
-logging.basicConfig(
-    filename="app.log",
-    level=logging.INFO,
-    format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
-    datefmt="%d-%b-%y %H:%M:%S",
-)
-
 class DataManager:
     """
     Data manager class.
@@ -128,6 +121,14 @@ class DataManager:
         creator,
     ) -> tuple[Adventure | None, str, str | None]:
         return AdventureDataManager.create_adventure(adventure,creator)
+
+    @staticmethod
+    def save_generated_adventure_draft(project, draft, creator):
+        return AdventureDataManager.save_generated_adventure_draft(
+            project,
+            draft,
+            creator,
+        )
 
     @staticmethod
     def validate_adventure_payload(

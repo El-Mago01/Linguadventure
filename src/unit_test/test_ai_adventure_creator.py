@@ -114,6 +114,22 @@ def test_outline_rejects_scene_persona_keys_that_do_not_resolve():
         AuthoringResult.validate_python(payload)
 
 
+def test_outline_rejects_unused_or_unassignable_persona_proposals():
+    from src.adventures.ai_creator import AuthoringResult
+
+    payload = outline_payload()
+    payload["outline"]["personas"].append({
+        "proposal_key": "unused-driver",
+        "name_or_role": "Driver",
+        "narrative_role": "Waits outside",
+        "description": "A driver who is not assigned to a scene",
+        "reuse_candidate_ids": [],
+    })
+
+    with pytest.raises(ValidationError, match="persona proposal"):
+        AuthoringResult.validate_python(payload)
+
+
 class StubGateway:
     def __init__(self, result):
         self.result = result
@@ -365,7 +381,7 @@ def test_ai_creator_page_is_admin_only_and_linked_from_library(creator_api):
 
     assert learner.status_code == 403
     assert creator.status_code == 200
-    assert "Create an adventure outline" in creator.get_data(as_text=True)
+    assert "Create an adventure with AI" in creator.get_data(as_text=True)
     assert '/admin/adventures/ai/new' in library.get_data(as_text=True)
 
 
@@ -390,7 +406,8 @@ def test_outline_api_returns_validated_outline_without_writing_content(
     assert response.status_code == 200
     response_data = response.get_json()
     assert response_data["outline"]["title"] == "The Missing Cake Order"
-    assert response_data["outline"]["personas"][0]["reuse_candidates"] == [
+    assert "reuse_candidates" not in response_data["outline"]["personas"][0]
+    assert response_data["persona_reuse_suggestions"]["bakery-owner"] == [
         {
             "persona_id": ids["persona"],
             "display_name": "Sofia Silva",
@@ -401,6 +418,82 @@ def test_outline_api_returns_validated_outline_without_writing_content(
     with app.app_context():
         assert db.session.query(Adventure).count() == 0
         assert db.session.query(Persona).count() == 1
+
+
+def test_outline_response_round_trips_into_full_draft_generation(creator_api):
+    app, ids = creator_api
+    generated_outline = {
+        "status": "outline_ready",
+        "outline": full_project_payload(ids["persona"])["outline"],
+    }
+    generated_outline["outline"]["personas"][0]["reuse_candidate_ids"] = [
+        ids["persona"]
+    ]
+    app.extensions["ai_authoring_gateway"] = StubGateway(generated_outline)
+
+    with app.test_client() as client:
+        log_in(client, ids["admin"])
+        outline_response = client.post(
+            "/api/adventures/ai/outline",
+            json=minimal_brief(),
+        )
+        outline_body = outline_response.get_json()
+        app.extensions["ai_authoring_gateway"] = StubGateway(
+            generated_full_draft()
+        )
+        draft_response = client.post(
+            "/api/adventures/ai/draft",
+            json={
+                "brief": minimal_brief(),
+                "outline": outline_body["outline"],
+                "persona_resolutions": full_project_payload(
+                    ids["persona"]
+                )["persona_resolutions"],
+            },
+        )
+
+    assert outline_response.status_code == 200
+    assert draft_response.status_code == 200
+    assert draft_response.get_json()["adventure"]["title"] == (
+        "The Missing Cake Order"
+    )
+
+
+def test_draft_validation_reports_and_logs_safe_field_paths(
+    creator_api,
+    caplog,
+):
+    import logging
+
+    app, ids = creator_api
+    payload = full_project_payload(ids["persona"])
+    payload["brief"]["premise"] = "PRIVATE PREMISE MUST NOT BE LOGGED"
+    payload["outline"]["personas"][0]["unexpected_display_data"] = {
+        "private": "PRIVATE PERSONA DATA MUST NOT BE LOGGED"
+    }
+    caplog.set_level(logging.WARNING, logger="src.admin.routes")
+
+    with app.test_client() as client:
+        log_in(client, ids["admin"])
+        response = client.post("/api/adventures/ai/draft", json=payload)
+
+    assert response.status_code == 400
+    assert response.get_json() == {
+        "message": (
+            "Please correct the approved project: "
+            "outline.personas[0].unexpected_display_data: "
+            "Extra inputs are not permitted."
+        ),
+        "errors": [{
+            "path": "outline.personas[0].unexpected_display_data",
+            "message": "Extra inputs are not permitted",
+            "type": "extra_forbidden",
+        }],
+    }
+    assert "outline.personas[0].unexpected_display_data" in caplog.text
+    assert "extra_forbidden" in caplog.text
+    assert "PRIVATE PREMISE" not in caplog.text
+    assert "PRIVATE PERSONA" not in caplog.text
 
 
 def test_outline_api_reports_invalid_brief_without_calling_model(creator_api):
@@ -469,4 +562,219 @@ def test_outline_api_handles_model_initialization_failure(
         "message": "The AI could not generate a valid outline. Please try again."
     }
     assert "initialization-secret-detail" not in response.get_data(as_text=True)
+
+
+def full_project_payload(persona_id):
+    outline = deepcopy(outline_payload()["outline"])
+    outline["personas"].append({
+        "proposal_key": "delivery-driver",
+        "name_or_role": "Delivery driver",
+        "narrative_role": "Provides the final clue",
+        "description": "Busy but helpful",
+        "reuse_candidate_ids": [],
+    })
+    outline["scenes"].append({
+        "scene_key": "delivery-van",
+        "title": "At the delivery van",
+        "story_purpose": "Locate the cake",
+        "learning_purpose": "Ask for clarification",
+        "goal": "Confirm the delivery address",
+        "persona_keys": ["delivery-driver"],
+        "transition": "The correct address is found",
+    })
+    return {
+        "brief": minimal_brief(),
+        "outline": outline,
+        "persona_resolutions": [
+            {
+                "proposal_key": "bakery-owner",
+                "mode": "reuse",
+                "persona_id": persona_id,
+            },
+            {"proposal_key": "delivery-driver", "mode": "create"},
+        ],
+    }
+
+
+def generated_full_draft():
+    return {
+        "adventure": {
+            "title": "The Missing Cake Order",
+            "complexity": "moderate",
+            "minutes": 20,
+            "setting": "A bakery and delivery van in Porto",
+            "description": "Trace a misplaced cake order.",
+            "intro": "Your cake order cannot be found.",
+            "objectives": "Ask about dates\nAsk for clarification",
+            "story_outline": "Check the receipt\nFind the driver",
+            "cliff_hanger": "The celebration can continue.",
+        },
+        "new_personas": [{
+            "proposal_key": "delivery-driver",
+            "first_name": "Rui",
+            "last_name": "Costa",
+            "nationality": "Portuguese",
+            "description": "A busy but helpful delivery driver",
+            "gender": "male",
+            "age": 31,
+            "role": "Delivery driver",
+        }],
+        "scenes": [
+            {
+                "scene_key": "bakery-counter",
+                "persona_key": "bakery-owner",
+                "title": "At the counter",
+                "situation": "The order is missing.",
+                "goal": "Find the receipt.",
+                "steps": "Greet the learner.\nAsk for the collection date.",
+                "location": "Porto bakery",
+                "intro": "You approach the counter.",
+                "learning_focus": "Dates and descriptions",
+                "vocabulary": "bolo, encomenda, data",
+                "grammar": "Polite questions",
+                "must": "The receipt identifies a driver.",
+                "must_not": "Do not find the cake yet.",
+                "exit": "The driver is identified.",
+                "ending": "The learner goes outside.",
+            },
+            {
+                "scene_key": "delivery-van",
+                "persona_key": "delivery-driver",
+                "title": "At the delivery van",
+                "situation": "The address was copied incorrectly.",
+                "goal": "Confirm the correct address.",
+                "steps": "Ask which address was used.\nAgree on a solution.",
+                "location": "Outside the bakery",
+                "intro": "The driver checks the paperwork.",
+                "learning_focus": "Clarification and addresses",
+                "vocabulary": "morada, rua, entrega",
+                "grammar": "Question forms",
+                "must": "Reveal the wrong address.",
+                "must_not": "Do not blame the learner.",
+                "exit": "A replacement is agreed.",
+                "ending": "The celebration can continue.",
+            },
+        ],
+        "assumptions": [],
+    }
+
+
+def test_full_draft_api_generates_preview_without_writing(creator_api):
+    from src.models import Adventure, Persona, db
+
+    app, ids = creator_api
+    gateway = StubGateway(generated_full_draft())
+    app.extensions["ai_authoring_gateway"] = gateway
+
+    with app.test_client() as client:
+        log_in(client, ids["admin"])
+        response = client.post(
+            "/api/adventures/ai/draft",
+            json=full_project_payload(ids["persona"]),
+        )
+
+    assert response.status_code == 200
+    assert response.get_json()["adventure"]["minutes"] == 20
+    assert gateway.payload["reused_personas"][0]["persona_id"] == ids["persona"]
+    with app.app_context():
+        assert db.session.query(Adventure).count() == 0
+        assert db.session.query(Persona).count() == 1
+
+
+def test_full_draft_save_is_atomic_and_redirects_to_editor(creator_api):
+    from src.models import Adventure, Persona, Scene, db
+
+    app, ids = creator_api
+    request_payload = {
+        "project": full_project_payload(ids["persona"]),
+        "draft": generated_full_draft(),
+    }
+
+    with app.test_client() as client:
+        log_in(client, ids["admin"])
+        response = client.post(
+            "/api/adventures/ai/draft/save", json=request_payload
+        )
+
+    assert response.status_code == 201
+    result = response.get_json()
+    assert result["redirect_url"] == f'/admin/adventures/{result["adventure_id"]}/edit'
+    assert result["reused_personas"] == {"bakery-owner": ids["persona"]}
+    with app.app_context():
+        adventure = db.session.get(Adventure, result["adventure_id"])
+        created = db.session.get(
+            Persona, result["created_personas"]["delivery-driver"]
+        )
+        scenes = db.session.execute(
+            db.select(Scene).order_by(Scene.scene_order_nr)
+        ).scalars().all()
+        assert adventure.status == "draft"
+        assert adventure.minutes == 20
+        assert created.status == "draft"
+        assert created.target_locale == "pt-PT"
+        assert [scene.persona_id for scene in scenes] == [
+            ids["persona"], created.persona_id
+        ]
+
+
+def test_full_draft_save_rolls_back_persona_when_scene_storage_fails(
+    creator_api, monkeypatch
+):
+    from src.adventures.data_manager import AdventureDataManager
+    from src.models import Adventure, Persona, db
+
+    app, ids = creator_api
+    monkeypatch.setattr(
+        AdventureDataManager,
+        "_apply_scene_data",
+        lambda *_args, **_kwargs: (_ for _ in ()).throw(RuntimeError("failure")),
+    )
+    with app.test_client() as client:
+        log_in(client, ids["admin"])
+        response = client.post(
+            "/api/adventures/ai/draft/save",
+            json={
+                "project": full_project_payload(ids["persona"]),
+                "draft": generated_full_draft(),
+            },
+        )
+
+    assert response.status_code == 500
+    with app.app_context():
+        assert db.session.query(Adventure).count() == 0
+        assert db.session.query(Persona).count() == 1
+
+
+def test_full_draft_save_rechecks_reused_persona_before_writing(creator_api):
+    from src.models import Adventure, Persona, db
+
+    app, ids = creator_api
+    with app.app_context():
+        reused = db.session.get(Persona, ids["persona"])
+        reused.status = "retired"
+        db.session.commit()
+
+    with app.test_client() as client:
+        log_in(client, ids["admin"])
+        response = client.post(
+            "/api/adventures/ai/draft/save",
+            json={
+                "project": full_project_payload(ids["persona"]),
+                "draft": generated_full_draft(),
+            },
+        )
+
+    assert response.status_code == 409
+    with app.app_context():
+        assert db.session.query(Adventure).count() == 0
+        assert db.session.query(Persona).count() == 1
+
+
+@pytest.mark.parametrize("endpoint", ["draft", "draft/save"])
+def test_full_draft_apis_are_admin_only(creator_api, endpoint):
+    app, ids = creator_api
+    with app.test_client() as client:
+        log_in(client, ids["learner"])
+        response = client.post(f"/api/adventures/ai/{endpoint}", json={})
+    assert response.status_code == 403
 

@@ -11,6 +11,8 @@ PATCH	    /api/adventures/<id>	        Update activation status
 DELETE	    /api/adventures/<id>	        Delete adventure
 """
 
+import logging
+
 from flask import Blueprint, current_app, render_template, request, abort, jsonify
 from pydantic import ValidationError
 from src.data_manager import DataManager as dm
@@ -19,13 +21,18 @@ from flask_login import current_user
 from src.authorization import admin_required
 from src.adventures.ai_creator import (
     AdventureOutlineService,
+    AuthoringConflictError,
     AuthoringBrief,
     AuthoringGenerationError,
+    FullAdventureDraft,
+    FullDraftProject,
+    FullDraftService,
     LangChainAuthoringGateway,
     authoring_result_payload,
 )
 from src.security_audit import record_admin_action
 admin = Blueprint("admin", __name__)
+logger = logging.getLogger(__name__)
 
 
 ADVENTURE_WRITE_STATUS = {
@@ -143,6 +150,163 @@ def generate_adventure_outline():
         success=True,
     )
     return jsonify(authoring_result_payload(result, personas)), 200
+
+
+def _authoring_gateway():
+    gateway = current_app.extensions.get("ai_authoring_gateway")
+    if gateway is not None:
+        return gateway
+    return LangChainAuthoringGateway.create(
+        model_name=current_app.config.get("AI_AUTHORING_MODEL", "gpt-4.1-mini"),
+        temperature=current_app.config.get("AI_AUTHORING_TEMPERATURE", 0.3),
+    )
+
+
+def _validation_error_details(exc: ValidationError) -> list[dict[str, str]]:
+    details = []
+    for error in exc.errors():
+        path = ""
+        for part in error["loc"]:
+            if isinstance(part, int):
+                path += f"[{part}]"
+            elif path:
+                path += f".{part}"
+            else:
+                path = str(part)
+        details.append({
+            "path": path or "request",
+            "message": error["msg"],
+            "type": error["type"],
+        })
+    return details
+
+
+def _validation_failure_response(
+    exc: ValidationError,
+    *,
+    context: str,
+):
+    details = _validation_error_details(exc)
+    logger.warning(
+        "AI authoring request validation failed actor_id=%s context=%s errors=%s",
+        current_user.student_id,
+        context,
+        [
+            {"path": detail["path"], "type": detail["type"]}
+            for detail in details
+        ],
+    )
+    record_admin_action(
+        actor_id=current_user.student_id,
+        action=f"adventure_{context}.validate",
+        target="adventure:draft",
+        success=False,
+    )
+    reasons = "; ".join(
+        f'{detail["path"]}: {detail["message"]}' for detail in details
+    )
+    return jsonify({
+        "message": f"Please correct the approved project: {reasons}.",
+        "errors": details,
+    }), 400
+
+
+@admin.route("/api/adventures/ai/draft", methods=["POST"])
+@admin_required(api=True, user_getter=lambda: current_user)
+def generate_full_adventure_draft():
+    try:
+        project = FullDraftProject.model_validate(request.get_json(silent=True))
+    except ValidationError as exc:
+        return _validation_failure_response(exc, context="draft_generation")
+
+    try:
+        gateway = _authoring_gateway()
+        personas = dm.list_personas_for_locale(project.brief.target_locale)
+        draft = FullDraftService(gateway).generate(project, personas)
+    except AuthoringConflictError as exc:
+        return jsonify({"message": str(exc)}), 409
+    except AuthoringGenerationError:
+        logger.exception(
+            "AI adventure draft generation failed actor_id=%s",
+            current_user.student_id,
+        )
+        record_admin_action(
+            actor_id=current_user.student_id,
+            action="adventure_draft.generate",
+            target="adventure:draft",
+            success=False,
+        )
+        return jsonify({
+            "message": "The AI could not generate a valid adventure draft. Please try again."
+        }), 502
+    except Exception as exc:
+        logger.error(
+            "AI adventure gateway initialization failed actor_id=%s error_type=%s",
+            current_user.student_id,
+            type(exc).__name__,
+        )
+        record_admin_action(
+            actor_id=current_user.student_id,
+            action="adventure_draft.generate",
+            target="adventure:draft",
+            success=False,
+        )
+        return jsonify({
+            "message": "The AI could not generate a valid adventure draft. Please try again."
+        }), 502
+
+    record_admin_action(
+        actor_id=current_user.student_id,
+        action="adventure_draft.generate",
+        target="adventure:draft",
+        success=True,
+    )
+    return jsonify(draft.model_dump(mode="json")), 200
+
+
+@admin.route("/api/adventures/ai/draft/save", methods=["POST"])
+@admin_required(api=True, user_getter=lambda: current_user)
+def save_full_adventure_draft():
+    payload = request.get_json(silent=True) or {}
+    try:
+        project = FullDraftProject.model_validate(payload.get("project"))
+        draft = FullAdventureDraft.model_validate(payload.get("draft"))
+        FullDraftService.validate_draft(project, draft)
+    except ValidationError as exc:
+        return _validation_failure_response(exc, context="draft_save")
+    except AuthoringGenerationError as exc:
+        logger.warning(
+            "AI adventure save boundary rejected actor_id=%s error_type=%s",
+            current_user.student_id,
+            type(exc).__name__,
+        )
+        return jsonify({"message": f"The adventure draft is invalid: {exc}."}), 400
+
+    adventure, created, reused, message, error_kind = (
+        dm.save_generated_adventure_draft(project, draft, current_user.email)
+    )
+    if adventure is None:
+        record_admin_action(
+            actor_id=current_user.student_id,
+            action="adventure_draft.save",
+            target="adventure:new",
+            success=False,
+        )
+        return jsonify({"message": message}), ADVENTURE_WRITE_STATUS.get(error_kind, 500)
+
+    record_admin_action(
+        actor_id=current_user.student_id,
+        action="adventure_draft.save",
+        target=f"adventure:{adventure.adventure_id}",
+        success=True,
+    )
+    return jsonify({
+        "adventure_id": adventure.adventure_id,
+        "created_personas": created,
+        "reused_personas": reused,
+        "redirect_url": f"/admin/adventures/{adventure.adventure_id}/edit",
+        "message": message,
+    }), 201
 
 
 @admin.route("/api/adventures/", methods=["POST"])

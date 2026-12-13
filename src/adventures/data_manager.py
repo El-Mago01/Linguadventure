@@ -420,6 +420,118 @@ class AdventureDataManager:
             None,
         )
 
+    @staticmethod
+    def save_generated_adventure_draft(
+        project,
+        draft,
+        creator: str,
+    ) -> tuple[Adventure | None, dict[str, int], dict[str, int], str, str | None]:
+        """Persist an approved AI draft and its new personas in one transaction."""
+        resolution_by_key = {
+            resolution.proposal_key: resolution
+            for resolution in project.persona_resolutions
+        }
+        reused_personas: dict[str, int] = {}
+        created_personas: dict[str, int] = {}
+
+        try:
+            for proposal_key, resolution in resolution_by_key.items():
+                if resolution.mode != "reuse":
+                    continue
+                persona = db.session.get(Persona, resolution.persona_id)
+                if (
+                    persona is None
+                    or persona.target_locale != project.brief.target_locale
+                    or persona.status == "retired"
+                ):
+                    db.session.rollback()
+                    return (
+                        None,
+                        {},
+                        {},
+                        "A selected persona is no longer available. Review the persona choices and try again.",
+                        "conflict",
+                    )
+                reused_personas[proposal_key] = persona.persona_id
+
+            for generated in draft.new_personas:
+                new_persona = Persona(
+                    first_name=generated.first_name,
+                    last_name=generated.last_name,
+                    nationality=generated.nationality,
+                    description=generated.description,
+                    gender=generated.gender,
+                    age=generated.age,
+                    role=generated.role,
+                    target_locale=project.brief.target_locale,
+                    status="draft",
+                    slug=_available_variant_slug(
+                        Persona,
+                        project.brief.target_locale,
+                        f"{generated.first_name}-{generated.last_name}",
+                    ),
+                )
+                db.session.add(new_persona)
+                db.session.flush()
+                created_personas[generated.proposal_key] = new_persona.persona_id
+
+            persona_ids = reused_personas | created_personas
+            generated_adventure = draft.adventure
+            new_adventure = Adventure(
+                title=generated_adventure.title,
+                creator=creator,
+                slug=_available_variant_slug(
+                    Adventure,
+                    project.brief.target_locale,
+                    generated_adventure.title,
+                ),
+                target_locale=project.brief.target_locale,
+                authoring_locale=project.brief.authoring_locale,
+                status="draft",
+                complexity=generated_adventure.complexity,
+                minutes=generated_adventure.minutes,
+                setting=generated_adventure.setting,
+                description=generated_adventure.description,
+                intro=generated_adventure.intro,
+                objectives=generated_adventure.objectives,
+                story_outline=generated_adventure.story_outline,
+                cliff_hanger=generated_adventure.cliff_hanger,
+                image_url="",
+            )
+            db.session.add(new_adventure)
+            db.session.flush()
+
+            for scene_order_nr, generated_scene in enumerate(draft.scenes, start=1):
+                scene_data = generated_scene.model_dump(mode="json")
+                scene_data["persona_id"] = persona_ids[generated_scene.persona_key]
+                new_scene = Scene(adventure_id=new_adventure.adventure_id)
+                AdventureDataManager._apply_scene_data(
+                    new_scene,
+                    scene_data,
+                    scene_order_nr,
+                )
+                db.session.add(new_scene)
+
+            db.session.commit()
+        except (KeyError, TypeError, ValueError, RuntimeError, SQLAlchemyError):
+            db.session.rollback()
+            logging.exception("Could not save generated adventure draft")
+            return (
+                None,
+                {},
+                {},
+                "The adventure could not be saved because of a storage error. Try again.",
+                "storage",
+            )
+
+        return (
+            new_adventure,
+            created_personas,
+            reused_personas,
+            "Adventure draft saved successfully",
+            None,
+        )
+
 
     @staticmethod
     def get_all_adventures(target_language=None, sorting_command=None) -> list[dict]  |None:

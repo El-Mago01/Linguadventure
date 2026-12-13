@@ -11,8 +11,8 @@
     <header class="mb-8 flex flex-wrap items-start justify-between gap-5">
         <div>
             <p class="text-xs font-semibold uppercase tracking-[0.2em] text-teal-400">Administration · AI creator</p>
-            <h1 class="mt-2 text-3xl font-bold">Create an adventure outline</h1>
-            <p class="mt-3 max-w-3xl text-slate-400">Describe the experience you want. The AI may ask one short round of questions before preparing a reviewable outline. Nothing is stored in the database yet.</p>
+            <h1 class="mt-2 text-3xl font-bold">Create an adventure with AI</h1>
+            <p class="mt-3 max-w-3xl text-slate-400">Describe the experience, review its outline, decide which personas to reuse, and preview the complete draft. Nothing is stored in the database until you choose Save draft.</p>
         </div>
         <div class="flex flex-wrap gap-3">
             <a href="/admin/adventures/new" class="rounded-xl border border-white/15 px-4 py-2.5 text-sm font-semibold hover:bg-white/5">Create manually</a>
@@ -99,6 +99,26 @@
                     <button id="regenerate-outline" type="button" class="rounded-xl border border-white/15 px-4 py-2.5 font-semibold">Regenerate</button>
                 </div>
             </section>
+
+            <section id="persona-resolution-panel" class="hidden rounded-2xl border border-sky-400/25 bg-white/5 p-6">
+                <p class="text-xs font-semibold uppercase tracking-widest text-sky-400">Step 4 · Personas</p>
+                <h2 class="mt-1 text-xl font-bold">Reuse or create each persona</h2>
+                <p class="mt-2 text-sm text-slate-400">Make an explicit choice for every proposed persona. Existing personas will not be changed.</p>
+                <div id="persona-resolution-list" class="mt-5 grid gap-4"></div>
+                <button id="generate-draft" type="button" class="mt-5 rounded-xl bg-teal-400 px-4 py-2.5 font-bold text-slate-950">Generate complete draft</button>
+            </section>
+
+            <section id="full-draft-panel" class="hidden rounded-2xl border border-emerald-400/25 bg-white/5 p-6">
+                <p class="text-xs font-semibold uppercase tracking-widest text-emerald-400">Step 5 · Final preview</p>
+                <h2 class="mt-1 text-xl font-bold">Complete adventure draft</h2>
+                <p class="mt-2 text-sm text-slate-400">This preview is read-only. Save it as a draft, or go back and generate another version.</p>
+                <div id="full-draft-preview" class="mt-5 grid gap-4"></div>
+                <div class="mt-6 flex flex-wrap gap-3">
+                    <button id="save-draft" type="button" class="rounded-xl bg-teal-400 px-4 py-2.5 font-bold text-slate-950">Save draft</button>
+                    <button id="regenerate-draft" type="button" class="rounded-xl border border-white/15 px-4 py-2.5 font-semibold">Regenerate full draft</button>
+                    <button id="back-to-personas" type="button" class="rounded-xl border border-white/15 px-4 py-2.5 font-semibold">Back to persona choices</button>
+                </div>
+            </section>
             <p id="status" class="min-h-6 text-sm text-slate-300" role="status" aria-live="polite"></p>
         </div>
     </div>
@@ -107,7 +127,9 @@
 (() => {
     'use strict';
     const STORAGE_KEY = 'linguadventure_ai_creator_v1';
-    const API_URL = '/api/adventures/ai/outline';
+    const OUTLINE_API_URL = '/api/adventures/ai/outline';
+    const DRAFT_API_URL = '/api/adventures/ai/draft';
+    const SAVE_API_URL = '/api/adventures/ai/draft/save';
     const fieldIds = [
         'target_locale', 'authoring_locale', 'complexity', 'premise',
         'learning_objectives', 'setting', 'tone', 'language_focus',
@@ -124,8 +146,10 @@
             preferred_scene_count: null
         },
         questions: [], clarification_answers: [], outline: null, approved: false,
+        persona_reuse_suggestions: {}, persona_resolutions: [], full_draft: null,
     });
     let state = emptyState();
+    let personaCatalog = [];
     const answerInputs = new Map();
 
     function save() {
@@ -138,13 +162,19 @@
         return node;
     }
     function captureBrief() {
+        const previous = JSON.stringify(state.brief);
         for (const id of fieldIds) {
             const value = el(id).value;
             state.brief[id] = ['approximate_minutes', 'preferred_scene_count'].includes(id)
                 ? (value === '' ? null : Number(value))
                 : value;
         }
-        state.approved = false;
+        if (JSON.stringify(state.brief) !== previous) {
+            state.approved = false;
+            state.persona_reuse_suggestions = {};
+            state.persona_resolutions = [];
+            state.full_draft = null;
+        }
         save();
     }
     function renderBrief() {
@@ -183,7 +213,9 @@
         el('objectives-list').replaceChildren(...outline.objectives.map(item => textNode(`• ${item}`)));
         el('assumptions-list').replaceChildren(...outline.assumptions.map(item => textNode(`• ${item}`)));
         el('personas-list').replaceChildren(...outline.personas.map(persona => {
-            const reuseNames = (persona.reuse_candidates ?? []).map(candidate => `${candidate.display_name} (${candidate.role}, ${candidate.status})`);
+            const reuseNames = (
+                state.persona_reuse_suggestions[persona.proposal_key] ?? []
+            ).map(candidate => `${candidate.display_name} (${candidate.role}, ${candidate.status})`);
             const reuse = reuseNames.length
                 ? ` Possible existing personas: ${reuseNames.join('; ')}.` : '';
             return textNode(`${persona.name_or_role} — ${persona.narrative_role}. ${persona.description}.${reuse}`, 'rounded-xl bg-slate-900 p-3 text-slate-300');
@@ -193,13 +225,104 @@
         ));
         el('approve-outline').textContent = state.approved ? 'Outline approved' : 'Approve outline';
     }
+    function resolutionFor(proposalKey) {
+        return state.persona_resolutions.find(item => item.proposal_key === proposalKey);
+    }
+    function renderPersonaResolutions() {
+        const panel = el('persona-resolution-panel');
+        const visible = Boolean(state.approved && state.outline && !state.full_draft);
+        panel.classList.toggle('hidden', !visible);
+        const list = el('persona-resolution-list');
+        list.replaceChildren();
+        if (!visible) return;
+        for (const proposal of state.outline.personas) {
+            const card = document.createElement('div');
+            card.className = 'grid gap-3 rounded-xl bg-slate-900 p-4';
+            card.append(textNode(`${proposal.name_or_role} — ${proposal.narrative_role}`, 'font-semibold'));
+            const select = document.createElement('select');
+            select.className = 'rounded-xl border border-white/15 bg-slate-950 px-3 py-2.5';
+            const prompt = document.createElement('option');
+            prompt.value = '';
+            prompt.textContent = 'Choose reuse or create';
+            select.append(prompt);
+            const createOption = document.createElement('option');
+            createOption.value = 'create';
+            createOption.textContent = 'Create a new draft persona';
+            select.append(createOption);
+            const candidateIds = proposal.reuse_candidate_ids ?? [];
+            const orderedCatalog = [...personaCatalog].sort((left, right) => {
+                const leftCandidate = candidateIds.includes(left.persona_id) ? 0 : 1;
+                const rightCandidate = candidateIds.includes(right.persona_id) ? 0 : 1;
+                return leftCandidate - rightCandidate;
+            });
+            for (const persona of orderedCatalog) {
+                const option = document.createElement('option');
+                option.value = `reuse:${persona.persona_id}`;
+                option.textContent = `Reuse ${persona.first_name} ${persona.last_name} (${persona.role})${candidateIds.includes(persona.persona_id) ? ' · suggested' : ''}`;
+                select.append(option);
+            }
+            const resolution = resolutionFor(proposal.proposal_key);
+            select.value = resolution
+                ? (resolution.mode === 'create' ? 'create' : `reuse:${resolution.persona_id}`)
+                : '';
+            select.addEventListener('change', () => {
+                state.persona_resolutions = state.persona_resolutions.filter(
+                    item => item.proposal_key !== proposal.proposal_key
+                );
+                if (select.value === 'create') {
+                    state.persona_resolutions.push({proposal_key: proposal.proposal_key, mode: 'create'});
+                } else if (select.value.startsWith('reuse:')) {
+                    state.persona_resolutions.push({
+                        proposal_key: proposal.proposal_key,
+                        mode: 'reuse',
+                        persona_id: Number(select.value.split(':')[1]),
+                    });
+                }
+                state.full_draft = null;
+                save();
+            });
+            card.append(select);
+            list.append(card);
+        }
+    }
+    function renderFullDraft() {
+        const draft = state.full_draft;
+        el('full-draft-panel').classList.toggle('hidden', !draft);
+        const preview = el('full-draft-preview');
+        preview.replaceChildren();
+        preview.textContent = draft?.adventure?.title ?? '';
+        if (!draft) return;
+        const adventure = draft.adventure;
+        preview.append(textNode(
+            `${adventure.title} · ${adventure.complexity} complexity · approximately ${adventure.minutes} total minutes`,
+            'rounded-xl bg-slate-900 p-4 font-semibold'
+        ));
+        preview.append(textNode(
+            `${adventure.description} Setting: ${adventure.setting} Introduction: ${adventure.intro} Objectives: ${adventure.objectives} Story outline: ${adventure.story_outline} Ending: ${adventure.cliff_hanger}`,
+            'rounded-xl bg-slate-900 p-4 text-slate-300'
+        ));
+        for (const persona of draft.new_personas) {
+            preview.append(textNode(
+                `New draft persona: ${persona.first_name} ${persona.last_name} — ${persona.role}. ${persona.description}`,
+                'rounded-xl bg-slate-900 p-4 text-slate-300'
+            ));
+        }
+        for (const [index, scene] of draft.scenes.entries()) {
+            preview.append(textNode(
+                `${index + 1}. ${scene.title} — ${scene.situation} Goal: ${scene.goal} Steps: ${scene.steps} Location: ${scene.location} Learning focus: ${scene.learning_focus} Vocabulary: ${scene.vocabulary} Grammar: ${scene.grammar} Must: ${scene.must} Must not: ${scene.must_not} Exit: ${scene.exit} Ending: ${scene.ending}`,
+                'rounded-xl bg-slate-900 p-4 text-slate-300'
+            ));
+        }
+    }
     function render() {
         renderBrief();
         renderQuestions();
         renderOutline();
+        renderPersonaResolutions();
+        renderFullDraft();
     }
     function setBusy(busy) {
-        for (const id of ['generate-outline', 'submit-answers', 'use-defaults', 'regenerate-outline']) {
+        for (const id of ['generate-outline', 'submit-answers', 'use-defaults', 'regenerate-outline', 'generate-draft', 'regenerate-draft']) {
             el(id).disabled = busy;
         }
     }
@@ -218,7 +341,7 @@
             use_sensible_defaults: useDefaults,
         };
         try {
-            const response = await fetch(API_URL, {
+            const response = await fetch(OUTLINE_API_URL, {
                 method: 'POST', headers: {'Content-Type': 'application/json'},
                 body: JSON.stringify(payload),
             });
@@ -229,12 +352,18 @@
                 state.clarification_answers = [];
                 state.outline = null;
                 state.approved = false;
+                state.persona_reuse_suggestions = {};
+                state.persona_resolutions = [];
+                state.full_draft = null;
                 el('status').textContent = 'Answer the focused questions or use sensible defaults.';
             } else if (result.status === 'outline_ready') {
                 state.questions = [];
                 state.clarification_answers = [];
                 state.outline = result.outline;
+                state.persona_reuse_suggestions = result.persona_reuse_suggestions ?? {};
                 state.approved = false;
+                state.persona_resolutions = [];
+                state.full_draft = null;
                 el('status').textContent = 'Outline generated. Review it before approval.';
             } else {
                 throw new Error('The server returned an unexpected outline result.');
@@ -242,11 +371,83 @@
             save();
             renderQuestions();
             renderOutline();
+            renderPersonaResolutions();
+            renderFullDraft();
         } catch (error) {
             console.error(error);
             el('status').textContent = error.message;
         } finally {
             setBusy(false);
+        }
+    }
+
+    function projectPayload() {
+        const canonicalOutline = state.outline ? {
+            ...state.outline,
+            personas: state.outline.personas.map(persona => {
+                const {reuse_candidates: _displayOnly, ...canonicalPersona} = persona;
+                return canonicalPersona;
+            }),
+        } : null;
+        return {
+            brief: state.brief,
+            outline: canonicalOutline,
+            persona_resolutions: state.persona_resolutions,
+        };
+    }
+    async function loadPersonaCatalog() {
+        const response = await fetch(`/api/personas?target_locale=${encodeURIComponent(state.brief.target_locale)}`);
+        const result = await response.json().catch(() => []);
+        if (!response.ok) throw new Error(result.message || 'Could not load the persona catalog.');
+        personaCatalog = result;
+    }
+    async function generateFullDraft() {
+        if (!state.outline || !state.approved) return;
+        const expected = new Set(state.outline.personas.map(persona => persona.proposal_key));
+        const actual = new Set(state.persona_resolutions.map(item => item.proposal_key));
+        if (actual.size !== expected.size || [...expected].some(key => !actual.has(key))) {
+            el('status').textContent = 'Choose whether to reuse or create every persona.';
+            return;
+        }
+        setBusy(true);
+        el('status').textContent = 'Generating the complete adventure draft...';
+        try {
+            const response = await fetch(DRAFT_API_URL, {
+                method: 'POST', headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify(projectPayload()),
+            });
+            const result = await response.json().catch(() => ({}));
+            if (!response.ok) throw new Error(result.message || `Draft generation failed (HTTP ${response.status}).`);
+            state.full_draft = result;
+            save();
+            renderPersonaResolutions();
+            renderFullDraft();
+            el('status').textContent = 'Complete draft generated. Review everything before saving.';
+        } catch (error) {
+            console.error(error);
+            el('status').textContent = error.message;
+        } finally {
+            setBusy(false);
+        }
+    }
+
+    async function saveFullDraft() {
+        if (!state.full_draft) return;
+        el('save-draft').disabled = true;
+        el('status').textContent = 'Saving the adventure and new personas...';
+        try {
+            const response = await fetch(SAVE_API_URL, {
+                method: 'POST', headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({project: projectPayload(), draft: state.full_draft}),
+            });
+            const result = await response.json().catch(() => ({}));
+            if (!response.ok) throw new Error(result.message || `Saving failed (HTTP ${response.status}).`);
+            localStorage.removeItem(STORAGE_KEY);
+            window.location.assign(result.redirect_url);
+        } catch (error) {
+            console.error(error);
+            el('status').textContent = error.message;
+            el('save-draft').disabled = false;
         }
     }
 
@@ -264,13 +465,39 @@
         }
         generate(false);
     });
-    el('approve-outline').addEventListener('click', () => {
+    el('approve-outline').addEventListener('click', async () => {
         if (!state.outline) return;
         state.approved = true;
+        state.full_draft = null;
         save();
         renderOutline();
-        el('status').textContent = 'Outline approved and saved in this browser. MC-6c will turn it into a complete draft.';
+        try {
+            await loadPersonaCatalog();
+            renderPersonaResolutions();
+            el('status').textContent = 'Outline approved and saved in this browser. Choose how to resolve every persona.';
+        } catch (error) {
+            console.error(error);
+            state.approved = false;
+            save();
+            renderOutline();
+            el('status').textContent = error.message;
+        }
     });
+    el('generate-draft').addEventListener('click', generateFullDraft);
+    el('regenerate-draft').addEventListener('click', generateFullDraft);
+    el('back-to-personas').addEventListener('click', async () => {
+        state.full_draft = null;
+        save();
+        try {
+            if (!personaCatalog.length) await loadPersonaCatalog();
+        } catch (error) {
+            console.error(error);
+            el('status').textContent = error.message;
+        }
+        renderPersonaResolutions();
+        renderFullDraft();
+    });
+    el('save-draft').addEventListener('click', saveFullDraft);
     el('reset-creator').addEventListener('click', () => {
         if (!confirm('Clear this browser-local authoring draft?')) return;
         localStorage.removeItem(STORAGE_KEY);
@@ -281,6 +508,19 @@
 
     try {
         const stored = JSON.parse(localStorage.getItem(STORAGE_KEY));
+        let migratedLegacySuggestions = false;
+        if (stored?.outline?.personas && Array.isArray(stored.outline.personas)) {
+            stored.persona_reuse_suggestions = {
+                ...(stored.persona_reuse_suggestions ?? {}),
+            };
+            for (const persona of stored.outline.personas) {
+                if (Array.isArray(persona.reuse_candidates)) {
+                    stored.persona_reuse_suggestions[persona.proposal_key] = persona.reuse_candidates;
+                    delete persona.reuse_candidates;
+                    migratedLegacySuggestions = true;
+                }
+            }
+        }
         const validBrief = stored?.brief
             && typeof stored.brief.target_locale === 'string'
             && typeof stored.brief.authoring_locale === 'string'
@@ -294,7 +534,14 @@
             && Array.isArray(stored.outline.scenes)
             && Array.isArray(stored.outline.assumptions)
         );
-        if (!validBrief || !Array.isArray(stored.questions) || !validOutline) {
+        const validResolutions = stored?.persona_resolutions == null
+            || Array.isArray(stored.persona_resolutions);
+        const validFullDraft = stored?.full_draft == null || (
+            typeof stored.full_draft.adventure?.title === 'string'
+            && Array.isArray(stored.full_draft.new_personas)
+            && Array.isArray(stored.full_draft.scenes)
+        );
+        if (!validBrief || !Array.isArray(stored.questions) || !validOutline || !validResolutions || !validFullDraft) {
             if (stored !== null) throw new Error('Invalid browser-local project');
         } else {
             const defaults = emptyState();
@@ -303,6 +550,7 @@
                 ...stored,
                 brief: {...defaults.brief, ...stored.brief},
             };
+            if (migratedLegacySuggestions) save();
         }
     } catch (_error) {
         localStorage.removeItem(STORAGE_KEY);
