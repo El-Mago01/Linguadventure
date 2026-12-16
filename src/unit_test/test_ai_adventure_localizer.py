@@ -686,6 +686,7 @@ class LocalizationStubGateway:
     def __init__(self, result):
         self.result = result
         self.payload = None
+        self.payloads = []
         self.output_schema = None
         self.system_prompt = None
         self.calls = 0
@@ -694,7 +695,10 @@ class LocalizationStubGateway:
         self.calls += 1
         self.system_prompt = system_prompt
         self.payload = payload
+        self.payloads.append(payload)
         self.output_schema = output_schema
+        if isinstance(self.result, list):
+            return deepcopy(self.result[self.calls - 1])
         return deepcopy(self.result)
 
 
@@ -775,6 +779,69 @@ def test_localization_draft_request_requires_plan_and_complete_persona_decisions
     )
     with pytest.raises(ValidationError, match="exactly one decision"):
         ai_localizer.LocalizationDraftRequest.model_validate(payload)
+
+
+def localization_draft_refinement_request_payload(
+    ids,
+    *,
+    scope=None,
+    feedback="Make the selected section more vivid.",
+    reused_persona_id=None,
+):
+    payload = localization_draft_request_payload(
+        ids,
+        reused_persona_id=reused_persona_id,
+    )
+    return {
+        **payload,
+        "draft": localization_full_draft_payload(),
+        "scope": scope or {
+            "type": "scene",
+            "key": "find-courier",
+        },
+        "feedback": feedback,
+    }
+
+
+def test_localization_draft_refinement_request_accepts_existing_scene(
+    localization_database,
+):
+    _app, ids = localization_database
+
+    request_model = (
+        ai_localizer.LocalizationDraftRefinementRequest.model_validate(
+            localization_draft_refinement_request_payload(ids)
+        )
+    )
+
+    assert request_model.scope.type == "scene"
+    assert request_model.scope.key == "find-courier"
+
+
+def test_localization_draft_refinement_request_rejects_missing_scene(
+    localization_database,
+):
+    _app, ids = localization_database
+    payload = localization_draft_refinement_request_payload(
+        ids,
+        scope={"type": "scene", "key": "missing-scene"},
+    )
+
+    with pytest.raises(ValidationError, match="selected scene does not exist"):
+        ai_localizer.LocalizationDraftRefinementRequest.model_validate(payload)
+
+
+def test_localization_draft_refinement_request_rejects_reused_persona(
+    localization_database,
+):
+    _app, ids = localization_database
+    payload = localization_draft_refinement_request_payload(
+        ids,
+        scope={"type": "persona", "key": "pasticceria-owner"},
+    )
+
+    with pytest.raises(ValidationError, match="newly generated persona"):
+        ai_localizer.LocalizationDraftRefinementRequest.model_validate(payload)
 
 
 def test_localization_outline_service_uses_only_trusted_context_and_validated_brief(
@@ -1001,6 +1068,222 @@ def test_localization_full_draft_service_uses_trusted_localization_context(
         "session",
     ):
         assert forbidden not in serialized
+
+
+def prepare_localization_draft_refinement(localization_database, *, scope=None):
+    _app, ids = localization_database
+    request_model = (
+        ai_localizer.LocalizationDraftRefinementRequest.model_validate(
+            localization_draft_refinement_request_payload(ids, scope=scope)
+        )
+    )
+    context = ai_localizer.LocalizationPreparationService.prepare(
+        source_id=ids["source"],
+        expected_content_id=ids["source_content_id"],
+        brief=request_model.project.brief,
+    )
+    target_personas = db.session.execute(
+        db.select(Persona).where(Persona.target_locale == "it-IT")
+    ).scalars().all()
+    prepared = ai_localizer.LocalizationDraftRefinementService.prepare(
+        request_model,
+        context,
+        target_personas,
+    )
+    return ids, request_model, context, prepared
+
+
+def test_localization_draft_refinement_returns_scoped_proposal_from_trusted_data(
+    localization_database,
+):
+    ids, request_model, context, prepared = prepare_localization_draft_refinement(
+        localization_database
+    )
+    original_draft = request_model.draft.model_dump(mode="json")
+    revised_scene = deepcopy(original_draft["scenes"][1])
+    revised_scene["goal"] = "Conferma con precisione il nuovo indirizzo."
+    gateway = LocalizationStubGateway({
+        "summary": "The scene goal is now more precise.",
+        "scene": revised_scene,
+    })
+
+    proposal = ai_localizer.LocalizationDraftRefinementService(
+        gateway
+    ).refine(request_model, context, prepared)
+
+    assert [change.path for change in proposal.changes] == [
+        "scenes.find-courier.goal"
+    ]
+    assert proposal.proposed_draft.scenes[1].goal == revised_scene["goal"]
+    assert request_model.draft.model_dump(mode="json") == original_draft
+    assert gateway.payload == {
+        "source": context.source.model_dump(mode="json"),
+        "brief": request_model.project.brief.model_dump(mode="json"),
+        "plan": request_model.project.plan.model_dump(mode="json"),
+        "persona_resolutions": [
+            resolution.model_dump(mode="json", exclude_none=True)
+            for resolution in request_model.project.persona_resolutions
+        ],
+        "current_draft": original_draft,
+        "selected_section": original_draft["scenes"][1],
+        "reused_personas": prepared.reused_personas,
+        "persona_catalog": prepared.persona_catalog,
+        "scope": {"type": "scene", "key": "find-courier"},
+        "feedback": "Make the selected section more vivid.",
+    }
+    assert "learner-visible" in gateway.system_prompt
+    assert "target locale" in gateway.system_prompt
+    assert "authoring locale" in gateway.system_prompt
+    serialized = json.dumps(gateway.payload)
+    for forbidden in (
+        "image_url",
+        "family_id",
+        "student_id",
+        "learner_id",
+        "current_level",
+        "CEFR",
+        "progress",
+        "evaluation",
+        "session",
+    ):
+        assert forbidden not in serialized
+
+
+@pytest.mark.parametrize(
+    ("mutation", "message"),
+    [
+        (lambda scene: scene.update(scene_key="other-scene"), "scene key"),
+        (
+            lambda scene: scene.update(persona_key="pasticceria-owner"),
+            "primary persona",
+        ),
+    ],
+)
+def test_localization_draft_refinement_rejects_scene_identity_changes(
+    localization_database,
+    mutation,
+    message,
+):
+    _ids, request_model, context, prepared = (
+        prepare_localization_draft_refinement(localization_database)
+    )
+    revised_scene = request_model.draft.scenes[1].model_dump(mode="json")
+    mutation(revised_scene)
+
+    with pytest.raises(ai_localizer.LocalizationGenerationError, match=message):
+        ai_localizer.LocalizationDraftRefinementService(
+            LocalizationStubGateway({
+                "summary": "Changed the selected scene.",
+                "scene": revised_scene,
+            })
+        ).refine(request_model, context, prepared)
+
+
+@pytest.mark.parametrize(
+    ("scope", "result_field", "mutation", "message"),
+    [
+        (
+            {"type": "adventure"},
+            "adventure",
+            lambda section: section.update(complexity="complex"),
+            "complexity",
+        ),
+        (
+            {"type": "persona", "key": "courier"},
+            "persona",
+            lambda section: section.update(proposal_key="other-persona"),
+            "proposal key",
+        ),
+    ],
+)
+def test_localization_draft_refinement_preserves_other_stable_identity(
+    localization_database,
+    scope,
+    result_field,
+    mutation,
+    message,
+):
+    _ids, request_model, context, prepared = (
+        prepare_localization_draft_refinement(
+            localization_database,
+            scope=scope,
+        )
+    )
+    if scope["type"] == "adventure":
+        revised_section = request_model.draft.adventure.model_dump(mode="json")
+    else:
+        revised_section = request_model.draft.new_personas[0].model_dump(
+            mode="json"
+        )
+    mutation(revised_section)
+
+    with pytest.raises(ai_localizer.LocalizationGenerationError, match=message):
+        ai_localizer.LocalizationDraftRefinementService(
+            LocalizationStubGateway({
+                "summary": "Changed the selected section.",
+                result_field: revised_section,
+            })
+        ).refine(request_model, context, prepared)
+
+
+def test_localization_persona_refinement_retries_name_collision(
+    localization_database,
+):
+    scope = {"type": "persona", "key": "courier"}
+    _ids, request_model, context, prepared = (
+        prepare_localization_draft_refinement(
+            localization_database,
+            scope=scope,
+        )
+    )
+    colliding = request_model.draft.new_personas[0].model_dump(mode="json")
+    colliding.update(first_name="Giulia", last_name="Rossi")
+    corrected = deepcopy(colliding)
+    corrected.update(first_name="Elena", last_name="Ferri")
+    gateway = LocalizationStubGateway([
+        {
+            "summary": "Refined the courier.",
+            "persona": colliding,
+        },
+        {
+            "summary": "Refined the courier with a unique identity.",
+            "persona": corrected,
+        },
+    ])
+
+    proposal = ai_localizer.LocalizationDraftRefinementService(
+        gateway
+    ).refine(request_model, context, prepared)
+
+    assert proposal.proposed_draft.new_personas[0].first_name == "Elena"
+    assert gateway.calls == 2
+    assert gateway.payloads[1]["validation_feedback"] == {
+        "code": "persona_name_collision",
+        "rejected_name": "Giulia Rossi",
+        "instruction": (
+            "Generate a different full name that is not used by an existing "
+            "or newly generated persona."
+        ),
+    }
+
+
+def test_localization_draft_refinement_rejects_no_change(
+    localization_database,
+):
+    _ids, request_model, context, prepared = (
+        prepare_localization_draft_refinement(localization_database)
+    )
+
+    with pytest.raises(
+        ai_localizer.LocalizationGenerationError,
+        match="did not change",
+    ):
+        ai_localizer.LocalizationDraftRefinementService(
+            LocalizationStubGateway({
+                "summary": "No material change was needed.",
+                "scene": request_model.draft.scenes[1].model_dump(mode="json"),
+            })
+        ).refine(request_model, context, prepared)
 
 
 @pytest.mark.parametrize("persona_key", ["retired_target", "source"])
@@ -1534,6 +1817,249 @@ def test_localization_draft_api_hides_gateway_failures(
             "Please try again."
         ),
     }
+    assert "PRIVATE" not in response.get_data(as_text=True)
+
+
+def localization_scene_refinement_result():
+    scene = deepcopy(localization_full_draft_payload()["scenes"][1])
+    scene["goal"] = "Conferma con precisione il nuovo indirizzo."
+    return {
+        "summary": "The scene goal is now more precise.",
+        "scene": scene,
+    }
+
+
+def test_localization_draft_refinement_api_is_admin_only(
+    localization_database,
+):
+    app, ids = localization_database
+    payload = localization_draft_refinement_request_payload(ids)
+
+    with app.test_client() as client:
+        anonymous = client.post(
+            f"/api/adventures/{ids['source']}/localization/draft/refine",
+            json=payload,
+        )
+    g.pop("_login_user", None)
+    with app.test_client() as client:
+        log_in(client, ids["learner"])
+        learner = client.post(
+            f"/api/adventures/{ids['source']}/localization/draft/refine",
+            json=payload,
+        )
+
+    assert anonymous.status_code == 401
+    assert learner.status_code == 403
+
+
+def test_localization_draft_refinement_api_returns_read_only_proposal(
+    localization_database,
+    caplog,
+):
+    app, ids = localization_database
+    gateway = LocalizationStubGateway(localization_scene_refinement_result())
+    app.extensions["ai_authoring_gateway"] = gateway
+    before = (
+        db.session.query(Adventure).count(),
+        db.session.query(Scene).count(),
+        db.session.query(Persona).count(),
+    )
+
+    caplog.set_level("INFO", logger="security.audit")
+    with app.test_client() as client:
+        log_in(client, ids["admin"])
+        response = client.post(
+            f"/api/adventures/{ids['source']}/localization/draft/refine",
+            json=localization_draft_refinement_request_payload(ids),
+        )
+
+    assert response.status_code == 200
+    body = response.get_json()
+    assert body["summary"] == "The scene goal is now more precise."
+    assert [change["path"] for change in body["changes"]] == [
+        "scenes.find-courier.goal"
+    ]
+    assert body["proposed_draft"]["scenes"][1]["goal"] == (
+        "Conferma con precisione il nuovo indirizzo."
+    )
+    assert gateway.calls == 1
+    assert f'"target": "adventure:{ids["source"]}"' in caplog.text
+    assert '"success": true' in caplog.text
+    assert before == (
+        db.session.query(Adventure).count(),
+        db.session.query(Scene).count(),
+        db.session.query(Persona).count(),
+    )
+
+
+def test_localization_draft_refinement_api_rejects_invalid_current_draft_before_gateway(
+    localization_database,
+):
+    app, ids = localization_database
+    gateway = LocalizationStubGateway(localization_scene_refinement_result())
+    app.extensions["ai_authoring_gateway"] = gateway
+    payload = localization_draft_refinement_request_payload(ids)
+    payload["draft"]["adventure"]["complexity"] = "complex"
+
+    with app.test_client() as client:
+        log_in(client, ids["admin"])
+        response = client.post(
+            f"/api/adventures/{ids['source']}/localization/draft/refine",
+            json=payload,
+        )
+
+    assert response.status_code == 400
+    assert response.get_json()["errors"] == [{
+        "path": "draft",
+        "message": (
+            "The current localized draft is inconsistent with the approved "
+            "plan."
+        ),
+        "type": "value_error",
+    }]
+    assert gateway.calls == 0
+
+
+def test_localization_draft_refinement_api_rejects_stale_reuse_before_gateway(
+    localization_database,
+):
+    app, ids = localization_database
+    gateway = LocalizationStubGateway(localization_scene_refinement_result())
+    app.extensions["ai_authoring_gateway"] = gateway
+
+    with app.test_client() as client:
+        log_in(client, ids["admin"])
+        response = client.post(
+            f"/api/adventures/{ids['source']}/localization/draft/refine",
+            json=localization_draft_refinement_request_payload(
+                ids,
+                reused_persona_id=ids["retired_target"],
+            ),
+        )
+
+    assert response.status_code == 409
+    assert response.get_json()["code"] == "persona_reuse_conflict"
+    assert gateway.calls == 0
+
+
+def test_localization_draft_refinement_api_rejects_invalid_plan_before_gateway(
+    localization_database,
+):
+    app, ids = localization_database
+    gateway = LocalizationStubGateway(localization_scene_refinement_result())
+    app.extensions["ai_authoring_gateway"] = gateway
+    payload = localization_draft_refinement_request_payload(ids)
+    payload["project"]["plan"]["proposed_outline"]["complexity"] = "complex"
+
+    with app.test_client() as client:
+        log_in(client, ids["admin"])
+        response = client.post(
+            f"/api/adventures/{ids['source']}/localization/draft/refine",
+            json=payload,
+        )
+
+    assert response.status_code == 400
+    assert response.get_json()["errors"][0]["path"] == "project.plan"
+    assert gateway.calls == 0
+
+
+def test_localization_draft_refinement_api_preserves_preparation_failure(
+    localization_database,
+):
+    app, ids = localization_database
+    gateway = LocalizationStubGateway(localization_scene_refinement_result())
+    app.extensions["ai_authoring_gateway"] = gateway
+    payload = localization_draft_refinement_request_payload(ids)
+    payload["source_content_id"] = str(uuid4())
+
+    with app.test_client() as client:
+        log_in(client, ids["admin"])
+        response = client.post(
+            f"/api/adventures/{ids['source']}/localization/draft/refine",
+            json=payload,
+        )
+
+    assert response.status_code == 409
+    assert response.get_json()["code"] == "source_content_mismatch"
+    assert gateway.calls == 0
+
+
+def test_localization_draft_refinement_api_reports_no_change_safely(
+    localization_database,
+):
+    app, ids = localization_database
+    current_scene = localization_full_draft_payload()["scenes"][1]
+    gateway = LocalizationStubGateway({
+        "summary": "No material change was needed.",
+        "scene": current_scene,
+    })
+    app.extensions["ai_authoring_gateway"] = gateway
+
+    with app.test_client() as client:
+        log_in(client, ids["admin"])
+        response = client.post(
+            f"/api/adventures/{ids['source']}/localization/draft/refine",
+            json=localization_draft_refinement_request_payload(ids),
+        )
+
+    assert response.status_code == 502
+    assert response.get_json()["reason"] == (
+        "The refinement did not change the selected section"
+    )
+    assert gateway.calls == 1
+
+
+def test_localization_draft_refinement_api_hides_gateway_failures(
+    localization_database,
+):
+    class FailingGateway:
+        def generate(self, **_kwargs):
+            raise RuntimeError("PRIVATE provider account detail")
+
+    app, ids = localization_database
+    app.extensions["ai_authoring_gateway"] = FailingGateway()
+
+    with app.test_client() as client:
+        log_in(client, ids["admin"])
+        response = client.post(
+            f"/api/adventures/{ids['source']}/localization/draft/refine",
+            json=localization_draft_refinement_request_payload(ids),
+        )
+
+    assert response.status_code == 502
+    assert response.get_json() == {
+        "code": "localization_generation_failed",
+        "message": (
+            "The AI could not produce a valid localization refinement."
+        ),
+        "reason": "The localization model could not refine the draft",
+    }
+    assert "PRIVATE" not in response.get_data(as_text=True)
+
+
+def test_localization_draft_refinement_api_hides_gateway_localization_error(
+    localization_database,
+):
+    class FailingGateway:
+        def generate(self, **_kwargs):
+            raise ai_localizer.LocalizationGenerationError(
+                "PRIVATE provider account detail"
+            )
+
+    app, ids = localization_database
+    app.extensions["ai_authoring_gateway"] = FailingGateway()
+
+    with app.test_client() as client:
+        log_in(client, ids["admin"])
+        response = client.post(
+            f"/api/adventures/{ids['source']}/localization/draft/refine",
+            json=localization_draft_refinement_request_payload(ids),
+        )
+
+    assert response.status_code == 502
+    assert response.get_json()["reason"] == (
+        "The localization model could not refine the draft"
+    )
     assert "PRIVATE" not in response.get_data(as_text=True)
 
 

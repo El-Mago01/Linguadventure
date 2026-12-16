@@ -43,6 +43,8 @@ from src.adventures.image_generation import (
     OpenAIImageGateway,
 )
 from src.adventures.ai_localizer import (
+    LocalizationDraftRefinementRequest,
+    LocalizationDraftRefinementService,
     LocalizationDraftRequest,
     LocalizationFullDraftService,
     LocalizationGenerationError,
@@ -488,6 +490,26 @@ def _localization_draft_generation_failure(*, action: str, source_id: int):
     }), 502
 
 
+def _localization_refinement_generation_failure(
+    *,
+    action: str,
+    source_id: int,
+    reason: str,
+):
+    _record_localization_action(
+        action=action,
+        source_id=source_id,
+        success=False,
+    )
+    return jsonify({
+        "code": "localization_generation_failed",
+        "message": (
+            "The AI could not produce a valid localization refinement."
+        ),
+        "reason": reason,
+    }), 502
+
+
 def _localization_preparation_failure(
     error: LocalizationPreparationError,
     *,
@@ -680,6 +702,139 @@ def generate_localization_draft(source_id: int):
         success=True,
     )
     return jsonify(draft.model_dump(mode="json")), 200
+
+
+@admin.route(
+    "/api/adventures/<int:source_id>/localization/draft/refine",
+    methods=["POST"],
+)
+@admin_required(api=True, user_getter=lambda: current_user)
+def refine_localization_draft(source_id: int):
+    action = "adventure_localization_draft.refine"
+    try:
+        refinement_request = (
+            LocalizationDraftRefinementRequest.model_validate(
+                request.get_json(silent=True)
+            )
+        )
+    except ValidationError as exc:
+        return _localization_validation_failure(
+            exc,
+            action=action,
+            source_id=source_id,
+        )
+
+    try:
+        context = LocalizationPreparationService.prepare(
+            source_id=source_id,
+            expected_content_id=refinement_request.source_content_id,
+            brief=refinement_request.project.brief,
+        )
+    except LocalizationPreparationError as exc:
+        return _localization_preparation_failure(
+            exc,
+            action=action,
+            source_id=source_id,
+        )
+
+    try:
+        personas = dm.list_personas_for_locale(
+            refinement_request.project.brief.target_locale
+        )
+        prepared = LocalizationDraftRefinementService.prepare(
+            refinement_request,
+            context,
+            personas,
+        )
+    except LocalizationPlanError:
+        _record_localization_action(
+            action=action,
+            source_id=source_id,
+            success=False,
+        )
+        return jsonify({
+            "code": "invalid_request",
+            "message": "Please correct the localization request.",
+            "errors": [{
+                "path": "project.plan",
+                "message": (
+                    "The current localization plan is inconsistent with "
+                    "the source."
+                ),
+                "type": "value_error",
+            }],
+        }), 400
+    except AuthoringConflictError:
+        _record_localization_action(
+            action=action,
+            source_id=source_id,
+            success=False,
+        )
+        return jsonify({
+            "code": "persona_reuse_conflict",
+            "message": (
+                "A selected persona is no longer available. Review the "
+                "persona choices and try again."
+            ),
+        }), 409
+    except AuthoringGenerationError:
+        _record_localization_action(
+            action=action,
+            source_id=source_id,
+            success=False,
+        )
+        return jsonify({
+            "code": "invalid_request",
+            "message": "Please correct the localization request.",
+            "errors": [{
+                "path": "draft",
+                "message": (
+                    "The current localized draft is inconsistent with the "
+                    "approved plan."
+                ),
+                "type": "value_error",
+            }],
+        }), 400
+
+    try:
+        proposal = LocalizationDraftRefinementService(
+            _authoring_gateway()
+        ).refine(refinement_request, context, prepared)
+    except LocalizationGenerationError as exc:
+        logger.warning(
+            "Localization draft refinement failed actor_id=%s source_id=%s "
+            "scope=%s error_type=%s",
+            current_user.student_id,
+            source_id,
+            refinement_request.scope.type,
+            type(exc).__name__,
+        )
+        return _localization_refinement_generation_failure(
+            action=action,
+            source_id=source_id,
+            reason=str(exc),
+        )
+    except Exception as exc:
+        logger.error(
+            "Localization refinement gateway failed actor_id=%s source_id=%s "
+            "scope=%s error_type=%s",
+            current_user.student_id,
+            source_id,
+            refinement_request.scope.type,
+            type(exc).__name__,
+        )
+        return _localization_refinement_generation_failure(
+            action=action,
+            source_id=source_id,
+            reason="The localization model could not refine the draft",
+        )
+
+    _record_localization_action(
+        action=action,
+        source_id=source_id,
+        success=True,
+    )
+    return jsonify(proposal.model_dump(mode="json")), 200
 
 
 @admin.route(
