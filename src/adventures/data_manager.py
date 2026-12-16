@@ -402,6 +402,43 @@ class AdventureDataManager:
         return AdventureDataManager._serialize_adventure_rows(adventures)
 
     @staticmethod
+    def get_localization_source(source_id: int) -> Adventure | None:
+        """Return one exact source edition without serializing unrelated data."""
+        return db.session.get(Adventure, source_id)
+
+    @staticmethod
+    def get_localization_source_scenes(
+        source_id: int,
+    ) -> list[tuple[Scene, Persona | None]]:
+        """Return ordered source scenes with their directly referenced personas."""
+        return list(
+            db.session.execute(
+                db.select(Scene, Persona)
+                .outerjoin(Persona, Persona.persona_id == Scene.persona_id)
+                .where(Scene.adventure_id == source_id)
+                .order_by(Scene.scene_order_nr.asc())
+            ).all()
+        )
+
+    @staticmethod
+    def find_adventure_family_locale_variant(
+        family_id,
+        target_locale: str,
+    ) -> Adventure | None:
+        """Return the newest edition in a family/locale across all lifecycles."""
+        return db.session.execute(
+            db.select(Adventure)
+            .where(
+                Adventure.family_id == family_id,
+                Adventure.target_locale == target_locale,
+            )
+            .order_by(
+                Adventure.version.desc(),
+                Adventure.adventure_id.desc(),
+            )
+        ).scalars().first()
+
+    @staticmethod
     def create_adventure(
         adventure: dict,
         creator: str,

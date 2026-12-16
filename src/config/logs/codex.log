@@ -1,0 +1,17 @@
+2026-12-16 17:03:34 | INFO     | Starting Codex v2.5.7
+2026-12-16 17:03:34 | INFO     | Starting Codex v2.5.7
+2026-12-16 17:03:34 | INFO     | Ensuring database is correct and up to date...
+2026-12-16 17:03:34 | INFO     | Ensuring database is correct and up to date...
+2026-12-16 17:03:46 | INFO     | Skipping non-comic Comic-row cleanup: no comic-suffix paths in the database to use as a stat sentinel.
+2026-12-16 17:03:46 | INFO     | Skipping phantom Comic-as-folder cleanup: no comic-suffix paths in the database to use as a stat sentinel.
+2026-12-16 17:03:49 | SUCCESS  | Database ready.
+2026-12-16 17:03:50 | SUCCESS  | Created admin user.
+2026-12-16 17:03:50 | INFO     | Created AdminFlag: Auto Update = True
+2026-12-16 17:03:50 | INFO     | Created AdminFlag: Banner Text = True
+2026-12-16 17:03:50 | INFO     | Created AdminFlag: Folder View = True
+2026-12-16 17:03:50 | INFO     | Created AdminFlag: Import Metadata = True
+2026-12-16 17:03:50 | INFO     | Created AdminFlag: Lazy Import Metadata = True
+2026-12-16 17:03:50 | INFO     | Created AdminFlag: Non Users = True
+2026-12-16 17:03:50 | INFO     | Created AdminFlag: Registration = True
+2026-12-16 17:03:50 | INFO     | Created AdminFlag: Register Verification = False
+2026-12-16 17:03:50 | INFO     | Created AdminFlag: Send Telemetry = True

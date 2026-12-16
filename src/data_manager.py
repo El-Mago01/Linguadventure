@@ -100,6 +100,24 @@ class DataManager:
         return AdventureDataManager.list_published_adventures(target_locale)
 
     @staticmethod
+    def get_localization_source(source_id: int) -> Adventure | None:
+        return AdventureDataManager.get_localization_source(source_id)
+
+    @staticmethod
+    def get_localization_source_scenes(source_id: int):
+        return AdventureDataManager.get_localization_source_scenes(source_id)
+
+    @staticmethod
+    def find_adventure_family_locale_variant(
+        family_id,
+        target_locale: str,
+    ) -> Adventure | None:
+        return AdventureDataManager.find_adventure_family_locale_variant(
+            family_id,
+            target_locale,
+        )
+
+    @staticmethod
     def get_all_student_adventures(student_id: int) -> tuple[list[dict] | None, str]:
         return AdventureDataManager.get_all_student_adventures(student_id)
 
