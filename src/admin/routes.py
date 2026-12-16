@@ -43,6 +43,8 @@ from src.adventures.image_generation import (
     OpenAIImageGateway,
 )
 from src.adventures.ai_localizer import (
+    LocalizationDraftRequest,
+    LocalizationFullDraftService,
     LocalizationGenerationError,
     LocalizationOutlineRequest,
     LocalizationOutlineService,
@@ -471,6 +473,21 @@ def _localization_generation_failure(*, action: str, source_id: int):
     }), 502
 
 
+def _localization_draft_generation_failure(*, action: str, source_id: int):
+    _record_localization_action(
+        action=action,
+        source_id=source_id,
+        success=False,
+    )
+    return jsonify({
+        "code": "localization_generation_failed",
+        "message": (
+            "The AI could not produce a valid localized draft. "
+            "Please try again."
+        ),
+    }), 502
+
+
 def _localization_preparation_failure(
     error: LocalizationPreparationError,
     *,
@@ -556,6 +573,113 @@ def generate_localization_outline(source_id: int):
             localization_persona_reuse_suggestions(plan, context)
         ),
     }), 200
+
+
+@admin.route(
+    "/api/adventures/<int:source_id>/localization/draft",
+    methods=["POST"],
+)
+@admin_required(api=True, user_getter=lambda: current_user)
+def generate_localization_draft(source_id: int):
+    action = "adventure_localization_draft.generate"
+    try:
+        draft_request = LocalizationDraftRequest.model_validate(
+            request.get_json(silent=True)
+        )
+    except ValidationError as exc:
+        return _localization_validation_failure(
+            exc,
+            action=action,
+            source_id=source_id,
+        )
+
+    try:
+        context = LocalizationPreparationService.prepare(
+            source_id=source_id,
+            expected_content_id=draft_request.source_content_id,
+            brief=draft_request.project.brief,
+        )
+    except LocalizationPreparationError as exc:
+        return _localization_preparation_failure(
+            exc,
+            action=action,
+            source_id=source_id,
+        )
+
+    try:
+        personas = dm.list_personas_for_locale(
+            draft_request.project.brief.target_locale
+        )
+        prepared = LocalizationFullDraftService.prepare(
+            draft_request,
+            context,
+            personas,
+        )
+    except LocalizationPlanError:
+        _record_localization_action(
+            action=action,
+            source_id=source_id,
+            success=False,
+        )
+        return jsonify({
+            "code": "invalid_request",
+            "message": "Please correct the localization request.",
+            "errors": [{
+                "path": "project.plan",
+                "message": (
+                    "The current localization plan is inconsistent with "
+                    "the source."
+                ),
+                "type": "value_error",
+            }],
+        }), 400
+    except AuthoringConflictError:
+        _record_localization_action(
+            action=action,
+            source_id=source_id,
+            success=False,
+        )
+        return jsonify({
+            "code": "persona_reuse_conflict",
+            "message": (
+                "A selected persona is no longer available. Review the "
+                "persona choices and try again."
+            ),
+        }), 409
+
+    try:
+        draft = LocalizationFullDraftService(
+            _authoring_gateway()
+        ).generate(draft_request, context, prepared)
+    except LocalizationGenerationError as exc:
+        logger.warning(
+            "Localization full draft generation failed actor_id=%s source_id=%s error_type=%s",
+            current_user.student_id,
+            source_id,
+            type(exc).__name__,
+        )
+        return _localization_draft_generation_failure(
+            action=action,
+            source_id=source_id,
+        )
+    except Exception as exc:
+        logger.error(
+            "Localization full draft gateway failed actor_id=%s source_id=%s error_type=%s",
+            current_user.student_id,
+            source_id,
+            type(exc).__name__,
+        )
+        return _localization_draft_generation_failure(
+            action=action,
+            source_id=source_id,
+        )
+
+    _record_localization_action(
+        action=action,
+        source_id=source_id,
+        success=True,
+    )
+    return jsonify(draft.model_dump(mode="json")), 200
 
 
 @admin.route(

@@ -736,6 +736,47 @@ def test_localization_generation_request_rejects_plan_decisions_and_extra_data()
         })
 
 
+def localization_persona_resolutions(reused_persona_id=7):
+    return [
+        {
+            "proposal_key": "pasticceria-owner",
+            "mode": "reuse",
+            "persona_id": reused_persona_id,
+        },
+        {
+            "proposal_key": "courier",
+            "mode": "create",
+        },
+    ]
+
+
+def test_localization_draft_request_requires_plan_and_complete_persona_decisions():
+    payload = {
+        "source_content_id": str(uuid4()),
+        "project": localization_project_payload(
+            plan=localization_plan_payload(),
+            persona_resolutions=localization_persona_resolutions(),
+        ),
+    }
+
+    request_model = ai_localizer.LocalizationDraftRequest.model_validate(
+        payload
+    )
+    assert request_model.project.plan is not None
+    assert len(request_model.project.persona_resolutions) == 2
+
+    payload["project"] = localization_project_payload()
+    with pytest.raises(ValidationError, match="plan is required"):
+        ai_localizer.LocalizationDraftRequest.model_validate(payload)
+
+    payload["project"] = localization_project_payload(
+        plan=localization_plan_payload(),
+        persona_resolutions=localization_persona_resolutions()[:1],
+    )
+    with pytest.raises(ValidationError, match="exactly one decision"):
+        ai_localizer.LocalizationDraftRequest.model_validate(payload)
+
+
 def test_localization_outline_service_uses_only_trusted_context_and_validated_brief(
     localization_database,
 ):
@@ -820,6 +861,213 @@ def test_localization_outline_service_rejects_untrusted_model_output(
         ai_localizer.LocalizationOutlineService(
             LocalizationStubGateway(result)
         ).generate(request_model, context)
+
+
+def localization_full_draft_payload():
+    return {
+        "adventure": {
+            "title": "L'ordine della torta scomparsa",
+            "complexity": "moderate",
+            "minutes": 20,
+            "setting": "Il Quadrilatero di Bologna",
+            "description": "Segui gli indizi per ritrovare una torta.",
+            "intro": "Una famiglia aspetta il suo ordine per la festa.",
+            "objectives": "Chiedere informazioni e confermare un indirizzo.",
+            "story_outline": "Visit the pasticceria, then find the courier.",
+            "cliff_hanger": "La torta arriva alla famiglia giusta.",
+        },
+        "new_personas": [{
+            "proposal_key": "courier",
+            "first_name": "Marco",
+            "last_name": "Conti",
+            "nationality": "Italian",
+            "description": "A busy but considerate bicycle courier.",
+            "gender": "male",
+            "age": 31,
+            "role": "Courier",
+            "portrait_description": (
+                "A bicycle courier in a practical jacket, seen from the "
+                "learner's conversational viewpoint."
+            ),
+        }],
+        "scenes": [
+            {
+                "scene_key": "ask-at-pasticceria",
+                "persona_key": "pasticceria-owner",
+                "title": "Chiedi in pasticceria",
+                "situation": "L'ordine ha già lasciato la pasticceria.",
+                "goal": "Scopri chi ha ritirato l'ordine.",
+                "steps": "Greet the learner in Italian and explain the dispatch clue.",
+                "location": "Pasticceria del Quadrilatero",
+                "intro": "La proprietaria controlla le ricevute.",
+                "learning_focus": "Polite information questions in Italian",
+                "vocabulary": "ordine; ricevuta; indirizzo",
+                "grammar": "Domande al passato prossimo",
+                "must": "Name the courier and route.",
+                "must_not": "Do not reveal the final address.",
+                "exit": "The learner can identify the courier.",
+                "ending": "Il percorso conduce verso il mercato.",
+            },
+            {
+                "scene_key": "find-courier",
+                "persona_key": "courier",
+                "title": "Trova il corriere",
+                "situation": "Il corriere sta scaricando vicino al mercato.",
+                "goal": "Correggi la consegna.",
+                "steps": "Confirm the order and compare the two addresses.",
+                "location": "Strada del mercato",
+                "intro": "Il corriere controlla i documenti della consegna.",
+                "learning_focus": "Confirming and correcting details in Italian",
+                "vocabulary": "consegna; errore; corretto",
+                "grammar": "Domande di conferma",
+                "must": "Explain the mistaken house number.",
+                "must_not": "Do not blame the learner.",
+                "exit": "The courier agrees to redirect the order.",
+                "ending": "La torta arriva in tempo per la festa.",
+            },
+        ],
+        "assumptions": [],
+    }
+
+
+def localization_draft_request(ids, *, reused_persona_id=None):
+    plan = localization_plan_payload()
+    plan["proposed_outline"]["personas"][0]["reuse_candidate_ids"] = [
+        ids["reusable"]
+    ]
+    return ai_localizer.LocalizationDraftRequest.model_validate({
+        "source_content_id": ids["source_content_id"],
+        "project": localization_project_payload(
+            plan=plan,
+            persona_resolutions=localization_persona_resolutions(
+                reused_persona_id or ids["reusable"]
+            ),
+        ),
+    })
+
+
+def test_localization_full_draft_service_uses_trusted_localization_context(
+    localization_database,
+):
+    _app, ids = localization_database
+    request_model = localization_draft_request(ids)
+    context = ai_localizer.LocalizationPreparationService.prepare(
+        source_id=ids["source"],
+        expected_content_id=ids["source_content_id"],
+        brief=request_model.project.brief,
+    )
+    target_personas = db.session.execute(
+        db.select(Persona).where(Persona.target_locale == "it-IT")
+    ).scalars().all()
+    prepared = ai_localizer.LocalizationFullDraftService.prepare(
+        request_model,
+        context,
+        target_personas,
+    )
+    gateway = LocalizationStubGateway(localization_full_draft_payload())
+
+    draft = ai_localizer.LocalizationFullDraftService(gateway).generate(
+        request_model,
+        context,
+        prepared,
+    )
+
+    assert draft.adventure.title == "L'ordine della torta scomparsa"
+    assert [scene.scene_key for scene in draft.scenes] == [
+        "ask-at-pasticceria",
+        "find-courier",
+    ]
+    assert gateway.payload == {
+        "source": context.source.model_dump(mode="json"),
+        "brief": request_model.project.brief.model_dump(mode="json"),
+        "plan": request_model.project.plan.model_dump(mode="json"),
+        "persona_resolutions": [
+            resolution.model_dump(mode="json", exclude_none=True)
+            for resolution in request_model.project.persona_resolutions
+        ],
+        "reused_personas": prepared.reused_personas,
+        "persona_catalog": prepared.persona_catalog,
+    }
+    serialized = json.dumps(gateway.payload)
+    for forbidden in (
+        "image_url",
+        "family_id",
+        "student_id",
+        "learner_id",
+        "current_level",
+        "CEFR",
+        "progress",
+        "evaluation",
+        "session",
+    ):
+        assert forbidden not in serialized
+
+
+@pytest.mark.parametrize("persona_key", ["retired_target", "source"])
+def test_localization_full_draft_preparation_rejects_stale_reuse(
+    localization_database,
+    persona_key,
+):
+    _app, ids = localization_database
+    request_model = localization_draft_request(
+        ids,
+        reused_persona_id=ids[persona_key],
+    )
+    context = ai_localizer.LocalizationPreparationService.prepare(
+        source_id=ids["source"],
+        expected_content_id=ids["source_content_id"],
+        brief=request_model.project.brief,
+    )
+    personas = db.session.execute(db.select(Persona)).scalars().all()
+
+    with pytest.raises(ai_localizer.AuthoringConflictError):
+        ai_localizer.LocalizationFullDraftService.prepare(
+            request_model,
+            context,
+            personas,
+        )
+
+
+@pytest.mark.parametrize(
+    "mutation",
+    [
+        lambda draft: draft["adventure"].update(complexity="complex"),
+        lambda draft: draft["scenes"].reverse(),
+        lambda draft: draft["new_personas"][0].update(
+            proposal_key="pasticceria-owner"
+        ),
+        lambda draft: draft["scenes"][0].update(persona_key="courier"),
+        lambda draft: draft["new_personas"][0].update(
+            first_name="Giulia", last_name="Rossi"
+        ),
+    ],
+)
+def test_localization_full_draft_service_rejects_output_drift(
+    localization_database,
+    mutation,
+):
+    _app, ids = localization_database
+    request_model = localization_draft_request(ids)
+    context = ai_localizer.LocalizationPreparationService.prepare(
+        source_id=ids["source"],
+        expected_content_id=ids["source_content_id"],
+        brief=request_model.project.brief,
+    )
+    personas = db.session.execute(
+        db.select(Persona).where(Persona.target_locale == "it-IT")
+    ).scalars().all()
+    prepared = ai_localizer.LocalizationFullDraftService.prepare(
+        request_model,
+        context,
+        personas,
+    )
+    result = localization_full_draft_payload()
+    mutation(result)
+
+    with pytest.raises(ai_localizer.LocalizationGenerationError):
+        ai_localizer.LocalizationFullDraftService(
+            LocalizationStubGateway(result)
+        ).generate(request_model, context, prepared)
 
 
 def test_localization_refinement_returns_complete_diff_without_mutating_current_plan(
@@ -1119,6 +1367,173 @@ def test_localization_outline_api_hides_gateway_failures(
 
     assert response.status_code == 502
     assert response.get_json()["code"] == "localization_generation_failed"
+    assert "PRIVATE" not in response.get_data(as_text=True)
+
+
+def localization_draft_request_payload(ids, *, reused_persona_id=None):
+    return localization_draft_request(
+        ids,
+        reused_persona_id=reused_persona_id,
+    ).model_dump(mode="json")
+
+
+def test_localization_draft_api_is_admin_only(localization_database):
+    app, ids = localization_database
+    payload = localization_draft_request_payload(ids)
+
+    with app.test_client() as client:
+        anonymous = client.post(
+            f"/api/adventures/{ids['source']}/localization/draft",
+            json=payload,
+        )
+    g.pop("_login_user", None)
+    with app.test_client() as client:
+        log_in(client, ids["learner"])
+        learner = client.post(
+            f"/api/adventures/{ids['source']}/localization/draft",
+            json=payload,
+        )
+
+    assert anonymous.status_code == 401
+    assert learner.status_code == 403
+
+
+def test_localization_draft_api_returns_draft_without_content_writes(
+    localization_database,
+    caplog,
+):
+    app, ids = localization_database
+    gateway = LocalizationStubGateway(localization_full_draft_payload())
+    app.extensions["ai_authoring_gateway"] = gateway
+    before = (
+        db.session.query(Adventure).count(),
+        db.session.query(Scene).count(),
+        db.session.query(Persona).count(),
+    )
+
+    caplog.set_level("INFO", logger="security.audit")
+    with app.test_client() as client:
+        log_in(client, ids["admin"])
+        response = client.post(
+            f"/api/adventures/{ids['source']}/localization/draft",
+            json=localization_draft_request_payload(ids),
+        )
+
+    assert response.status_code == 200
+    assert response.get_json() == localization_full_draft_payload()
+    assert gateway.calls == 1
+    assert f'"target": "adventure:{ids["source"]}"' in caplog.text
+    assert '"success": true' in caplog.text
+    assert before == (
+        db.session.query(Adventure).count(),
+        db.session.query(Scene).count(),
+        db.session.query(Persona).count(),
+    )
+
+
+def test_localization_draft_api_rejects_invalid_plan_before_gateway(
+    localization_database,
+):
+    app, ids = localization_database
+    gateway = LocalizationStubGateway(localization_full_draft_payload())
+    app.extensions["ai_authoring_gateway"] = gateway
+    payload = localization_draft_request_payload(ids)
+    payload["project"]["plan"]["proposed_outline"]["complexity"] = (
+        "complex"
+    )
+
+    with app.test_client() as client:
+        log_in(client, ids["admin"])
+        response = client.post(
+            f"/api/adventures/{ids['source']}/localization/draft",
+            json=payload,
+        )
+
+    assert response.status_code == 400
+    assert response.get_json()["errors"] == [{
+        "path": "project.plan",
+        "message": (
+            "The current localization plan is inconsistent with the source."
+        ),
+        "type": "value_error",
+    }]
+    assert gateway.calls == 0
+
+
+def test_localization_draft_api_rejects_stale_reuse_before_gateway(
+    localization_database,
+):
+    app, ids = localization_database
+    gateway = LocalizationStubGateway(localization_full_draft_payload())
+    app.extensions["ai_authoring_gateway"] = gateway
+
+    with app.test_client() as client:
+        log_in(client, ids["admin"])
+        response = client.post(
+            f"/api/adventures/{ids['source']}/localization/draft",
+            json=localization_draft_request_payload(
+                ids,
+                reused_persona_id=ids["retired_target"],
+            ),
+        )
+
+    assert response.status_code == 409
+    assert response.get_json() == {
+        "code": "persona_reuse_conflict",
+        "message": (
+            "A selected persona is no longer available. Review the persona "
+            "choices and try again."
+        ),
+    }
+    assert gateway.calls == 0
+
+
+def test_localization_draft_api_preserves_preparation_failure_before_gateway(
+    localization_database,
+):
+    app, ids = localization_database
+    gateway = LocalizationStubGateway(localization_full_draft_payload())
+    app.extensions["ai_authoring_gateway"] = gateway
+    payload = localization_draft_request_payload(ids)
+    payload["source_content_id"] = str(uuid4())
+
+    with app.test_client() as client:
+        log_in(client, ids["admin"])
+        response = client.post(
+            f"/api/adventures/{ids['source']}/localization/draft",
+            json=payload,
+        )
+
+    assert response.status_code == 409
+    assert response.get_json()["code"] == "source_content_mismatch"
+    assert gateway.calls == 0
+
+
+def test_localization_draft_api_hides_gateway_failures(
+    localization_database,
+):
+    class FailingGateway:
+        def generate(self, **_kwargs):
+            raise RuntimeError("PRIVATE provider account detail")
+
+    app, ids = localization_database
+    app.extensions["ai_authoring_gateway"] = FailingGateway()
+
+    with app.test_client() as client:
+        log_in(client, ids["admin"])
+        response = client.post(
+            f"/api/adventures/{ids['source']}/localization/draft",
+            json=localization_draft_request_payload(ids),
+        )
+
+    assert response.status_code == 502
+    assert response.get_json() == {
+        "code": "localization_generation_failed",
+        "message": (
+            "The AI could not produce a valid localized draft. "
+            "Please try again."
+        ),
+    }
     assert "PRIVATE" not in response.get_data(as_text=True)
 
 

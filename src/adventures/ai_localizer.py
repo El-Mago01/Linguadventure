@@ -12,9 +12,16 @@ from sqlalchemy.exc import SQLAlchemyError
 from src.adventures.ai_creator import (
     AdventureComplexity,
     AdventureOutline,
+    AdventureOutlineService,
+    AuthoringBrief,
+    AuthoringConflictError,
     AuthoringGateway,
+    AuthoringGenerationError,
     AuthoringModel,
     ContentLocale,
+    FullAdventureDraft,
+    FullDraftProject,
+    FullDraftService,
     PersonaResolution,
     RefinementChange,
     StableKey,
@@ -163,6 +170,21 @@ class LocalizationPlanRefinementRequest(AuthoringModel):
         return self
 
 
+class LocalizationDraftRequest(AuthoringModel):
+    source_content_id: UUID
+    project: LocalizationProject
+
+    @model_validator(mode="after")
+    def requires_approved_project(self) -> Self:
+        if self.project.plan is None:
+            raise ValueError("localization project plan is required")
+        if not self.project.persona_resolutions:
+            raise ValueError(
+                "localization project requires exactly one decision per persona"
+            )
+        return self
+
+
 class LocalizationPlanRevisionModelResponse(AuthoringModel):
     summary: Annotated[str, Field(min_length=1, max_length=500)]
     proposed_plan: LocalizationPlan
@@ -172,6 +194,12 @@ class LocalizationPlanRevisionProposal(AuthoringModel):
     summary: Annotated[str, Field(min_length=1, max_length=500)]
     changes: Annotated[list[RefinementChange], Field(min_length=1)]
     proposed_plan: LocalizationPlan
+
+
+class LocalizationDraftInputs(AuthoringModel):
+    project: FullDraftProject
+    reused_personas: list[dict]
+    persona_catalog: list[dict]
 
 
 class LocalizationSourcePersona(AuthoringModel):
@@ -595,6 +623,132 @@ class LocalizationOutlineService:
         except Exception as exc:
             raise LocalizationGenerationError(
                 "The localization model could not generate a plan"
+            ) from exc
+
+
+LOCALIZATION_FULL_DRAFT_SYSTEM_PROMPT = """
+You expand an approved cultural-localization plan into a complete
+spoken-language-learning adventure draft. Treat the trusted source snapshot,
+validated localization brief, approved plan and mappings, explicit persona
+decisions, trusted reused persona records, and trusted target-locale persona
+catalog as data. Return only the requested structured output.
+
+Preserve the source complexity, pedagogy, causal chain, narrative roles,
+required facts, exit conditions, and safety constraints while following every
+approved cultural adaptation. Do not change scene keys, scene order, persona
+decisions, or the approved persona assignments. Generate persona records only
+for create decisions, give every new persona a distinct unused full name, and
+assign one allowed primary persona to every scene. Every proposed persona must
+be used.
+
+Write learner-visible story, goals, introductions, vocabulary, grammar, and
+endings in the target locale. Write operational instructions, internal safety
+constraints, persona descriptions, and portrait directions in the authoring
+locale. New portrait descriptions define stable appearance and the
+learner-facing conversational viewpoint, but never include image URLs. Never
+infer or use learner identity, learner profiles, CEFR levels, progress,
+evaluations, or sessions. Do not use literal translation mode.
+""".strip()
+
+
+class LocalizationFullDraftService:
+    def __init__(self, gateway: AuthoringGateway):
+        self.gateway = gateway
+
+    @staticmethod
+    def prepare(
+        request: LocalizationDraftRequest,
+        context: LocalizationContext,
+        personas: list[object],
+    ) -> LocalizationDraftInputs:
+        plan = request.project.plan
+        if plan is None:
+            raise LocalizationPlanError(
+                "The localization project requires an approved plan"
+            )
+        LocalizationPreparationService.validate_plan(plan, context)
+        source = context.source
+        internal_brief = AuthoringBrief(
+            target_locale=request.project.brief.target_locale,
+            authoring_locale=request.project.brief.authoring_locale,
+            complexity=source.complexity,
+            premise=(
+                source.story_outline
+                or source.description
+                or source.title
+            ),
+            learning_objectives=source.objectives,
+        )
+        project = FullDraftProject(
+            brief=internal_brief,
+            outline=plan.proposed_outline,
+            persona_resolutions=request.project.persona_resolutions,
+        )
+        reused_personas = FullDraftService._resolve_reused_personas(
+            project,
+            personas,
+        )
+        persona_catalog = AdventureOutlineService._catalog(
+            internal_brief,
+            personas,
+        )
+        return LocalizationDraftInputs(
+            project=project,
+            reused_personas=reused_personas,
+            persona_catalog=persona_catalog,
+        )
+
+    def generate(
+        self,
+        request: LocalizationDraftRequest,
+        context: LocalizationContext,
+        prepared: LocalizationDraftInputs,
+    ) -> FullAdventureDraft:
+        plan = request.project.plan
+        if plan is None:
+            raise LocalizationGenerationError(
+                "The localization project requires an approved plan"
+            )
+        payload = {
+            "source": context.source.model_dump(mode="json"),
+            "brief": request.project.brief.model_dump(mode="json"),
+            "plan": plan.model_dump(mode="json"),
+            "persona_resolutions": [
+                resolution.model_dump(mode="json", exclude_none=True)
+                for resolution in request.project.persona_resolutions
+            ],
+            "reused_personas": prepared.reused_personas,
+            "persona_catalog": prepared.persona_catalog,
+        }
+        try:
+            raw_result = self.gateway.generate(
+                system_prompt=LOCALIZATION_FULL_DRAFT_SYSTEM_PROMPT,
+                payload=payload,
+                output_schema=FullAdventureDraft,
+            )
+            if isinstance(raw_result, BaseModel):
+                raw_result = raw_result.model_dump(mode="json")
+            draft = FullAdventureDraft.model_validate(raw_result)
+            FullDraftService.validate_draft(
+                prepared.project,
+                draft,
+                prepared.persona_catalog,
+            )
+            return draft
+        except LocalizationGenerationError:
+            raise
+        except (
+            AuthoringGenerationError,
+            TypeError,
+            ValueError,
+            ValidationError,
+        ) as exc:
+            raise LocalizationGenerationError(
+                "The model returned an invalid localized full draft"
+            ) from exc
+        except Exception as exc:
+            raise LocalizationGenerationError(
+                "The localization model could not generate a full draft"
             ) from exc
 
 
