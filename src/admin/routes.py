@@ -42,6 +42,17 @@ from src.adventures.image_generation import (
     ImageGenerationService,
     OpenAIImageGateway,
 )
+from src.adventures.ai_localizer import (
+    LocalizationGenerationError,
+    LocalizationOutlineRequest,
+    LocalizationOutlineService,
+    LocalizationPlanError,
+    LocalizationPlanRefinementRequest,
+    LocalizationPlanRefinementService,
+    LocalizationPreparationError,
+    LocalizationPreparationService,
+    localization_persona_reuse_suggestions,
+)
 from src.security_audit import record_admin_action
 admin = Blueprint("admin", __name__)
 logger = logging.getLogger(__name__)
@@ -400,6 +411,250 @@ def _validation_failure_response(
         "message": f"Please correct the approved project: {reasons}.",
         "errors": details,
     }), 400
+
+
+def _record_localization_action(
+    *,
+    action: str,
+    source_id: int,
+    success: bool,
+) -> None:
+    record_admin_action(
+        actor_id=current_user.student_id,
+        action=action,
+        target=f"adventure:{source_id}",
+        success=success,
+    )
+
+
+def _localization_validation_failure(
+    exc: ValidationError,
+    *,
+    action: str,
+    source_id: int,
+):
+    details = _validation_error_details(exc)
+    logger.warning(
+        "Localization request validation failed actor_id=%s action=%s source_id=%s errors=%s",
+        current_user.student_id,
+        action,
+        source_id,
+        [
+            {"path": detail["path"], "type": detail["type"]}
+            for detail in details
+        ],
+    )
+    _record_localization_action(
+        action=action,
+        source_id=source_id,
+        success=False,
+    )
+    return jsonify({
+        "code": "invalid_request",
+        "message": "Please correct the localization request.",
+        "errors": details,
+    }), 400
+
+
+def _localization_generation_failure(*, action: str, source_id: int):
+    _record_localization_action(
+        action=action,
+        source_id=source_id,
+        success=False,
+    )
+    return jsonify({
+        "code": "localization_generation_failed",
+        "message": (
+            "The AI could not produce a valid localization plan. "
+            "Please try again."
+        ),
+    }), 502
+
+
+def _localization_preparation_failure(
+    error: LocalizationPreparationError,
+    *,
+    action: str,
+    source_id: int,
+):
+    _record_localization_action(
+        action=action,
+        source_id=source_id,
+        success=False,
+    )
+    return jsonify(error.payload()), error.status_code
+
+
+@admin.route(
+    "/api/adventures/<int:source_id>/localization/outline",
+    methods=["POST"],
+)
+@admin_required(api=True, user_getter=lambda: current_user)
+def generate_localization_outline(source_id: int):
+    action = "adventure_localization_outline.generate"
+    try:
+        generation_request = LocalizationOutlineRequest.model_validate(
+            request.get_json(silent=True)
+        )
+    except ValidationError as exc:
+        return _localization_validation_failure(
+            exc,
+            action=action,
+            source_id=source_id,
+        )
+
+    try:
+        context = LocalizationPreparationService.prepare(
+            source_id=source_id,
+            expected_content_id=generation_request.source_content_id,
+            brief=generation_request.project.brief,
+        )
+    except LocalizationPreparationError as exc:
+        return _localization_preparation_failure(
+            exc,
+            action=action,
+            source_id=source_id,
+        )
+
+    try:
+        plan = LocalizationOutlineService(_authoring_gateway()).generate(
+            generation_request,
+            context,
+        )
+    except LocalizationGenerationError as exc:
+        logger.warning(
+            "Localization outline generation failed actor_id=%s source_id=%s error_type=%s",
+            current_user.student_id,
+            source_id,
+            type(exc).__name__,
+        )
+        return _localization_generation_failure(
+            action=action,
+            source_id=source_id,
+        )
+    except Exception as exc:
+        logger.error(
+            "Localization gateway failed actor_id=%s source_id=%s error_type=%s",
+            current_user.student_id,
+            source_id,
+            type(exc).__name__,
+        )
+        return _localization_generation_failure(
+            action=action,
+            source_id=source_id,
+        )
+
+    _record_localization_action(
+        action=action,
+        source_id=source_id,
+        success=True,
+    )
+    return jsonify({
+        "status": "plan_ready",
+        "plan": plan.model_dump(mode="json"),
+        "persona_reuse_suggestions": (
+            localization_persona_reuse_suggestions(plan, context)
+        ),
+    }), 200
+
+
+@admin.route(
+    "/api/adventures/<int:source_id>/localization/outline/refine",
+    methods=["POST"],
+)
+@admin_required(api=True, user_getter=lambda: current_user)
+def refine_localization_outline(source_id: int):
+    action = "adventure_localization_outline.refine"
+    try:
+        refinement_request = (
+            LocalizationPlanRefinementRequest.model_validate(
+                request.get_json(silent=True)
+            )
+        )
+    except ValidationError as exc:
+        return _localization_validation_failure(
+            exc,
+            action=action,
+            source_id=source_id,
+        )
+
+    try:
+        context = LocalizationPreparationService.prepare(
+            source_id=source_id,
+            expected_content_id=refinement_request.source_content_id,
+            brief=refinement_request.project.brief,
+        )
+    except LocalizationPreparationError as exc:
+        return _localization_preparation_failure(
+            exc,
+            action=action,
+            source_id=source_id,
+        )
+
+    try:
+        LocalizationPreparationService.validate_plan(
+            refinement_request.project.plan,
+            context,
+        )
+    except (LocalizationPlanError, AttributeError, TypeError):
+        _record_localization_action(
+            action=action,
+            source_id=source_id,
+            success=False,
+        )
+        return jsonify({
+            "code": "invalid_request",
+            "message": "Please correct the localization request.",
+            "errors": [{
+                "path": "project.plan",
+                "message": (
+                    "The current localization plan is inconsistent with "
+                    "the source."
+                ),
+                "type": "value_error",
+            }],
+        }), 400
+
+    try:
+        proposal = LocalizationPlanRefinementService(
+            _authoring_gateway()
+        ).refine(refinement_request, context)
+    except LocalizationGenerationError as exc:
+        logger.warning(
+            "Localization outline refinement failed actor_id=%s source_id=%s error_type=%s",
+            current_user.student_id,
+            source_id,
+            type(exc).__name__,
+        )
+        return _localization_generation_failure(
+            action=action,
+            source_id=source_id,
+        )
+    except Exception as exc:
+        logger.error(
+            "Localization refinement gateway failed actor_id=%s source_id=%s error_type=%s",
+            current_user.student_id,
+            source_id,
+            type(exc).__name__,
+        )
+        return _localization_generation_failure(
+            action=action,
+            source_id=source_id,
+        )
+
+    response = proposal.model_dump(mode="json")
+    response["persona_reuse_suggestions"] = (
+        localization_persona_reuse_suggestions(
+            proposal.proposed_plan,
+            context,
+        )
+    )
+    _record_localization_action(
+        action=action,
+        source_id=source_id,
+        success=True,
+    )
+    return jsonify(response), 200
 
 
 @admin.route("/api/adventures/ai/draft", methods=["POST"])
