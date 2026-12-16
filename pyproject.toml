@@ -17,6 +17,7 @@ dependencies = [
     "langfuse>=3,<4",
     "langgraph>=1.2.22",
     "openai>=3.42.1",
+    "pillow>=12,<14",
     "pydantic>=2.14,<3",
     "sqlalchemy>=2.1.6",
 ]

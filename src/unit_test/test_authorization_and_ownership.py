@@ -182,7 +182,7 @@ def test_adventure_update_returns_actionable_validation_message(
     monkeypatch.setattr(
         admin_routes.dm,
         "update_adventure",
-        lambda _adventure_id, _payload: (None, message, "validation"),
+        lambda _adventure_id, _payload: (None, message, "validation", None),
     )
 
     with app.test_client() as client:
@@ -191,6 +191,38 @@ def test_adventure_update_returns_actionable_validation_message(
 
     assert response.status_code == 400
     assert response.get_json() == {"id": 12, "message": message}
+
+
+def test_adventure_update_reports_a_new_draft_version(admin_app, monkeypatch):
+    app, ids = admin_app
+    updated = SimpleNamespace(adventure_id=13, version=2, status="draft")
+    monkeypatch.setattr(
+        admin_routes.dm,
+        "update_adventure",
+        lambda _adventure_id, _payload: (
+            updated,
+            "Published adventure preserved; a new draft version was created",
+            None,
+            "version_created",
+        ),
+    )
+
+    with app.test_client() as client:
+        _log_in(client, ids["admin"])
+        response = client.put("/api/adventures/12", json={"scenes": []})
+
+    assert response.status_code == 200
+    assert response.get_json() == {
+        "id": 13,
+        "message": (
+            "Published adventure preserved; a new draft version was created"
+        ),
+        "redirect_url": "/admin/adventures/13/edit",
+        "status": "draft",
+        "update_kind": "version_created",
+        "version": 2,
+        "version_created": True,
+    }
 
 
 # =======

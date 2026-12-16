@@ -21,6 +21,7 @@ ContentLocale = Literal[
     "en-GB",
     "nl-NL",
     "de-DE",
+    "fil-PH",
     "pt-PT",
     "es-ES",
     "it-IT",
@@ -256,6 +257,7 @@ class GeneratedPersona(AuthoringModel):
     gender: Annotated[str, Field(min_length=1, max_length=100)]
     age: Annotated[int, Field(ge=4, le=130)]
     role: Annotated[str, Field(min_length=1, max_length=200)]
+    portrait_description: Annotated[str, Field(max_length=2_000)] = ""
 
 
 class GeneratedScene(AuthoringModel):
@@ -520,6 +522,10 @@ New personas will speak the target locale at runtime, but do not include locale
 or publication status in generated persona records. Complexity is structural;
 never infer, request, or use a learner profile, current level, or CEFR level.
 The minutes field is the approximate duration of the entire adventure.
+For every new persona, provide a portrait_description that defines stable visual
+appearance, clothing, usual role-specific environment, natural working position,
+and the learner-facing conversational viewpoint. This is the canonical portrait
+context reused across scenes; do not describe a scene-specific variation.
 """.strip()
 
 
@@ -558,6 +564,9 @@ class FullDraftService:
                     "gender": persona.gender or "",
                     "age": persona.age,
                     "role": persona.role,
+                    "portrait_description": getattr(
+                        persona, "portrait_description", ""
+                    ),
                 }
             )
         return reused

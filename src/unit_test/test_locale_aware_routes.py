@@ -48,6 +48,7 @@ def test_content_locale_api_is_available_to_registration(locale_route_app):
         "de-DE",
         "en-GB",
         "es-ES",
+        "fil-PH",
         "it-IT",
         "nl-NL",
         "pl-PL",

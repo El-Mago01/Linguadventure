@@ -22,6 +22,7 @@ LEGACY_LANGUAGE_LOCALES = {
     "English": "en-GB",
     "Dutch": "nl-NL",
     "German": "de-DE",
+    "Filipino": "fil-PH",
     "Portuguese": "pt-PT",
     "Spanish": "es-ES",
     "Italian": "it-IT",

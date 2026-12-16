@@ -82,6 +82,19 @@ def test_valid_locale_bundle_resolves_portable_persona_reference():
     )
 
 
+def test_filipino_locale_bundle_is_portable():
+    from src.adventures.content_contract import LocaleBundleV2
+
+    data = valid_bundle()
+    data["target_locale"] = "fil-PH"
+    data["personas"][0]["target_locale"] = "fil-PH"
+    data["adventures"][0]["target_locale"] = "fil-PH"
+
+    bundle = LocaleBundleV2.model_validate(data)
+
+    assert bundle.target_locale == "fil-PH"
+
+
 def test_dangling_persona_reference_is_rejected():
     """Removing persona-reference resolution must break this test."""
     from src.adventures.content_contract import LocaleBundleV2

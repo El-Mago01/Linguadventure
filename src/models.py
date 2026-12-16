@@ -143,8 +143,8 @@ class Adventure(db.Model):
     family = db.relationship("AdventureFamily", backref="variants")
     source_content_id = db.Column(db.Uuid(as_uuid=True), nullable=True)
     slug = db.Column(db.String(100), nullable=False)
-    target_locale = db.Column(db.String(5), nullable=False, default="pt-PT")
-    authoring_locale = db.Column(db.String(5), nullable=False, default="en-GB")
+    target_locale = db.Column(db.String(35), nullable=False, default="pt-PT")
+    authoring_locale = db.Column(db.String(35), nullable=False, default="en-GB")
     version = db.Column(db.Integer, nullable=False, default=1)
     status = db.Column(db.String(12), nullable=False, default="draft")
     title = db.Column(db.String(100), nullable=False)
@@ -158,6 +158,7 @@ class Adventure(db.Model):
     objectives = db.Column(db.String(200))
     story_outline = db.Column(db.String(500))
     cliff_hanger = db.Column(db.String(200))
+    poster_visual_direction = db.Column(db.String(1000), nullable=False, default="")
     image_url = db.Column(db.String(100))
     __table_args__ = (
         db.UniqueConstraint(
@@ -288,6 +289,7 @@ class Adventure(db.Model):
         adventure["objectives"] = self.objectives
         adventure["story_outline"] = self.story_outline
         adventure["cliff_hanger"] = self.cliff_hanger
+        adventure["poster_visual_direction"] = self.poster_visual_direction
         adventure["image_url"] = self.image_url
         adventure["is_active"] = self.is_active
         return adventure
@@ -640,7 +642,7 @@ class Persona(db.Model):
     family = db.relationship("PersonaFamily", backref="variants")
     source_content_id = db.Column(db.Uuid(as_uuid=True), nullable=True)
     slug = db.Column(db.String(100), nullable=False)
-    target_locale = db.Column(db.String(5), nullable=False, default="pt-PT")
+    target_locale = db.Column(db.String(35), nullable=False, default="pt-PT")
     version = db.Column(db.Integer, nullable=False, default=1)
     status = db.Column(db.String(12), nullable=False, default="draft")
     first_name = db.Column(db.String(100), nullable=False)
@@ -650,6 +652,7 @@ class Persona(db.Model):
     gender = db.Column(db.String(100), nullable=False)
     age = db.Column(db.Integer, nullable=False)
     role = db.Column(db.String, nullable=False)
+    portrait_description = db.Column(db.String(2000), nullable=False, default="")
     image_url = db.Column(db.String(100))
 
     __table_args__ = (
@@ -731,6 +734,7 @@ class Persona(db.Model):
         persona_data["gender"] = self.gender
         persona_data["age"] = self.age
         persona_data["role"] = self.role
+        persona_data["portrait_description"] = self.portrait_description
         persona_data["image_url"] = self.image_url
         return persona_data
 

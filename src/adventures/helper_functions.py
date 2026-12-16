@@ -1,8 +1,10 @@
 import base64
+from io import BytesIO
 from pathlib import Path
 from urllib.parse import urlparse
 from uuid import uuid4
 from flask import current_app, url_for
+from PIL import Image, ImageOps, UnidentifiedImageError
 
 
 def delete_saved_image(image_url: str, used_for: str = "Personas") -> None:
@@ -51,6 +53,32 @@ def save_as_image(image_data: str, used_for:str="Personas" ) -> str:
         encoded_image,
         validate=True
     )
+    if not image_bytes or len(image_bytes) > 20 * 1024 * 1024:
+        raise ValueError("Expected a valid JPEG image under 20 MB")
+    try:
+        with Image.open(BytesIO(image_bytes)) as uploaded:
+            if uploaded.format != "JPEG":
+                raise ValueError("Expected a valid JPEG image")
+            uploaded.verify()
+        with Image.open(BytesIO(image_bytes)) as uploaded:
+            width, height = uploaded.size
+            if width < 32 or height < 32 or width > 4096 or height > 4096:
+                raise ValueError(
+                    "Expected a valid JPEG image between 32 and 4096 pixels per side"
+                )
+            uploaded = ImageOps.exif_transpose(uploaded).convert("RGB")
+            normalized = BytesIO()
+            uploaded.save(
+                normalized,
+                format="JPEG",
+                quality=90,
+                optimize=True,
+            )
+            image_bytes = normalized.getvalue()
+    except ValueError:
+        raise
+    except (UnidentifiedImageError, OSError, Image.DecompressionBombError) as exc:
+        raise ValueError("Expected a valid JPEG image") from exc
     if used_for == "Adventures":
         location = "adventures"
     else:

@@ -1611,6 +1611,7 @@ dependencies = [
     { name = "langfuse" },
     { name = "langgraph" },
     { name = "openai" },
+    { name = "pillow" },
     { name = "pydantic" },
     { name = "sqlalchemy" },
 ]
@@ -1631,6 +1632,7 @@ requires-dist = [
     { name = "langfuse", specifier = ">=3,<4" },
     { name = "langgraph", specifier = ">=1.2.22" },
     { name = "openai", specifier = ">=3.42.1" },
+    { name = "pillow", specifier = ">=12,<14" },
     { name = "pydantic", specifier = ">=2.14,<3" },
     { name = "sqlalchemy", specifier = ">=2.1.6" },
 ]

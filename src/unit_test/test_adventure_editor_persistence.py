@@ -112,6 +112,7 @@ def test_create_adventure_saves_minutes_and_scene_must_not(adventure_editor_data
         "complexity": "moderate",
         "minutes": 25,
         "setting": "Porto",
+        "poster_visual_direction": "Warm cinematic travel photography",
         "scenes": [scene_payload("The market", personas[0].persona_id)],
     }
 
@@ -133,6 +134,9 @@ def test_create_adventure_saves_minutes_and_scene_must_not(adventure_editor_data
         db.select(Scene).where(Scene.adventure_id == created.adventure_id)
     ).scalars().one()
     assert created.minutes == 25
+    assert created.serialize()["poster_visual_direction"] == (
+        "Warm cinematic travel photography"
+    )
     assert stored_scene.must_not == "Restriction for The market"
 
 
@@ -160,13 +164,14 @@ def test_update_adventure_reconciles_all_adventure_and_scene_fields(
     }
 
 # <<<<<<< HEAD
-    updated, reason, error_kind = AdventureDataManager.update_adventure(
+    updated, reason, error_kind, update_kind = AdventureDataManager.update_adventure(
         adventure.adventure_id,
         payload,
     )
 
     assert updated is not None, reason
     assert error_kind is None
+    assert update_kind == "updated"
 # =======
 #     updated = AdventureDataManager.update_adventure(adventure.adventure_id, payload)
 #
@@ -194,6 +199,45 @@ def test_update_adventure_reconciles_all_adventure_and_scene_fields(
     assert stored_scenes[1].scene_id is not None
 
 
+def test_unchanged_published_adventure_does_not_create_a_draft_version(
+    adventure_editor_data,
+):
+    adventure, scenes, _personas = adventure_editor_data
+    adventure.status = "published"
+    db.session.commit()
+    payload = {
+        "title": adventure.title,
+        "creator": adventure.creator,
+        "target_locale": adventure.target_locale,
+        "authoring_locale": adventure.authoring_locale,
+        "complexity": adventure.complexity,
+        "minutes": str(adventure.minutes),
+        "setting": adventure.setting,
+        "description": adventure.description or "",
+        "intro": adventure.intro or "",
+        "objectives": adventure.objectives or "",
+        "storyOutline": adventure.story_outline or "",
+        "cliffhanger": adventure.cliff_hanger or "",
+        "poster_visual_direction": adventure.poster_visual_direction or "",
+        "scenes": [scene.serialize() for scene in scenes],
+    }
+
+    updated, reason, error_kind, update_kind = (
+        AdventureDataManager.update_adventure(adventure.adventure_id, payload)
+    )
+
+    assert updated.adventure_id == adventure.adventure_id
+    assert reason == "No changes to save"
+    assert error_kind is None
+    assert update_kind == "unchanged"
+    assert db.session.scalar(
+        db.select(db.func.count()).select_from(Adventure)
+    ) == 1
+    assert db.session.scalar(
+        db.select(db.func.count()).select_from(Scene)
+    ) == 2
+
+
 def test_update_adventure_removes_poster_only_when_explicitly_requested(
     adventure_editor_data,
 ):
@@ -211,13 +255,14 @@ def test_update_adventure_removes_poster_only_when_explicitly_requested(
     }
 
 # <<<<<<< HEAD
-    updated, reason, error_kind = AdventureDataManager.update_adventure(
+    updated, reason, error_kind, update_kind = AdventureDataManager.update_adventure(
         adventure.adventure_id,
         payload,
     )
 
     assert updated is not None, reason
     assert error_kind is None
+    assert update_kind == "updated"
 # =======
 #     updated = AdventureDataManager.update_adventure(adventure.adventure_id, payload)
 #
@@ -243,13 +288,14 @@ def test_failed_update_rolls_back_adventure_and_scene_changes(adventure_editor_d
     }
 
 # <<<<<<< HEAD
-    updated, reason, error_kind = AdventureDataManager.update_adventure(
+    updated, reason, error_kind, update_kind = AdventureDataManager.update_adventure(
         adventure.adventure_id,
         payload,
     )
 
     assert updated is None
     assert error_kind == "validation"
+    assert update_kind is None
     assert reason == (
         "Please correct the following before saving: "
         "Scene 2: enter the conversation steps."
@@ -321,13 +367,14 @@ def test_database_failure_rolls_back_the_whole_adventure_update(
         side_effect=OperationalError("COMMIT", {}, Exception("database failure")),
     ):
 
-        updated, reason, error_kind = AdventureDataManager.update_adventure(
+        updated, reason, error_kind, update_kind = AdventureDataManager.update_adventure(
             adventure.adventure_id,
             payload,
         )
 
     assert updated is None
     assert error_kind == "storage"
+    assert update_kind is None
     assert reason == (
         "The adventure could not be saved because of a storage error. "
         "Try again. If it continues, contact support."
@@ -372,6 +419,7 @@ def test_update_reports_every_required_field_that_needs_attention(
         "Scene 1: select a persona; Scene 1: enter a scene title; "
         "Scene 1: enter the conversation steps.",
         "validation",
+        None,
     )
 
 
@@ -390,6 +438,7 @@ def test_update_reports_when_adventure_no_longer_exists(adventure_editor_data):
         None,
         "Adventure 9999 no longer exists. Return to Adventure Administration and reopen it.",
         "not_found",
+        None,
     )
 
 
@@ -417,5 +466,6 @@ def test_update_reports_stale_scene_id(adventure_editor_data):
         None,
         "Scene 1 no longer belongs to this adventure. Reload the editor and apply your changes again.",
         "conflict",
+        None,
     )
 

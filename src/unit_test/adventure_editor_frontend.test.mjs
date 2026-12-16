@@ -63,6 +63,7 @@ async function loadEditor({sceneSteps = 'Ask for directions.', saveResponse}) {
     const handlers = new Map();
     const elements = new Map();
     const requests = [];
+    const replacedUrls = [];
     const getElement = id => {
         if (!templateIds.has(id)) return null;
         if (!elements.has(id)) elements.set(id, makeElement(id, handlers));
@@ -83,6 +84,7 @@ async function loadEditor({sceneSteps = 'Ask for directions.', saveResponse}) {
         objectives: '',
         story_outline: '',
         cliff_hanger: '',
+        poster_visual_direction: 'Warm documentary travel photography',
         image_url: '',
         scenes: [{
             scene_id: 8,
@@ -106,7 +108,12 @@ async function loadEditor({sceneSteps = 'Ask for directions.', saveResponse}) {
             createElement: id => makeElement(id, handlers),
             body: {append() {}},
         },
-        window: {location: {pathname: '/admin/adventures/5/edit'}},
+        window: {
+            location: {pathname: '/admin/adventures/5/edit'},
+            history: {
+                replaceState(_state, _unused, url) { replacedUrls.push(url); },
+            },
+        },
         fetch: async (url, options = {}) => {
             requests.push({url, options});
             if (url.startsWith('/api/personas')) return response(200, [{
@@ -117,6 +124,11 @@ async function loadEditor({sceneSteps = 'Ask for directions.', saveResponse}) {
                 status: 'draft',
             }]);
             if (!options.method) return response(200, adventure);
+            if (url.endsWith('/poster/generate')) return response(200, {
+                candidate: 'data:image/jpeg;base64,cG9zdGVy',
+                model: 'test-image-model',
+                warnings: ['One persona has no portrait.'],
+            });
             return saveResponse;
         },
     });
@@ -124,7 +136,7 @@ async function loadEditor({sceneSteps = 'Ask for directions.', saveResponse}) {
     vm.runInContext(editorScript, context);
     await new Promise(resolve => setImmediate(resolve));
     await new Promise(resolve => setImmediate(resolve));
-    return {elements, handlers, requests};
+    return {elements, getElement, handlers, requests, replacedUrls};
 }
 
 test('existing adventure locks its locale and loads matching personas', async () => {
@@ -151,7 +163,84 @@ test('save sends canonical target_locale rather than a language label', async ()
     const payload = JSON.parse(save.options.body);
 
     assert.equal(payload.target_locale, 'pt-PT');
+    assert.equal(
+        payload.poster_visual_direction,
+        'Warm documentary travel photography',
+    );
     assert.equal(Object.hasOwn(payload, 'language'), false);
+});
+
+test('save follows a newly created draft version without navigating away', async () => {
+    const page = await loadEditor({
+        saveResponse: response(200, {
+            id: 6,
+            message: 'Published adventure preserved; a new draft version was created.',
+            update_kind: 'version_created',
+            version_created: true,
+            version: 3,
+            status: 'draft',
+            redirect_url: '/admin/adventures/6/edit',
+        }),
+    });
+
+    await page.handlers.get('saveAdventureBtn:click')();
+
+    assert.deepEqual(page.replacedUrls, ['/admin/adventures/6/edit']);
+    assert.equal(page.getElement('contentLifecycle').textContent, 'Draft · v3');
+    assert.equal(
+        page.getElement('status').textContent,
+        'Published adventure preserved; a new draft version was created.',
+    );
+});
+
+test('save reports when there are no semantic changes', async () => {
+    const page = await loadEditor({
+        saveResponse: response(200, {
+            id: 5,
+            message: 'No changes to save',
+            update_kind: 'unchanged',
+            version_created: false,
+            version: 2,
+            status: 'published',
+            redirect_url: '/admin/adventures/5/edit',
+        }),
+    });
+
+    await page.handlers.get('saveAdventureBtn:click')();
+
+    assert.deepEqual(page.replacedUrls, []);
+    assert.equal(page.getElement('status').textContent, 'No changes to save');
+});
+
+test('generated poster is selected explicitly before the normal save', async () => {
+    const page = await loadEditor({
+        saveResponse: response(200, {id: 5}),
+    });
+    page.getElement('posterFeedback').value = 'Use early morning light.';
+
+    await page.handlers.get('generatePosterBtn:click')();
+
+    const generation = page.requests.find(
+        request => request.url === '/api/adventures/5/poster/generate'
+    );
+    assert.deepEqual(
+        JSON.parse(generation.options.body),
+        {feedback: 'Use early morning light.'},
+    );
+    assert.equal(
+        page.getElement('posterCandidatePreview').src,
+        'data:image/jpeg;base64,cG9zdGVy',
+    );
+
+    page.handlers.get('usePosterBtn:click')();
+    await page.handlers.get('saveAdventureBtn:click')();
+    const save = page.requests.find(({options, url}) =>
+        options.method === 'PUT' && !url.endsWith('/poster/generate')
+    );
+    assert.equal(
+        JSON.parse(save.options.body).image_url,
+        'data:image/jpeg;base64,cG9zdGVy',
+    );
 });
 
 test('save shows only the backend message with the HTTP status', async () => {

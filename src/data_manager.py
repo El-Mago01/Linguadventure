@@ -168,7 +168,7 @@ class DataManager:
     def update_adventure(
         adventure_id: int,
         updated_adventure_data: dict,
-    ) -> tuple[Adventure | None, str, str | None]:
+    ) -> tuple[Adventure | None, str, str | None, str | None]:
         return AdventureDataManager.update_adventure(adventure_id, updated_adventure_data)
 
 
@@ -264,6 +264,10 @@ class DataManager:
             target_locale,
             include_retired=include_retired,
         )
+
+    @staticmethod
+    def get_persona(persona_id: int) -> Persona | None:
+        return PersonaDataManager.get_persona(persona_id)
 
 
     @staticmethod

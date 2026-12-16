@@ -192,6 +192,11 @@ class AdventureDataManager:
                 issues.append(
                     "Approximate minutes must be between 1 and 120"
                 )
+        poster_visual_direction = str(
+            adventure.get("poster_visual_direction") or ""
+        ).strip()
+        if len(poster_visual_direction) > 1000:
+            issues.append("Poster visual direction must be 1000 characters or fewer")
         scenes_are_valid, scene_reason = (
             AdventureDataManager._validate_scene_payloads(
                 adventure.get("scenes"),
@@ -244,6 +249,96 @@ class AdventureDataManager:
         )
         scene.exit = scene_data.get("exit", "")
         scene.ending = scene_data.get("ending", "")
+
+    @staticmethod
+    def _adventure_update_has_changes(
+        adventure: Adventure,
+        submitted: dict,
+        submitted_scenes: list[dict],
+    ) -> bool:
+        """Compare persisted authoring content without database identities."""
+
+        def text(value) -> str:
+            return "" if value is None else str(value)
+
+        field_map = {
+            "title": "title",
+            "creator": "creator",
+            "complexity": "complexity",
+            "setting": "setting",
+            "description": "description",
+            "intro": "intro",
+            "objectives": "objectives",
+            "storyOutline": "story_outline",
+            "cliffhanger": "cliff_hanger",
+            "poster_visual_direction": "poster_visual_direction",
+        }
+        for payload_field, model_field in field_map.items():
+            if payload_field in submitted and text(submitted[payload_field]) != text(
+                getattr(adventure, model_field)
+            ):
+                return True
+
+        if "minutes" in submitted and int(submitted["minutes"]) != adventure.minutes:
+            return True
+        if (
+            "authoring_locale" in submitted
+            and normalize_content_locale(submitted["authoring_locale"])
+            != adventure.authoring_locale
+        ):
+            return True
+        if "image_url" in submitted:
+            submitted_image = text(submitted["image_url"])
+            if submitted_image != text(adventure.image_url):
+                return True
+
+        existing_scenes = db.session.execute(
+            db.select(Scene)
+            .where(Scene.adventure_id == adventure.adventure_id)
+            .order_by(Scene.scene_order_nr)
+        ).scalars().all()
+        if len(existing_scenes) != len(submitted_scenes):
+            return True
+
+        scene_text_fields = (
+            "title",
+            "situation",
+            "goal",
+            "steps",
+            "location",
+            "intro",
+            "vocabulary",
+            "grammar",
+            "must",
+            "exit",
+            "ending",
+        )
+        for scene_order_nr, (existing, incoming) in enumerate(
+            zip(existing_scenes, submitted_scenes), start=1
+        ):
+            if int(incoming["persona_id"]) != existing.persona_id:
+                return True
+            incoming_key = incoming.get("scene_key") or content_slug(
+                f"scene-{scene_order_nr}-{incoming.get('title', '')}",
+                fallback=f"scene-{scene_order_nr}",
+            )
+            if text(incoming_key) != text(existing.scene_key):
+                return True
+            for field in scene_text_fields:
+                if text(incoming.get(field, "")) != text(getattr(existing, field)):
+                    return True
+            incoming_focus = incoming.get(
+                "learning_focus", incoming.get("language", "")
+            )
+            if text(incoming_focus) != text(existing.learning_focus):
+                return True
+            incoming_must_not = incoming.get(
+                "must_not", incoming.get("mustNot", "")
+            )
+            if text(incoming_must_not) != text(existing.must_not):
+                return True
+
+        return False
 
 
     # =========================================================================
@@ -372,6 +467,9 @@ class AdventureDataManager:
                 objectives = adventure.get("objectives",""),
                 story_outline = adventure.get("storyOutline",""),
                 cliff_hanger = adventure.get("cliffhanger",""),
+                poster_visual_direction=str(
+                    adventure.get("poster_visual_direction") or ""
+                ).strip(),
                 image_url = saved_image_link,
                 is_active = adventure.get("is_active", False)
             )
@@ -463,6 +561,7 @@ class AdventureDataManager:
                     gender=generated.gender,
                     age=generated.age,
                     role=generated.role,
+                    portrait_description=generated.portrait_description,
                     target_locale=project.brief.target_locale,
                     status="draft",
                     slug=_available_variant_slug(
@@ -721,7 +820,7 @@ class AdventureDataManager:
     def update_adventure(
         adventure_id: int,
         updated_adventure_data: dict,
-    ) -> tuple[Adventure | None, str, str | None]:
+    ) -> tuple[Adventure | None, str, str | None, str | None]:
         """
         Update the user_name of the User object that has the provided user_id
         :param adventure_id:
@@ -736,6 +835,7 @@ class AdventureDataManager:
                 None,
                 "Adventure ID is invalid. Return to Adventure Administration and reopen the adventure.",
                 "validation",
+                None,
             )
 
         try:
@@ -752,10 +852,11 @@ class AdventureDataManager:
                 None,
                 "The adventure could not be validated because the database is unavailable. Try again.",
                 "storage",
+                None,
             )
         if not payload_is_valid:
             db.session.rollback()
-            return None, reason, "validation"
+            return None, reason, "validation", None
 
         updated_scene_data = updated_adventure_data["scenes"]
 
@@ -767,6 +868,7 @@ class AdventureDataManager:
                     None,
                     f"Adventure {adventure_id} no longer exists. Return to Adventure Administration and reopen it.",
                     "not_found",
+                    None,
                 )
 
             if "language" in updated_adventure_data or "target_locale" in updated_adventure_data:
@@ -780,6 +882,7 @@ class AdventureDataManager:
                         None,
                         "The target locale of an existing adventure cannot be changed.",
                         "validation",
+                        None,
                     )
 
             scenes_are_valid, scene_reason = (
@@ -789,7 +892,14 @@ class AdventureDataManager:
                 )
             )
             if not scenes_are_valid:
-                return None, scene_reason, "validation"
+                return None, scene_reason, "validation", None
+
+            if not AdventureDataManager._adventure_update_has_changes(
+                adventure_to_update,
+                updated_adventure_data,
+                updated_scene_data,
+            ):
+                return adventure_to_update, "No changes to save", None, "unchanged"
 
             if adventure_to_update.status in {"published", "retired"}:
                 next_version = db.session.scalar(
@@ -836,6 +946,10 @@ class AdventureDataManager:
                     cliff_hanger=updated_adventure_data.get(
                         "cliffhanger", adventure_to_update.cliff_hanger
                     ),
+                    poster_visual_direction=updated_adventure_data.get(
+                        "poster_visual_direction",
+                        adventure_to_update.poster_visual_direction,
+                    ),
                     image_url=adventure_to_update.image_url,
                 )
                 if "language" in updated_adventure_data or "target_locale" in updated_adventure_data:
@@ -872,6 +986,7 @@ class AdventureDataManager:
                     versioned_adventure,
                     "Published adventure preserved; a new draft version was created",
                     None,
+                    "version_created",
                 )
 
             adventure_fields = {
@@ -885,6 +1000,7 @@ class AdventureDataManager:
                 "objectives": "objectives",
                 "storyOutline": "story_outline",
                 "cliffhanger": "cliff_hanger",
+                "poster_visual_direction": "poster_visual_direction",
             }
             for payload_field, model_field in adventure_fields.items():
                 if payload_field in updated_adventure_data:
@@ -942,6 +1058,7 @@ class AdventureDataManager:
                             None,
                             f"Scene {scene_order_nr} no longer belongs to this adventure. Reload the editor and apply your changes again.",
                             "conflict",
+                            None,
                         )
                     retained_scene_ids.add(scene_id)
 
@@ -956,13 +1073,19 @@ class AdventureDataManager:
                     db.session.delete(scene)
 
             db.session.commit()
-            return adventure_to_update, "Adventure updated successfully", None
+            return (
+                adventure_to_update,
+                "Adventure updated successfully",
+                None,
+                "updated",
+            )
         except (ValueError, TypeError):
             db.session.rollback()
             return (
                 None,
                 "The adventure contains a value that could not be processed. Review the fields and try again.",
                 "validation",
+                None,
             )
         except (OSError, RuntimeError, SQLAlchemyError):
             db.session.rollback()
@@ -971,6 +1094,7 @@ class AdventureDataManager:
                 None,
                 "The adventure could not be saved because of a storage error. Try again. If it continues, contact support.",
                 "storage",
+                None,
             )
         #     return None
         #
@@ -1867,6 +1991,11 @@ class PersonaDataManager:
             normalized["nationality"] = str(
                 persona.get("nationality") or ""
             ).strip()
+            normalized["portrait_description"] = str(
+                persona.get("portrait_description") or ""
+            ).strip()
+            if len(normalized["portrait_description"]) > 2000:
+                return None, "portrait_description must be 2000 characters or fewer"
             try:
                 normalized["target_locale"] = normalize_content_locale(
                     persona.get("target_locale", persona.get("language")),
@@ -2001,6 +2130,7 @@ class PersonaDataManager:
                     image_url=saved_image_link,
                     age=normalized["age"],
                     role=normalized["role"],
+                    portrait_description=normalized["portrait_description"],
                 )
                 db.session.add(new_persona)
                 db.session.commit()
@@ -2085,6 +2215,7 @@ class PersonaDataManager:
                         gender=persona_to_update.gender,
                         age=persona_to_update.age,
                         role=persona_to_update.role,
+                        portrait_description=persona_to_update.portrait_description,
                         image_url=persona_to_update.image_url,
                     )
                     db.session.add(persona_to_update)
@@ -2110,6 +2241,9 @@ class PersonaDataManager:
                 persona_to_update.image_url = new_image_url
                 persona_to_update.age = normalized["age"]
                 persona_to_update.role = normalized["role"]
+                persona_to_update.portrait_description = normalized[
+                    "portrait_description"
+                ]
                 persona_to_update.nationality = normalized["nationality"]
                 persona_to_update.description = normalized["description"]
                 persona_to_update.gender = normalized["gender"]

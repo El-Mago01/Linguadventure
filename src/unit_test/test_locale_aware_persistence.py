@@ -246,7 +246,7 @@ def test_updating_published_adventure_creates_new_draft_version(locale_database)
     models.db.session.add(original_scene)
     models.db.session.commit()
 
-    updated, reason, error_kind = AdventureDataManager.update_adventure(
+    updated, reason, error_kind, update_kind = AdventureDataManager.update_adventure(
         original.adventure_id,
         {
             "title": "Revised title",
@@ -266,6 +266,7 @@ def test_updating_published_adventure_creates_new_draft_version(locale_database)
 
     assert updated is not None, reason
     assert error_kind is None
+    assert update_kind == "version_created"
     assert updated.adventure_id != original.adventure_id
     assert updated.content_id != original.content_id
     assert updated.family_id == original.family_id

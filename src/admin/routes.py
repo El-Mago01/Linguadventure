@@ -11,7 +11,9 @@ PATCH	    /api/adventures/<id>	        Update activation status
 DELETE	    /api/adventures/<id>	        Delete adventure
 """
 
+import hashlib
 import logging
+from pathlib import Path
 
 from flask import Blueprint, current_app, render_template, request, abort, jsonify
 from pydantic import ValidationError
@@ -35,6 +37,11 @@ from src.adventures.ai_creator import (
     OutlineRevisionService,
     authoring_result_payload,
 )
+from src.adventures.image_generation import (
+    ImageGenerationError,
+    ImageGenerationService,
+    OpenAIImageGateway,
+)
 from src.security_audit import record_admin_action
 admin = Blueprint("admin", __name__)
 logger = logging.getLogger(__name__)
@@ -46,6 +53,102 @@ ADVENTURE_WRITE_STATUS = {
     "conflict": 409,
     "storage": 500,
 }
+
+
+def _image_generation_service() -> ImageGenerationService:
+    service = current_app.extensions.get("ai_image_service")
+    if service is not None:
+        return service
+    gateway = OpenAIImageGateway.create(
+        timeout=float(current_app.config.get("AI_IMAGE_TIMEOUT", 120.0))
+    )
+    return ImageGenerationService(
+        gateway,
+        model=current_app.config.get(
+            "AI_IMAGE_MODEL", "gpt-image-2.6-flare"
+        ),
+        quality=current_app.config.get("AI_IMAGE_QUALITY", "medium"),
+        compression=int(current_app.config.get("AI_IMAGE_COMPRESSION", 85)),
+        moderation=current_app.config.get("AI_IMAGE_MODERATION", "auto"),
+    )
+
+
+def _image_safety_identifier() -> str:
+    identity = f"linguadventure-admin:{current_user.student_id}"
+    return hashlib.sha256(identity.encode("utf-8")).hexdigest()
+
+
+def _generation_feedback() -> tuple[str | None, tuple | None]:
+    payload = request.get_json(silent=True) or {}
+    if not isinstance(payload, dict):
+        return None, (
+            jsonify({
+                "message": "The image request must be a JSON object.",
+                "code": "invalid_request",
+                "retryable": False,
+            }),
+            400,
+        )
+    feedback = payload.get("feedback", "")
+    if not isinstance(feedback, str) or len(feedback.strip()) > 1000:
+        return None, (
+            jsonify({
+                "message": "Feedback must be text of 1000 characters or fewer.",
+                "code": "invalid_feedback",
+                "retryable": False,
+            }),
+            400,
+        )
+    return feedback.strip(), None
+
+
+def _image_generation_failure(
+    error: ImageGenerationError,
+    *,
+    action: str,
+    target: str,
+):
+    logger.warning(
+        "AI image generation failed actor_id=%s action=%s target=%s code=%s retryable=%s",
+        current_user.student_id,
+        action,
+        target,
+        error.code,
+        error.retryable,
+    )
+    record_admin_action(
+        actor_id=current_user.student_id,
+        action=action,
+        target=target,
+        success=False,
+    )
+    return jsonify({
+        "message": str(error),
+        "code": error.code,
+        "retryable": error.retryable,
+    }), error.status_code
+
+
+def _managed_persona_reference(persona) -> tuple[str, bytes] | None:
+    image_url = str(getattr(persona, "image_url", "") or "")
+    static_url_path = (current_app.static_url_path or "/static").rstrip("/")
+    prefix = f"{static_url_path}/images/personas/"
+    if not image_url.startswith(prefix):
+        return None
+    filename = image_url.removeprefix(prefix)
+    if not filename or Path(filename).name != filename:
+        return None
+    static_folder = current_app.static_folder
+    if not static_folder:
+        return None
+    path = (Path(static_folder).resolve() / "images" / "personas" / filename).resolve()
+    expected_parent = (Path(static_folder).resolve() / "images" / "personas").resolve()
+    if path.parent != expected_parent or not path.is_file():
+        return None
+    content = path.read_bytes()
+    if not content or len(content) > 20 * 1024 * 1024:
+        return None
+    return filename, content
 
 
 """
@@ -657,7 +760,7 @@ def update_adventure(adventure_id:str):
         }), 400
 
     adventure_data = request.get_json(silent=True)
-    adventure, message, error_kind = dm.update_adventure(
+    adventure, message, error_kind, update_kind = dm.update_adventure(
         adventure_id,
         adventure_data,
     )
@@ -681,7 +784,12 @@ def update_adventure(adventure_id:str):
     )
     return jsonify({
         "id": adventure.adventure_id,
-        "message": "Adventure updated successfully"
+        "message": message,
+        "update_kind": update_kind,
+        "version_created": update_kind == "version_created",
+        "version": adventure.version,
+        "status": adventure.status,
+        "redirect_url": f"/admin/adventures/{adventure.adventure_id}/edit",
     }), 200
 
 
@@ -806,10 +914,165 @@ def update_persona(persona_id:int):
         target=f"persona:{persona_id}",
         success=True,
     )
+    version_created = persona.persona_id != persona_id
+    image_changed = bool(
+        persona_data.get("image_url") or persona_data.get("remove_image")
+    )
+    if version_created:
+        message = (
+            "Published persona preserved; a new draft persona version was created. "
+            "Published adventures continue using the published persona until the "
+            "draft is adopted."
+        )
+    elif image_changed:
+        message = (
+            "Persona updated. Adventures using this persona already use the new "
+            "portrait; no adventure update is required."
+        )
+    else:
+        message = "Persona updated successfully"
     return jsonify({
         "id": persona.persona_id,
-        "message": "Persona updated successfully"
+        "message": message,
+        "update_kind": "version_created" if version_created else "updated",
+        "version_created": version_created,
+        "version": persona.version,
+        "status": persona.status,
     }), 200
+
+
+@admin.route(
+    "/api/personas/<int:persona_id>/portrait/generate",
+    methods=["POST"],
+)
+@admin_required(api=True, user_getter=lambda: current_user)
+def generate_persona_portrait(persona_id: int):
+    feedback, failure = _generation_feedback()
+    if failure is not None:
+        return failure
+    persona = dm.get_persona(persona_id)
+    if persona is None:
+        return jsonify({
+            "message": "Persona not found.",
+            "code": "persona_not_found",
+            "retryable": False,
+        }), 404
+    action = "persona_portrait.generate"
+    target = f"persona:{persona_id}"
+    try:
+        result = _image_generation_service().generate_persona(
+            persona,
+            feedback=feedback,
+            safety_identifier=_image_safety_identifier(),
+        )
+    except ImageGenerationError as error:
+        return _image_generation_failure(
+            error,
+            action=action,
+            target=target,
+        )
+    except Exception:
+        logger.exception(
+            "AI persona portrait generation failed actor_id=%s persona_id=%s",
+            current_user.student_id,
+            persona_id,
+        )
+        return _image_generation_failure(
+            ImageGenerationError(
+                "The image service failed unexpectedly. Please try again.",
+                code="image_generation_failed",
+                retryable=True,
+            ),
+            action=action,
+            target=target,
+        )
+    record_admin_action(
+        actor_id=current_user.student_id,
+        action=action,
+        target=target,
+        success=True,
+    )
+    return jsonify(result), 200
+
+
+@admin.route(
+    "/api/adventures/<int:adventure_id>/poster/generate",
+    methods=["POST"],
+)
+@admin_required(api=True, user_getter=lambda: current_user)
+def generate_adventure_poster(adventure_id: int):
+    feedback, failure = _generation_feedback()
+    if failure is not None:
+        return failure
+    adventure = dm.get_adventure(adventure_id)
+    if adventure is None:
+        return jsonify({
+            "message": "Adventure not found.",
+            "code": "adventure_not_found",
+            "retryable": False,
+        }), 404
+
+    personas = []
+    references = []
+    seen_persona_ids = set()
+    scenes = sorted(
+        adventure.get("scenes") or [],
+        key=lambda scene: scene.get("scene_order_nr") or 0,
+    )
+    for scene in scenes:
+        try:
+            persona_id = int(scene.get("persona_id"))
+        except (TypeError, ValueError):
+            continue
+        if persona_id in seen_persona_ids:
+            continue
+        seen_persona_ids.add(persona_id)
+        persona = dm.get_persona(persona_id)
+        if persona is None:
+            continue
+        personas.append(persona)
+        reference = _managed_persona_reference(persona)
+        if reference is not None:
+            references.append(reference)
+
+    action = "adventure_poster.generate"
+    target = f"adventure:{adventure_id}"
+    try:
+        result = _image_generation_service().generate_adventure_poster(
+            adventure,
+            personas,
+            reference_images=references,
+            feedback=feedback,
+            safety_identifier=_image_safety_identifier(),
+        )
+    except ImageGenerationError as error:
+        return _image_generation_failure(
+            error,
+            action=action,
+            target=target,
+        )
+    except Exception:
+        logger.exception(
+            "AI adventure poster generation failed actor_id=%s adventure_id=%s",
+            current_user.student_id,
+            adventure_id,
+        )
+        return _image_generation_failure(
+            ImageGenerationError(
+                "The image service failed unexpectedly. Please try again.",
+                code="image_generation_failed",
+                retryable=True,
+            ),
+            action=action,
+            target=target,
+        )
+    record_admin_action(
+        actor_id=current_user.student_id,
+        action=action,
+        target=target,
+        success=True,
+    )
+    return jsonify(result), 200
 
 
 @admin.route("/api/personas/<int:persona_id>", methods=["DELETE"])

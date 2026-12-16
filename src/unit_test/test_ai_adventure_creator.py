@@ -68,6 +68,16 @@ def test_authoring_brief_requires_creative_direction():
         )
 
 
+def test_authoring_brief_accepts_filipino_for_the_philippines():
+    from src.adventures.ai_creator import AuthoringBrief
+
+    brief = AuthoringBrief.model_validate(
+        minimal_brief(target_locale="fil-PH")
+    )
+
+    assert brief.target_locale == "fil-PH"
+
+
 @pytest.mark.parametrize(
     ("field", "value"),
     [
@@ -618,6 +628,10 @@ def generated_full_draft():
             "gender": "male",
             "age": 31,
             "role": "Delivery driver",
+            "portrait_description": (
+                "Wearing a delivery jacket beside the van's open side door, "
+                "viewed from the customer's conversational perspective."
+            ),
         }],
         "scenes": [
             {
@@ -901,6 +915,7 @@ def test_full_draft_save_is_atomic_and_redirects_to_editor(creator_api):
         assert adventure.minutes == 20
         assert created.status == "draft"
         assert created.target_locale == "pt-PT"
+        assert created.portrait_description.startswith("Wearing a delivery jacket")
         assert [scene.persona_id for scene in scenes] == [
             ids["persona"], created.persona_id
         ]

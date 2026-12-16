@@ -116,13 +116,32 @@
                             </textarea>
                         </div>
                         <div class="md:col-span-2">
-                            <label for="personaPhoto">Photo</label>
+                            <label for="personaPortraitDescription">Visual appearance and usual setting</label>
+                            <textarea class="field" id="personaPortraitDescription" rows="5" maxlength="2000" placeholder="Stable appearance, clothing, usual environment and position—for example: behind the café counter beside the espresso machine."></textarea>
+                            <p class="hint">This defines the persona's canonical presentation in every scene and adventure.</p>
+                        </div>
+                        <div class="md:col-span-2">
+                            <label for="personaPhoto">Canonical contextual portrait</label>
                             <input class="field" id="personaPhoto" type="file" accept="image/jpeg,.jpg,.jpeg">
                             <p class="hint">Choose a JPEG image under 1 MB.</p>
-                            <img id="personaPreview" alt="Persona portrait" class="hidden mt-3 h-36 w-36 rounded-xl object-cover border border-slate-600">
+                            <p class="mt-3 rounded-xl border border-amber-400/30 bg-amber-400/10 p-3 text-xs text-amber-100">This portrait is shared wherever the persona appears. Changing it changes the persona's presentation across all scenes and adventures.</p>
+                            <img id="personaPreview" alt="Persona portrait" class="hidden mt-3 h-72 w-48 rounded-xl object-cover border border-slate-600">
                             <div>
                                 <button type="button" id="removePhotoBtn" class="btn btn-ghost mt-3 text-sm">Remove photo
                                 </button>
+                            </div>
+                            <div class="mt-5 rounded-xl border border-white/10 bg-[#091a2b] p-4">
+                                <label for="portraitFeedback">AI portrait feedback</label>
+                                <textarea class="field" id="portraitFeedback" rows="3" maxlength="1000" placeholder="Optional: describe what the next version should improve."></textarea>
+                                <button type="button" id="generatePortraitBtn" class="btn btn-primary mt-3 text-sm">Generate portrait</button>
+                                <p class="hint">Save character changes first. Generation creates one temporary candidate and does not change the stored portrait.</p>
+                                <div id="portraitCandidatePanel" class="hidden mt-4">
+                                    <img id="portraitCandidate" alt="Generated portrait candidate" class="h-72 w-48 rounded-xl border border-teal-400/40 object-cover">
+                                    <div class="mt-3 flex flex-wrap gap-2">
+                                        <button type="button" id="usePortraitBtn" class="btn btn-primary text-sm">Use this portrait</button>
+                                        <button type="button" id="discardPortraitBtn" class="btn btn-ghost text-sm">Discard</button>
+                                    </div>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -150,18 +169,21 @@
             personaAge: 'age',
             personaGender: 'gender',
             personaRole: 'role',
-            personaDescription: 'description'
+            personaDescription: 'description',
+            personaPortraitDescription: 'portrait_description'
         };
 
         const API_LIST = '/api/personas';
         const API_CREATE = '/admin/personas/new';
         const API_ITEM = id => `/api/personas/${encodeURIComponent(id)}`;
+        const API_PORTRAIT = id => `${API_ITEM(id)}/portrait/generate`;
 
         let personas = [];
         let selectedId = null;
         let newPersona = null;
         let busy = false;
         let selectedLocale = 'pt-PT';
+        let portraitCandidate = null;
 
         const personaName = p =>
             `${p.first_name ?? ''} ${p.last_name ?? ''}`.trim() || 'Unnamed persona';
@@ -225,6 +247,7 @@
                         newPersona = null;
                         selectedId = p.persona_id;
                     }
+                    portraitCandidate = null;
                     render();
                 });
                 el('personaList').append(button);
@@ -249,6 +272,20 @@
                 el('personaPhoto').disabled = busy;
                 el('removePhotoBtn').disabled = busy || !p.image_url;
             }
+            const candidateAvailable = !!portraitCandidate;
+            el('portraitCandidatePanel').classList.toggle(
+                'hidden', !candidateAvailable
+            );
+            if (candidateAvailable) {
+                el('portraitCandidate').src = portraitCandidate;
+            } else {
+                el('portraitCandidate').removeAttribute('src');
+            }
+            const generationBlocked = busy || !p || !!newPersona || !!p?._profile_dirty;
+            el('generatePortraitBtn').disabled = generationBlocked;
+            el('portraitFeedback').disabled = busy || !p || !!newPersona;
+            el('usePortraitBtn').disabled = busy || !candidateAvailable;
+            el('discardPortraitBtn').disabled = busy || !candidateAvailable;
             el('savePersonaBtn').disabled = busy || !p;
             el('savePersonaBtn').classList.toggle('opacity-50', busy || !p);
             el('addPersonaBtn').disabled = busy;
@@ -280,9 +317,11 @@
             newPersona = {
                 first_name: '', last_name: '', nationality: '', age: '',
                 gender: '', role: '', description: '', image_url: '',
+                portrait_description: '',
                 target_locale: selectedLocale, status: 'draft', version: 1
             };
             selectedId = null;
+            portraitCandidate = null;
             render();
             el('personaFirstName').focus();
             el('status').textContent = 'New persona: save to create it in SQLite.';
@@ -293,6 +332,7 @@
                 const p = selectedPersona();
                 if (!p) return;
                 p[key] = el(id).value;
+                p._profile_dirty = true;
                 const current = el('personaList').querySelector('[aria-current="true"]');
                 if (current) {
                     current.querySelector('.font-semibold').textContent =
@@ -333,6 +373,59 @@
             render();
         });
 
+        async function generatePortrait() {
+            const p = selectedPersona();
+            if (busy || !p || newPersona) return;
+            if (p._profile_dirty) {
+                el('status').textContent = 'Save the character changes before generating a portrait.';
+                return;
+            }
+            busy = true;
+            render();
+            el('status').textContent = 'Generating a contextual portrait. This can take up to two minutes...';
+            try {
+                const response = await fetch(API_PORTRAIT(p.persona_id), {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({
+                        feedback: String(el('portraitFeedback').value || '').trim()
+                    })
+                });
+                const result = await response.json().catch(() => ({}));
+                if (!response.ok) {
+                    throw new Error(result.message || `Portrait generation failed (HTTP ${response.status}).`);
+                }
+                if (!String(result.candidate || '').startsWith('data:image/jpeg;base64,')) {
+                    throw new Error('The image service returned an invalid portrait candidate.');
+                }
+                portraitCandidate = result.candidate;
+                el('status').textContent = 'Portrait candidate ready. Review it before using it.';
+            } catch (error) {
+                console.error(error);
+                el('status').textContent = error.message;
+            } finally {
+                busy = false;
+                render();
+            }
+        }
+
+        el('generatePortraitBtn').addEventListener('click', generatePortrait);
+        el('usePortraitBtn').addEventListener('click', () => {
+            const p = selectedPersona();
+            if (!p || !portraitCandidate) return;
+            p.image_url = portraitCandidate;
+            p._image_changed = true;
+            p._remove_image = false;
+            portraitCandidate = null;
+            render();
+            el('status').textContent = 'Generated portrait selected. Save Persona to persist it.';
+        });
+        el('discardPortraitBtn').addEventListener('click', () => {
+            portraitCandidate = null;
+            render();
+            el('status').textContent = 'Portrait candidate discarded.';
+        });
+
         async function savePersona() {
             if (busy) return;
             capture();
@@ -367,6 +460,7 @@
                 gender: String(p.gender).trim(),
                 role: String(p.role).trim(),
                 description: String(p.description).trim(),
+                portrait_description: String(p.portrait_description ?? '').trim(),
             };
             if (creating && p.image_url) {
                 payload.image_url = p.image_url;
@@ -388,14 +482,13 @@
                     throw new Error(`HTTP ${response.status} (${creating ? 'POST' : 'PUT'})`);
                 }
                 const result = await response.json();
-                const savedId = creating
-                    ? (result.id ?? result.persona_id ?? null)
-                    : p.persona_id;
+                const savedId = result.id ?? result.persona_id ?? p.persona_id ?? null;
                 newPersona = null;
+                portraitCandidate = null;
                 await loadPersonas(savedId);
-                el('status').textContent = creating
+                el('status').textContent = result.message || (creating
                     ? 'Persona created in SQLite.'
-                    : 'Persona changes saved to SQLite.';
+                    : 'Persona changes saved to SQLite.');
             } catch (error) {
                 console.error(error);
                 el('status').textContent = 'Could not save persona: ' + error.message;
@@ -471,6 +564,7 @@
                 gender: p.gender ?? '',
                 role: p.role ?? '',
                 description: p.description ?? '',
+                portrait_description: p.portrait_description ?? '',
                 image_url: p.image_url ?? p.photo ?? ''
             }));
             const invalid = normalized.findIndex(p =>
@@ -536,6 +630,7 @@
                 gender: p.gender,
                 role: p.role,
                 description: p.description,
+                portrait_description: p.portrait_description ?? '',
                 image_url: p.image_url ?? '',
             }));
             const blob = new Blob([JSON.stringify(exportedPersonas, null, 4)],

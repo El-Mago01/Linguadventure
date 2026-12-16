@@ -106,6 +106,10 @@ def full_draft_payload():
                 "gender": "male",
                 "age": 31,
                 "role": "Delivery driver",
+                "portrait_description": (
+                    "Wearing a delivery jacket beside the van's open side "
+                    "door, viewed from the customer's conversational perspective."
+                ),
             }
         ],
         "scenes": [

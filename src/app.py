@@ -64,6 +64,9 @@ def create_app(database_uri=None, config=None):
         SECRET_KEY=os.getenv("FLASK_SECRET_KEY"),
         LOG_FILE=str(LOG_FILE_PATH),
         DEBUG=False,
+        AI_IMAGE_MODEL=os.getenv("OPENAI_IMAGE_MODEL", "gpt-image-2.6-flare"),
+        AI_IMAGE_QUALITY=os.getenv("OPENAI_IMAGE_QUALITY", "medium"),
+        AI_IMAGE_MODERATION=os.getenv("OPENAI_IMAGE_MODERATION", "auto"),
     )
     if config:
         this_app.config.update(config)

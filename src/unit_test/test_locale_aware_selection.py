@@ -85,12 +85,41 @@ def test_content_locale_catalog_exposes_canonical_codes_and_labels():
         "de-DE",
         "en-GB",
         "es-ES",
+        "fil-PH",
         "it-IT",
         "nl-NL",
         "pl-PL",
         "pt-PT",
     }
     assert {"code": "pt-PT", "label": "Portuguese (Portugal)"} in options
+    assert {"code": "fil-PH", "label": "Filipino (Philippines)"} in options
+
+
+def test_filipino_target_language_uses_the_canonical_philippines_locale(
+    locale_selection_database,
+):
+    created = StudentDataManager.add_student(
+        {
+            "first_name": "Test",
+            "last_name": "Learner",
+            "email": "filipino@example.com",
+            "password_hash": "test-hash",
+            "target_language": "Filipino",
+            "original_language": "English",
+        }
+    )
+
+    assert created.target_language == "fil-PH"
+    assert StudentDataManager.get_student_target_locale(created.student_id) == (
+        "fil-PH",
+        "OK",
+    )
+
+
+def test_locale_columns_can_store_the_filipino_locale():
+    assert models.Adventure.target_locale.type.length >= len("fil-PH")
+    assert models.Adventure.authoring_locale.type.length >= len("fil-PH")
+    assert models.Persona.target_locale.type.length >= len("fil-PH")
 
 
 def test_student_target_language_is_stored_and_read_as_a_canonical_locale(
@@ -538,7 +567,7 @@ def test_existing_adventure_locale_cannot_be_changed(locale_selection_database):
     )
     models.db.session.commit()
 
-    updated, reason, error_kind = AdventureDataManager.update_adventure(
+    updated, reason, error_kind, update_kind = AdventureDataManager.update_adventure(
         adventure.adventure_id,
         {
             "title": "Lost Backpack",
@@ -556,4 +585,5 @@ def test_existing_adventure_locale_cannot_be_changed(locale_selection_database):
 
     assert updated is None
     assert error_kind == "validation"
+    assert update_kind is None
     assert reason == "The target locale of an existing adventure cannot be changed."

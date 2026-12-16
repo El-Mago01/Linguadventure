@@ -61,6 +61,7 @@ function personaFixture() {
         gender: 'male',
         age: 34,
         role: 'Café owner',
+        portrait_description: 'Behind the café counter beside the espresso machine.',
         target_locale: 'pt-PT',
         status: 'draft',
         version: 1,
@@ -68,7 +69,7 @@ function personaFixture() {
     };
 }
 
-async function loadPersonaAdmin() {
+async function loadPersonaAdmin({saveResult = {id: 7, message: 'saved'}} = {}) {
     const handlers = new Map();
     const elements = new Map();
     const requests = [];
@@ -93,10 +94,24 @@ async function loadPersonaAdmin() {
                 async text() { return ''; },
             };
         }
+        if (url.endsWith('/portrait/generate')) {
+            return {
+                ok: true,
+                status: 200,
+                async json() {
+                    return {
+                        candidate: 'data:image/jpeg;base64,Z2VuZXJhdGVk',
+                        model: 'test-image-model',
+                        warnings: [],
+                    };
+                },
+                async text() { return ''; },
+            };
+        }
         return {
             ok: true,
             status: 200,
-            async json() { return {id: 7, message: 'saved'}; },
+            async json() { return saveResult; },
             async text() { return ''; },
         };
     };
@@ -143,6 +158,10 @@ test('loaded persona shows nationality and stored image', async () => {
         '/static/images/personas/miguel.jpg',
     );
     assert.equal(admin.getElement('removePhotoBtn').disabled, false);
+    assert.equal(
+        admin.getElement('personaPortraitDescription').value,
+        'Behind the café counter beside the espresso machine.',
+    );
 });
 
 test('persona catalog is loaded for the selected locale', async () => {
@@ -170,8 +189,57 @@ test('metadata save omits an unchanged persona image', async () => {
 
     assert.equal(payload.nationality, 'Portuguese');
     assert.equal(payload.target_locale, 'pt-PT');
+    assert.equal(
+        payload.portrait_description,
+        'Behind the café counter beside the espresso machine.',
+    );
     assert.equal(Object.hasOwn(payload, 'image_url'), false);
     assert.equal(Object.hasOwn(payload, 'remove_image'), false);
+});
+
+test('persona save displays the backend reference guidance', async () => {
+    const message = (
+        'Persona updated. Adventures using this persona already use the new ' +
+        'portrait; no adventure update is required.'
+    );
+    const admin = await loadPersonaAdmin({
+        saveResult: {
+            id: 7,
+            message,
+            update_kind: 'updated',
+            version_created: false,
+        },
+    });
+
+    await admin.handlers.get('savePersonaBtn:click')();
+
+    assert.equal(admin.getElement('status').textContent, message);
+});
+
+test('generated portrait is not saved until the administrator uses it', async () => {
+    const admin = await loadPersonaAdmin();
+    admin.getElement('portraitFeedback').value = 'Show more of the counter.';
+
+    await admin.handlers.get('generatePortraitBtn:click')();
+
+    const generation = admin.requests.find(
+        request => request.url === '/api/personas/7/portrait/generate'
+    );
+    assert.equal(generation.options.method, 'POST');
+    assert.deepEqual(
+        JSON.parse(generation.options.body),
+        {feedback: 'Show more of the counter.'},
+    );
+    assert.equal(
+        admin.getElement('portraitCandidate').src,
+        'data:image/jpeg;base64,Z2VuZXJhdGVk',
+    );
+    assert.equal(admin.getElement('personaPreview').src, '/static/images/personas/miguel.jpg');
+
+    admin.handlers.get('usePortraitBtn:click')();
+    await admin.handlers.get('savePersonaBtn:click')();
+    const payload = JSON.parse(lastWriteRequest(admin.requests).options.body);
+    assert.equal(payload.image_url, 'data:image/jpeg;base64,Z2VuZXJhdGVk');
 });
 
 test('remove photo sends an explicit image-removal flag', async () => {

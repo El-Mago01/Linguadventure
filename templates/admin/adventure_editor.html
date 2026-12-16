@@ -89,6 +89,7 @@
                                 <option value="en-GB">English (United Kingdom)</option>
                                 <option value="nl-NL">Dutch (Netherlands)</option>
                                 <option value="de-DE">German (Germany)</option>
+                                <option value="fil-PH">Filipino (Philippines)</option>
                                 <option value="es-ES">Spanish (Spain)</option>
                                 <option value="it-IT">Italian (Italy)</option>
                                 <option value="pl-PL">Polish (Poland)</option>
@@ -112,6 +113,22 @@
                             <p class="hint">JPEG, maximum 2 MB. Included as a Base64 data URL when saving to the API.</p>
                             <img id="adventurePosterPreview" alt="Adventure poster preview" class="hidden mt-3 max-h-72 rounded-xl border border-slate-600 object-contain">
                             <button type="button" id="removeAdventurePosterBtn" class="btn btn-ghost mt-3 text-sm">Remove poster</button>
+                            <div class="mt-5 rounded-xl border border-white/10 bg-[#091a2b] p-4">
+                                <label for="poster_visual_direction">Poster visual direction</label>
+                                <textarea class="field" id="poster_visual_direction" rows="3" maxlength="1000" placeholder="Style, atmosphere, composition and visual motifs."></textarea>
+                                <label for="posterFeedback" class="mt-4">AI poster feedback</label>
+                                <textarea class="field" id="posterFeedback" rows="3" maxlength="1000" placeholder="Optional: describe what the next version should improve."></textarea>
+                                <button type="button" id="generatePosterBtn" class="btn btn-primary mt-3 text-sm">Generate poster</button>
+                                <p class="hint">Save the adventure first. Accepted persona portraits are used as visual references when available.</p>
+                                <div id="posterCandidatePanel" class="hidden mt-4">
+                                    <img id="posterCandidatePreview" alt="Generated adventure poster candidate" class="max-h-72 rounded-xl border border-teal-400/40 object-contain">
+                                    <p id="posterCandidateWarnings" class="mt-2 text-xs text-amber-200"></p>
+                                    <div class="mt-3 flex flex-wrap gap-2">
+                                        <button type="button" id="usePosterBtn" class="btn btn-primary text-sm">Use this poster</button>
+                                        <button type="button" id="discardPosterBtn" class="btn btn-ghost text-sm">Discard</button>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
                         <div class="md:col-span-2">
                             <label for="setting">Setting</label>
@@ -263,6 +280,7 @@
         objectives: 'Asking simple questions\nDescribing objects\nUnderstanding directions\nNumbers and prices\nIntroduction to the past tense\nTravel vocabulary',
         storyOutline: 'Ask the hotel receptionist for help.\nReturn to the café and ask about the backpack.\nSpeak to the taxi driver.\nFind the traveler who took the backpack by mistake.\nRecover the backpack.',
         cliffhanger: 'The backpack is recovered, but something unexpected inside introduces the next adventure.',
+        poster_visual_direction: '',
         scenes: [
             {
                 ...blankScene(),
@@ -293,7 +311,8 @@
 
     const overviewFields = [
         'title', 'language', 'complexity', 'minutes', 'setting',
-        'description', 'intro', 'objectives', 'storyOutline', 'cliffhanger'
+        'description', 'intro', 'objectives', 'storyOutline', 'cliffhanger',
+        'poster_visual_direction'
     ];
 
     const sceneFields = {
@@ -323,6 +342,17 @@
         if (hasPoster) preview.src = data.image_url;
         else preview.removeAttribute('src');
         el('removeAdventurePosterBtn').disabled = !hasPoster;
+        const hasCandidate = !!posterCandidate;
+        el('posterCandidatePanel').classList.toggle('hidden', !hasCandidate);
+        if (hasCandidate) {
+            el('posterCandidatePreview').src = posterCandidate;
+        } else {
+            el('posterCandidatePreview').removeAttribute('src');
+        }
+        el('posterCandidateWarnings').textContent = posterCandidateWarnings.join(' ');
+        el('usePosterBtn').disabled = !hasCandidate;
+        el('discardPosterBtn').disabled = !hasCandidate;
+        el('generatePosterBtn').disabled = savedAdventureId === null;
     }
 
     el('adventurePoster').addEventListener('change', event => {
@@ -526,9 +556,69 @@
     let savedAdventureId = null;
     let saveWithoutId = false;
     let imageChanged = false;
+    let posterCandidate = null;
+    let posterCandidateWarnings = [];
     // Editor routes: /admin/adventures/new and /admin/adventures/<id>/edit.
     const editRouteMatch = window.location.pathname.match(/^\/admin\/adventures\/([^/]+)\/edit\/?$/);
     const editingId = editRouteMatch ? decodeURIComponent(editRouteMatch[1]) : null;
+
+    async function generatePoster() {
+        capture();
+        if (savedAdventureId === null) {
+            el('status').textContent = 'Save the adventure before generating a poster.';
+            return;
+        }
+        const button = el('generatePosterBtn');
+        button.disabled = true;
+        el('status').textContent = 'Generating an adventure poster. This can take up to two minutes...';
+        try {
+            const response = await fetch(
+                `${ADVENTURE_API_URL}/${encodeURIComponent(savedAdventureId)}/poster/generate`,
+                {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({
+                        feedback: String(el('posterFeedback').value || '').trim()
+                    })
+                }
+            );
+            const result = await response.json().catch(() => ({}));
+            if (!response.ok) {
+                throw new Error(result.message || `Poster generation failed (HTTP ${response.status}).`);
+            }
+            if (!String(result.candidate || '').startsWith('data:image/jpeg;base64,')) {
+                throw new Error('The image service returned an invalid poster candidate.');
+            }
+            posterCandidate = result.candidate;
+            posterCandidateWarnings = Array.isArray(result.warnings)
+                ? result.warnings.map(String)
+                : [];
+            el('status').textContent = 'Poster candidate ready. Review it before using it.';
+        } catch (error) {
+            console.error('Could not generate poster:', error);
+            el('status').textContent = error.message;
+        } finally {
+            button.disabled = false;
+            renderPoster();
+        }
+    }
+
+    el('generatePosterBtn').addEventListener('click', generatePoster);
+    el('usePosterBtn').addEventListener('click', () => {
+        if (!posterCandidate) return;
+        data.image_url = posterCandidate;
+        imageChanged = true;
+        posterCandidate = null;
+        posterCandidateWarnings = [];
+        renderPoster();
+        el('status').textContent = 'Generated poster selected. Update Adventure to persist it.';
+    });
+    el('discardPosterBtn').addEventListener('click', () => {
+        posterCandidate = null;
+        posterCandidateWarnings = [];
+        renderPoster();
+        el('status').textContent = 'Poster candidate discarded.';
+    });
 
     function validateBeforeSave(adventure) {
         const issues = [];
@@ -641,15 +731,29 @@
                 data.image_url = result.image_url;
                 renderPoster();
             }
+            if (result.status) data.status = result.status;
+            if (result.version !== undefined && result.version !== null) {
+                data.version = result.version;
+            }
+            if (result.update_kind === 'version_created' && result.redirect_url) {
+                window.history.replaceState({}, '', result.redirect_url);
+            }
+            if (result.status || result.version) {
+                const lifecycle = String(result.status || data.status || 'draft');
+                el('contentLifecycle').textContent =
+                    `${lifecycle.charAt(0).toUpperCase()}${lifecycle.slice(1)} · v${result.version ?? data.version ?? 1}`;
+            }
             imageChanged = false;
             if (savedAdventureId === null) {
                 // Avoid creating duplicate records if a successful POST omitted the ID.
                 saveWithoutId = true;
                 throw new Error('Adventure saved, but the API returned no ID. Return to Adventure Administration before saving again.');
             }
-            el('status').textContent = savedAdventureId !== null
-                ? `Adventure #${savedAdventureId} saved successfully to SQLite.`
-                : 'Adventure saved to SQLite. The API did not return an adventure ID.';
+            el('status').textContent = result.message || (
+                savedAdventureId !== null
+                    ? `Adventure #${savedAdventureId} saved successfully to SQLite.`
+                    : 'Adventure saved to SQLite. The API did not return an adventure ID.'
+            );
         } catch (error) {
             console.error('Could not save adventure:', error);
             el('status').textContent = error.message;
@@ -732,6 +836,8 @@
         savedAdventureId = null;
         saveWithoutId = false;
         imageChanged = !!data.image_url;
+        posterCandidate = null;
+        posterCandidateWarnings = [];
         el('adventurePoster').value = '';
         el('saveAdventureBtn').disabled = false;
         el('saveAdventureBtn').textContent = 'Save Adventure';
@@ -773,6 +879,8 @@
         selected = -1;
         savedAdventureId = null;
         saveWithoutId = false;
+        posterCandidate = null;
+        posterCandidateWarnings = [];
         render();
 
         el('status').textContent =
@@ -900,6 +1008,7 @@
             language: adventure.target_locale ?? 'pt-PT',
             complexity: adventure.complexity ?? '',
             storyOutline: adventure.storyOutline ?? adventure.story_outline ?? '',
+            cliffhanger: adventure.cliffhanger ?? adventure.cliff_hanger ?? '',
             image_url: adventure.image_url ?? null,
             scenes: adventure.scenes.map(scene => ({
                 ...blankScene(), ...scene,
