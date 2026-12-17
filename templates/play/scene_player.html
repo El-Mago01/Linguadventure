@@ -6,7 +6,7 @@
     <title>Play Scene · LinguAdventure</title>
     <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
 </head>
-<body class="min-h-screen bg-slate-950 text-slate-100 lg:flex lg:h-dvh lg:flex-col lg:overflow-hidden">
+<body class="min-h-screen bg-slate-950 text-slate-100">
     <header class="border-b border-white/10 bg-slate-950/90 lg:flex-none">
         <div class="mx-auto flex max-w-7xl items-center justify-between gap-3 px-5 py-4">
             <a href="#" id="home-link" class="text-xl font-bold">Lingu<span class="text-teal-400">Adventure</span></a>
@@ -18,7 +18,7 @@
         </div>
     </header>
 
-    <main class="mx-auto w-full max-w-7xl px-5 py-7 lg:flex lg:min-h-0 lg:flex-1 lg:flex-col">
+    <main class="mx-auto w-full max-w-7xl px-5 py-7">
         {% with messages = get_flashed_messages(with_categories=true) %}
             {% if messages %}
                 {% for category, message in messages %}
@@ -44,7 +44,7 @@
             <button id="retry-button" type="button" class="mt-4 rounded-xl bg-teal-400 px-4 py-2 font-semibold text-slate-950">Try again</button>
         </div>
 
-        <div id="player" class="hidden lg:min-h-0 lg:flex-1 lg:flex-col">
+        <div id="player" class="hidden">
             <div class="mb-6 lg:flex-none">
                 <p id="adventure-title" class="text-sm font-semibold uppercase tracking-widest text-teal-400"></p>
                 <h1 id="scene-title" class="mt-1 text-3xl font-bold tracking-tight md:text-4xl"></h1>
@@ -77,11 +77,11 @@
             </section>
 
             <!-- The same scene becomes a conversational experience. -->
-            <section id="conversation" class="hidden grid gap-6 lg:min-h-0 lg:flex-1 lg:overflow-hidden lg:grid-cols-[300px_minmax(0,1fr)_300px]">
-                <div class="lg:h-full lg:min-h-0">
-                    <div class="overflow-hidden rounded-2xl border border-white/10 bg-white/5 lg:h-full">
-                        <div class="relative flex min-h-64 items-center justify-center bg-gradient-to-br from-slate-800 to-teal-950 sm:min-h-80 lg:h-full lg:min-h-0">
-                            <img id="persona-image" class="hidden h-72 w-full object-cover object-center sm:h-96 lg:h-full" alt="Portrait of the person you are speaking with">
+            <section id="conversation" class="hidden grid gap-6 lg:grid-cols-[300px_minmax(0,1fr)_300px] lg:items-start">
+                <div>
+                    <div class="overflow-hidden rounded-2xl border border-white/10 bg-white/5">
+                        <div class="relative flex min-h-64 items-center justify-center bg-gradient-to-br from-slate-800 to-teal-950 sm:min-h-80">
+                            <img id="persona-image" class="hidden h-72 w-full object-cover object-center sm:h-96" alt="Portrait of the person you are speaking with">
                             <div id="persona-placeholder" class="text-center text-slate-400">
                                 <div class="text-6xl">👤
                                 </div>
@@ -95,15 +95,15 @@
                     </div>
                 </div>
 
-                <div class="space-y-5 lg:flex lg:h-full lg:min-h-0 lg:flex-col lg:overflow-y-auto">
-                    <div class="rounded-2xl border border-white/10 bg-white/5 p-5 lg:flex lg:min-h-0 lg:flex-1 lg:flex-col">
+                <div class="space-y-5">
+                    <div class="rounded-2xl border border-white/10 bg-white/5 p-5">
                         <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
                             <h2 class="font-semibold">Conversation <span id="attempt-label" class="ml-2 text-xs font-normal text-slate-400"></span></h2>
                             <label class="flex items-center gap-2 text-xs text-slate-300">
                                 <input id="auto-audio" type="checkbox" checked class="accent-teal-400"> Play persona audio automatically
                             </label>
                         </div>
-                        <div id="transcript" aria-live="polite" aria-relevant="additions" class="max-h-[460px] min-h-48 space-y-4 overflow-y-auto pr-1 lg:min-h-0 lg:max-h-none lg:flex-1">
+                        <div id="transcript" aria-live="polite" aria-relevant="additions" class="max-h-[460px] min-h-48 space-y-4 overflow-y-auto pr-1">
                         </div>
                         <div id="busy-indicator" class="mt-3 hidden text-sm text-teal-300">Your conversation partner is responding…
                         </div>
@@ -149,7 +149,7 @@
                         </div>
                     </section>
                 </div>
-                <aside class="lg:h-full lg:min-h-0 lg:overflow-y-auto">
+                <aside>
                     <div class="rounded-2xl border border-white/10 bg-white/5 p-5">
                         <button id="tips-toggle" type="button" aria-expanded="true" class="flex w-full items-center justify-between text-left font-semibold">
                             <span>📚 Learning assistance</span>

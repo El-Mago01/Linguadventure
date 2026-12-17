@@ -10,7 +10,8 @@ const template = readFileSync(
 const inlineScripts = [...template.matchAll(/<script>([\s\S]*?)<\/script>/g)];
 const playerScript = inlineScripts.at(-1)[1];
 
-test('desktop conversation keeps portrait chat and composer in one viewport layout', () => {
+test('desktop window scroll reaches feedback below a completed conversation', () => {
+    const body = template.match(/<body class="([^"]+)"/)?.[1] ?? '';
     const conversation = template.match(
         /<section id="conversation" class="([^"]+)"/
     )?.[1] ?? '';
@@ -18,11 +19,11 @@ test('desktop conversation keeps portrait chat and composer in one viewport layo
         /<div id="transcript"[^>]*class="([^"]+)"/
     )?.[1] ?? '';
 
+    assert.doesNotMatch(body, /(?:^|\s)lg:h-dvh(?:\s|$)/);
+    assert.doesNotMatch(body, /(?:^|\s)lg:overflow-hidden(?:\s|$)/);
+    assert.doesNotMatch(conversation, /(?:^|\s)lg:overflow-hidden(?:\s|$)/);
     assert.match(conversation, /lg:grid-cols-\[.*300px.*minmax\(0,1fr\).*300px.*\]/);
-    assert.match(conversation, /lg:min-h-0/);
-    assert.match(conversation, /lg:overflow-hidden/);
-    assert.match(transcript, /lg:flex-1/);
-    assert.match(transcript, /overflow-y-auto/);
+    assert.match(transcript, /(?:^|\s)overflow-y-auto(?:\s|$)/);
 });
 
 function makeElement(id, handlers) {
