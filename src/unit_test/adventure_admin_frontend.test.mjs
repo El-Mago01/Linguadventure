@@ -245,7 +245,8 @@ test('publishing a replacement warns that the current edition is retired', async
     assert.match(page.confirmations[0], /v3/);
     assert.match(page.confirmations[0], /Published v2/);
     assert.match(page.confirmations[0], /retired/);
-    assert.match(page.confirmations[0], /reserved.*continue/i);
+    assert.match(page.confirmations[0], /unstarted.*move.*v3/i);
+    assert.match(page.confirmations[0], /started.*progress.*v2/i);
     const patchRequest = page.requestDetails.find(
         request => request.options.method === 'PATCH'
     );

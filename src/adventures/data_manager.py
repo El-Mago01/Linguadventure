@@ -58,6 +58,53 @@ def _available_variant_slug(model, target_locale: str, preferred: str) -> str:
             return candidate
         suffix += 1
 
+
+def _reservation_is_unstarted(
+    reservation: Student_Adventure,
+    source_adventure_id: int,
+) -> bool:
+    """Return whether replacing this reservation preserves all activity."""
+    has_sessions = db.session.scalar(
+        db.select(db.func.count(Session.session_id)).where(
+            Session.adventure_id == source_adventure_id,
+            Session.student_id == reservation.student_id,
+        )
+    ) or 0
+    return (
+        reservation.completed_scenes == 0
+        and reservation.progress_percent == 0
+        and not reservation.adventure_completed
+        and not has_sessions
+    )
+
+
+def _move_unstarted_reservation(
+    reservation: Student_Adventure,
+    source_adventure_id: int,
+    replacement_adventure_id: int,
+) -> bool:
+    """Move a reservation only when no learner activity would be lost."""
+    if not _reservation_is_unstarted(reservation, source_adventure_id):
+        return False
+
+    replacement_scene_count = db.session.scalar(
+        db.select(db.func.count(Scene.scene_id)).where(
+            Scene.adventure_id == replacement_adventure_id
+        )
+    ) or 0
+    if replacement_scene_count == 0:
+        return False
+
+    reservation.adventure_id = replacement_adventure_id
+    reservation.current_scene_id = None
+    reservation.status_code = "1" + "0" * (replacement_scene_count - 1)
+    reservation.status = "Not started"
+    reservation.progress_percent = 0.0
+    reservation.total_scenes = replacement_scene_count
+    reservation.completed_scenes = 0
+    reservation.adventure_completed = False
+    return True
+
 # =========================================================================
 # -------------------------------------------------------------------------
 # ************************** AdventureDataManager *************************
@@ -1030,6 +1077,58 @@ class AdventureDataManager:
         )
         if target_locale is None:
             return None
+        try:
+            retired_reservations = db.session.execute(
+                db.select(Adventure, Student_Adventure)
+                .join(
+                    Student_Adventure,
+                    Student_Adventure.adventure_id
+                    == Adventure.adventure_id,
+                )
+                .where(
+                    Student_Adventure.student_id == student_id,
+                    Adventure.target_locale == target_locale,
+                    Adventure.status == "retired",
+                )
+            ).all()
+            reconciled = False
+            for retired, reservation in retired_reservations:
+                replacement = db.session.execute(
+                    db.select(Adventure)
+                    .where(
+                        Adventure.family_id == retired.family_id,
+                        Adventure.target_locale == retired.target_locale,
+                        Adventure.status == "published",
+                    )
+                    .order_by(Adventure.version.desc())
+                ).scalars().first()
+                if replacement is None:
+                    continue
+                existing_replacement = db.session.get(
+                    Student_Adventure,
+                    (replacement.adventure_id, student_id),
+                )
+                if existing_replacement is not None:
+                    if _reservation_is_unstarted(
+                        reservation,
+                        retired.adventure_id,
+                    ):
+                        db.session.delete(reservation)
+                        reconciled = True
+                    continue
+                reconciled = _move_unstarted_reservation(
+                    reservation,
+                    retired.adventure_id,
+                    replacement.adventure_id,
+                ) or reconciled
+            if reconciled:
+                db.session.commit()
+        except SQLAlchemyError:
+            db.session.rollback()
+            logging.exception(
+                "Could not reconcile learner %s with current adventure editions",
+                student_id,
+            )
         stmt = (db.select(Adventure, Student_Adventure)
                 .join(Student_Adventure, Student_Adventure.adventure_id==Adventure.adventure_id)
                 .where(
@@ -1531,6 +1630,18 @@ class AdventureDataManager:
                 ).scalars().all()
                 for edition in previously_published:
                     edition.status = "retired"
+                    reservations = db.session.execute(
+                        db.select(Student_Adventure).where(
+                            Student_Adventure.adventure_id
+                            == edition.adventure_id
+                        )
+                    ).scalars().all()
+                    for reservation in reservations:
+                        _move_unstarted_reservation(
+                            reservation,
+                            edition.adventure_id,
+                            selected_adventure.adventure_id,
+                        )
                 selected_adventure.status = "published"
             else:
                 selected_adventure.status = "retired"
@@ -1704,8 +1815,8 @@ class AdventureDataManager:
         adventure = AdventureDataManager.get_adventure(adventure_id)
         if adventure is None:
             return False, "No adventure found"
-        if not adventure.get("is_active", False):
-            return False, "Adventure is not active"
+        if adventure.get("status") not in {"published", "retired"}:
+            return False, "Adventure is not playable"
         if not sdm.student_is_active(student_id):
             return False, "Student is not active"
 

@@ -214,6 +214,26 @@ def test_continue_uses_current_locale_keeps_progress_and_all_history_is_preserve
     retired_pt = _adventure(
         "pt-PT", portuguese_persona, status="retired", title="Retired PT"
     )
+    published_pt_v2 = models.Adventure(
+        family=retired_pt.family,
+        title="Published PT v2",
+        target_locale="pt-PT",
+        version=2,
+        status="published",
+        complexity="simple",
+        minutes=10,
+    )
+    models.db.session.add(published_pt_v2)
+    models.db.session.flush()
+    models.db.session.add(
+        models.Scene(
+            adventure_id=published_pt_v2.adventure_id,
+            persona_id=portuguese_persona.persona_id,
+            scene_order_nr=1,
+            title="Published PT v2 scene",
+            steps="Talk to the guide",
+        )
+    )
     published_it = _adventure(
         "it-IT", italian_persona, status="published", title="Published IT"
     )
@@ -258,6 +278,68 @@ def test_continue_uses_current_locale_keeps_progress_and_all_history_is_preserve
         "Retired PT",
         "Published IT",
     }
+
+
+def test_continue_replaces_unstarted_retired_reservation_with_published_edition(
+    locale_selection_database,
+):
+    persona = _persona("fil-PH", status="published", name="Juan")
+    learner = _student("fil-PH")
+    models.db.session.add_all([persona, learner])
+    models.db.session.flush()
+    retired_v1 = _adventure(
+        "fil-PH", persona, status="retired", title="Batac v1"
+    )
+    published_v2 = models.Adventure(
+        family=retired_v1.family,
+        title="Batac v2",
+        target_locale="fil-PH",
+        version=2,
+        status="published",
+        complexity="simple",
+        minutes=10,
+    )
+    models.db.session.add(published_v2)
+    models.db.session.flush()
+    models.db.session.add(
+        models.Scene(
+            adventure_id=published_v2.adventure_id,
+            persona_id=persona.persona_id,
+            scene_order_nr=1,
+            title="Batac v2 scene",
+            steps="Talk to the guide",
+        )
+    )
+    models.db.session.add(
+        models.Student_Adventure(
+            student_id=learner.student_id,
+            adventure_id=retired_v1.adventure_id,
+            status_code="1",
+            status="Not started",
+            progress_percent=0.0,
+            total_scenes=1,
+            completed_scenes=0,
+            adventure_completed=False,
+        )
+    )
+    models.db.session.commit()
+
+    current_locale = AdventureDataManager.get_all_adventures_for_student(
+        learner.student_id
+    )
+
+    assert [item["adventure_id"] for item in current_locale] == [
+        published_v2.adventure_id
+    ]
+    assert current_locale[0]["content_status"] == "published"
+    assert models.db.session.get(
+        models.Student_Adventure,
+        (retired_v1.adventure_id, learner.student_id),
+    ) is None
+    assert models.db.session.get(
+        models.Student_Adventure,
+        (published_v2.adventure_id, learner.student_id),
+    ) is not None
 
 
 def test_full_learner_adventure_keeps_progress_and_content_status_separate(
@@ -428,6 +510,40 @@ def test_existing_reservation_can_continue_after_edition_is_retired(
     assert reserved is not None, reason
     assert reserved[0]["adventure_id"] == adventure.adventure_id
     assert reason == "Student has already reserved this adventure"
+
+
+def test_reserved_retired_adventure_scene_remains_playable(
+    locale_selection_database,
+):
+    persona = _persona("pt-PT", status="published", name="Miguel")
+    learner = _student("pt-PT")
+    models.db.session.add_all([persona, learner])
+    models.db.session.flush()
+    adventure = _adventure(
+        "pt-PT", persona, status="retired", title="Started story"
+    )
+    models.db.session.flush()
+    scene = models.db.session.execute(
+        models.db.select(models.Scene).where(
+            models.Scene.adventure_id == adventure.adventure_id
+        )
+    ).scalar_one()
+    models.db.session.add(
+        models.Student_Adventure(
+            student_id=learner.student_id,
+            adventure_id=adventure.adventure_id,
+            status_code="1",
+            status="In progress",
+            total_scenes=1,
+        )
+    )
+    models.db.session.commit()
+
+    assert AdventureDataManager.scene_is_unlocked(
+        adventure.adventure_id,
+        learner.student_id,
+        scene.scene_id,
+    ) is True
 
 
 def test_direct_scene_access_is_hidden_when_adventure_locale_is_not_current():

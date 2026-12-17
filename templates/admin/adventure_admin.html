@@ -189,7 +189,7 @@
                     && candidate.status === 'published'
                 ));
                 confirmation = currentPublished
-                    ? `Publish "${title}" as v${version}? Published v${currentPublished.version ?? 1} will be retired. Learners who already reserved that exact edition can continue it; new learners will see v${version}.`
+                    ? `Publish "${title}" as v${version}? Published v${currentPublished.version ?? 1} will be retired. Unstarted learner reservations will move to v${version}. Learners who already started keep their progress on v${currentPublished.version ?? 1} and can continue that edition.`
                     : `Publish "${title}" as v${version}? It will become available to new learners.`;
             } else {
                 confirmation = `Retire "${title}" v${version}? It will no longer be offered to new learners. Learners who already reserved it can continue their exact edition.`;

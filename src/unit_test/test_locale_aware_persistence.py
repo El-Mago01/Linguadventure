@@ -461,6 +461,105 @@ def test_publishing_new_version_retires_only_the_previous_family_locale_edition(
     assert unrelated_published.status == "published"
 
 
+def test_publishing_replacement_moves_unstarted_reservation_to_new_edition(
+    locale_database,
+):
+    family = models.AdventureFamily()
+    persona = models.Persona(
+        first_name="Juan",
+        last_name="Santos",
+        description="Helpful",
+        gender="male",
+        age=40,
+        role="Guide",
+        target_locale="fil-PH",
+        status="published",
+    )
+    learner = models.Student(
+        first_name="Test",
+        last_name="Learner",
+        email="edition-update@example.com",
+        password_hash="test-hash",
+        target_language="fil-PH",
+        is_active=True,
+    )
+    published_v1 = models.Adventure(
+        family=family,
+        title="Batac v1",
+        target_locale="fil-PH",
+        version=1,
+        status="published",
+        complexity="simple",
+        minutes=10,
+    )
+    draft_v2 = models.Adventure(
+        family=family,
+        title="Batac v2",
+        target_locale="fil-PH",
+        version=2,
+        status="draft",
+        complexity="simple",
+        minutes=10,
+    )
+    models.db.session.add_all([
+        persona,
+        learner,
+        published_v1,
+        draft_v2,
+    ])
+    models.db.session.flush()
+    for adventure in (published_v1, draft_v2):
+        models.db.session.add_all([
+            models.Scene(
+                adventure_id=adventure.adventure_id,
+                persona_id=persona.persona_id,
+                scene_order_nr=1,
+                title="Welcome",
+                steps="Greet the guide",
+            ),
+            models.Scene(
+                adventure_id=adventure.adventure_id,
+                persona_id=persona.persona_id,
+                scene_order_nr=2,
+                title="Market",
+                steps="Buy fruit",
+            ),
+        ])
+    models.db.session.add(
+        models.Student_Adventure(
+            student_id=learner.student_id,
+            adventure_id=published_v1.adventure_id,
+            status_code="10",
+            status="Not started",
+            progress_percent=0.0,
+            total_scenes=2,
+            completed_scenes=0,
+            adventure_completed=False,
+        )
+    )
+    models.db.session.commit()
+
+    assert AdventureDataManager.act_deact_adventure(
+        draft_v2.adventure_id,
+        True,
+    ) is True
+
+    old_reservation = models.db.session.get(
+        models.Student_Adventure,
+        (published_v1.adventure_id, learner.student_id),
+    )
+    replacement = models.db.session.get(
+        models.Student_Adventure,
+        (draft_v2.adventure_id, learner.student_id),
+    )
+    assert old_reservation is None
+    assert replacement is not None
+    assert replacement.status_code == "10"
+    assert replacement.status == "Not started"
+    assert replacement.progress_percent == 0.0
+    assert replacement.total_scenes == 2
+
+
 def test_persona_update_without_locale_preserves_existing_locale(locale_database):
     persona = models.Persona(
         first_name="Giulia",
