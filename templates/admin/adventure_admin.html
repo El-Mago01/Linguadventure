@@ -41,6 +41,10 @@
                  class="hidden mb-4 rounded-xl border border-teal-500/30
                         bg-teal-500/10 px-5 py-3 text-sm text-teal-300">
             </div>
+            <section class="mb-6 rounded-2xl border border-sky-300/25 bg-sky-300/5 px-5 py-4 text-sm leading-relaxed text-sky-100">
+                <h2 class="font-semibold text-sky-200">Published editions are immutable</h2>
+                <p class="mt-1">Editing and saving a published adventure creates a new draft version; the published edition remains available to learners. Publishing that newer draft retires the previously published edition in the same family and locale. Learners who already reserved an older edition keep access to that exact edition.</p>
+            </section>
             <div class="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3">
                 <div class="rounded-2xl border border-white/10 bg-white/[0.04] p-5">
                     <div class="text-sm text-slate-400">Total adventures
@@ -66,7 +70,7 @@
         <section class="overflow-hidden rounded-2xl border border-white/10 bg-slate-900/70 shadow-2xl shadow-black/20" aria-label="Adventure list">
             <div class="flex flex-col gap-4 border-b border-white/10 p-5 sm:flex-row sm:items-center sm:justify-between">
                 <div><h2 class="text-lg font-semibold">Your adventures</h2>
-                    <p class="mt-1 text-sm text-slate-400">View, edit, activate, deactivate, or delete an adventure.</p>
+                    <p class="mt-1 text-sm text-slate-400">View and edit editions, publish a prepared draft, or retire a published edition.</p>
                 </div>
                 <div class="flex flex-col gap-3 sm:flex-row">
                     <label class="sr-only" for="locale-filter">Filter by target locale</label>
@@ -171,8 +175,26 @@
                 'rounded-lg border border-teal-400/30 bg-teal-400/10 px-3 py-2 font-medium text-teal-300 transition hover:bg-teal-400/20');
         }
 
-        async function toggleActivation(id, currentlyActive, button) {
+        async function toggleActivation(adventure, currentlyActive, button) {
+            const id = adventure.adventure_id ?? adventure.id;
             const nextActive = !currentlyActive;
+            const version = adventure.version ?? 1;
+            const title = adventure.title || 'Untitled adventure';
+            let confirmation;
+            if (nextActive) {
+                const currentPublished = adventures.find(candidate => (
+                    String(candidate.adventure_id ?? candidate.id) !== String(id)
+                    && candidate.family_id === adventure.family_id
+                    && candidate.target_locale === adventure.target_locale
+                    && candidate.status === 'published'
+                ));
+                confirmation = currentPublished
+                    ? `Publish "${title}" as v${version}? Published v${currentPublished.version ?? 1} will be retired. Learners who already reserved that exact edition can continue it; new learners will see v${version}.`
+                    : `Publish "${title}" as v${version}? It will become available to new learners.`;
+            } else {
+                confirmation = `Retire "${title}" v${version}? It will no longer be offered to new learners. Learners who already reserved it can continue their exact edition.`;
+            }
+            if (!confirm(confirmation)) return;
             button.disabled = true;
         
             try {
@@ -200,12 +222,12 @@
                 // Show confirmation.
                 showSuccessMessage(
                     result.message ||
-                    `Adventure ${nextActive ? 'activated' : 'deactivated'} successfully.`
+                    `Adventure ${nextActive ? 'published' : 'retired'} successfully.`
                 );
         
             } catch (error) {
                 console.error('Could not change adventure activation:', error);
-                alert(`Could not ${nextActive ? 'activate' : 'deactivate'} adventure: ${error.message}`);
+                alert(`Could not ${nextActive ? 'publish' : 'retire'} adventure: ${error.message}`);
         
             } finally {
                 button.disabled = false;
@@ -277,9 +299,9 @@
                         active
                             ? 'rounded-lg border border-amber-400/30 px-3 py-2 text-amber-300 transition hover:bg-amber-400/10 disabled:opacity-50'
                             : 'rounded-lg border border-teal-400/30 px-3 py-2 text-teal-300 transition hover:bg-teal-400/10 disabled:opacity-50',
-                        active ? 'Deactivate' : 'Activate');
+                        active ? 'Retire' : 'Publish');
                     activationButton.type = 'button';
-                    activationButton.addEventListener('click', () => toggleActivation(id, active, activationButton));
+                    activationButton.addEventListener('click', () => toggleActivation(a, active, activationButton));
                     actions.append(activationButton);
                     const deleteButton = makeElement('button',
                         'rounded-lg border border-rose-400/20 px-3 py-2 text-rose-300 transition hover:bg-rose-400/10', 'Delete');

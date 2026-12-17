@@ -78,6 +78,7 @@
                             <h2 class="text-2xl font-bold">Adventure details</h2>
                         </div>
                         <span class="pill" id="contentLifecycle">Draft · v1</span></div>
+                    <div id="immutable-publishing-notice" role="note" class="hidden mb-6 rounded-xl border border-amber-300/30 bg-amber-300/10 px-4 py-3 text-sm leading-relaxed text-amber-100"></div>
                     <div class="grid md:grid-cols-2 gap-5">
                         <div class="md:col-span-2"><label for="title">Adventure title *</label>
                             <input class="field" id="title" required maxlength="120">
@@ -119,7 +120,7 @@
                                 <label for="posterFeedback" class="mt-4">AI poster feedback</label>
                                 <textarea class="field" id="posterFeedback" rows="3" maxlength="1000" placeholder="Optional: describe what the next version should improve."></textarea>
                                 <button type="button" id="generatePosterBtn" class="btn btn-primary mt-3 text-sm">Generate poster</button>
-                                <p class="hint">Save the adventure first. Accepted persona portraits are used as visual references when available.</p>
+                                <p class="hint">Save the adventure first. Accepted persona portraits are used as visual references when available. On a published edition, accepting and saving a poster creates a new draft version.</p>
                                 <div id="posterCandidatePanel" class="hidden mt-4">
                                     <img id="posterCandidatePreview" alt="Generated adventure poster candidate" class="max-h-72 rounded-xl border border-teal-400/40 object-contain">
                                     <p id="posterCandidateWarnings" class="mt-2 text-xs text-amber-200"></p>
@@ -562,6 +563,18 @@
     const editRouteMatch = window.location.pathname.match(/^\/admin\/adventures\/([^/]+)\/edit\/?$/);
     const editingId = editRouteMatch ? decodeURIComponent(editRouteMatch[1]) : null;
 
+    function renderLifecycleState() {
+        const published = data.status === 'published';
+        const notice = el('immutable-publishing-notice');
+        notice.classList.toggle('hidden', !published);
+        notice.textContent = published
+            ? `Published v${data.version ?? 1} is immutable. Saving any change—including a poster—creates a new draft version while this edition remains available. When the new draft is ready, publish it from Adventure Library; that retires this edition for new learners while existing reservations can continue.`
+            : '';
+        el('saveAdventureBtn').textContent = savedAdventureId === null
+            ? 'Save Adventure'
+            : (published ? 'Create Draft Version' : 'Update Adventure');
+    }
+
     async function generatePoster() {
         capture();
         if (savedAdventureId === null) {
@@ -611,7 +624,9 @@
         posterCandidate = null;
         posterCandidateWarnings = [];
         renderPoster();
-        el('status').textContent = 'Generated poster selected. Update Adventure to persist it.';
+        el('status').textContent = data.status === 'published'
+            ? 'Generated poster selected. Create a draft version to persist it; the published edition will remain unchanged.'
+            : 'Generated poster selected. Update Adventure to persist it.';
     });
     el('discardPosterBtn').addEventListener('click', () => {
         posterCandidate = null;
@@ -735,6 +750,7 @@
             if (result.version !== undefined && result.version !== null) {
                 data.version = result.version;
             }
+            renderLifecycleState();
             if (result.update_kind === 'version_created' && result.redirect_url) {
                 window.history.replaceState({}, '', result.redirect_url);
             }
@@ -759,7 +775,7 @@
             el('status').textContent = error.message;
         } finally {
             button.disabled = false;
-            button.textContent = savedAdventureId === null ? 'Save Adventure' : 'Update Adventure';
+            renderLifecycleState();
         }
     });
 
@@ -840,7 +856,7 @@
         posterCandidateWarnings = [];
         el('adventurePoster').value = '';
         el('saveAdventureBtn').disabled = false;
-        el('saveAdventureBtn').textContent = 'Save Adventure';
+        renderLifecycleState();
         renderPoster();
         render();
         const complexityNote = data.complexity
@@ -881,6 +897,7 @@
         saveWithoutId = false;
         posterCandidate = null;
         posterCandidateWarnings = [];
+        renderLifecycleState();
         render();
 
         el('status').textContent =
@@ -1025,12 +1042,13 @@
         selected = -1;
         renderPoster();
         render();
-        el('saveAdventureBtn').textContent = 'Update Adventure';
+        renderLifecycleState();
         el('status').textContent = `Editing adventure #${savedAdventureId} from SQLite.`;
     }
 
     // Initialize the edition before loading its locale-scoped personas.
     async function initializeEditor() {
+        renderLifecycleState();
         renderPoster();
         render();
         if (editingId) {

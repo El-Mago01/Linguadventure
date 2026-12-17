@@ -1428,9 +1428,20 @@ def act_deact_adventure(adventure_id:str):
             "id": adventure_id,
             "message": "Adventure activation was not updated",
         }), 404
+    message = (
+        "Adventure published. Any previously published edition in this "
+        "family and locale was retired. Existing learner reservations "
+        "remain attached to their exact edition."
+        if act_deact_order
+        else (
+            "Adventure retired. It is no longer offered to new learners; "
+            "existing learner reservations remain attached to this edition."
+        )
+    )
     return jsonify({
                 "id": adventure_id,
-                "message": "Activation / deactivation was successful"
+                "message": message,
+                "status": "published" if act_deact_order else "retired",
             }), 201
 
 

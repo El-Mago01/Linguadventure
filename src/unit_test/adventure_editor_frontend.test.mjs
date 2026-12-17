@@ -32,6 +32,7 @@ function makeElement(id, handlers) {
                 else classes.delete(name);
                 return enabled;
             },
+            contains(name) { return classes.has(name); },
         },
         addEventListener(type, handler) {
             handlers.set(`${id}:${type}`, handler);
@@ -148,6 +149,15 @@ test('existing adventure locks its locale and loads matching personas', async ()
     assert.equal(page.elements.get('language').disabled, true);
     assert.ok(page.elements.get('contentLifecycle'));
     assert.equal(page.elements.get('contentLifecycle').textContent, 'Published · v2');
+    const notice = page.getElement('immutable-publishing-notice');
+    assert.ok(notice);
+    assert.equal(notice.classList.contains('hidden'), false);
+    assert.match(notice.textContent, /including a poster/i);
+    assert.match(notice.textContent, /new draft version/i);
+    assert.equal(
+        page.getElement('saveAdventureBtn').textContent,
+        'Create Draft Version',
+    );
     assert.ok(page.requests.some(
         request => request.url === '/api/personas?target_locale=pt-PT'
     ));
@@ -187,6 +197,11 @@ test('save follows a newly created draft version without navigating away', async
 
     assert.deepEqual(page.replacedUrls, ['/admin/adventures/6/edit']);
     assert.equal(page.getElement('contentLifecycle').textContent, 'Draft · v3');
+    assert.ok(page.getElement('immutable-publishing-notice'));
+    assert.equal(
+        page.getElement('immutable-publishing-notice').classList.contains('hidden'),
+        true,
+    );
     assert.equal(
         page.getElement('status').textContent,
         'Published adventure preserved; a new draft version was created.',

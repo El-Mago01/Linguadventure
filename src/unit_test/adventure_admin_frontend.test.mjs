@@ -16,6 +16,7 @@ const adminScript = inlineScripts.at(-1)[1];
 function makeElement(tag, id, handlers) {
     const classes = new Set();
     const children = [];
+    const listeners = new Map();
     return {
         tag,
         id,
@@ -35,7 +36,13 @@ function makeElement(tag, id, handlers) {
             },
         },
         addEventListener(type, handler) {
+            listeners.set(type, handler);
             handlers.set(`${id}:${type}`, handler);
+        },
+        async click() {
+            if (!this.disabled && listeners.has('click')) {
+                return listeners.get('click')();
+            }
         },
         append(...nodes) { children.push(...nodes); },
         replaceChildren(...nodes) {
@@ -62,6 +69,8 @@ async function loadAdmin() {
     const handlers = new Map();
     const elements = new Map();
     const requests = [];
+    const requestDetails = [];
+    const confirmations = [];
     const getElement = id => {
         if (!templateIds.has(id)) return null;
         if (!elements.has(id)) {
@@ -72,6 +81,7 @@ async function loadAdmin() {
     const adventures = [
         {
             adventure_id: 1,
+            family_id: 'family-lisbon',
             title: 'Active Lisbon',
             description: 'An available adventure.',
             language: 'Portuguese',
@@ -84,18 +94,20 @@ async function loadAdmin() {
         },
         {
             adventure_id: 2,
+            family_id: 'family-lisbon',
             title: 'Inactive Porto',
             description: 'A hidden adventure.',
             language: 'Portuguese',
             target_locale: 'pt-PT',
             status: 'draft',
-            version: 1,
+            version: 3,
             complexity: 'complex',
             is_active: false,
             scenes: [],
         },
         {
             adventure_id: 3,
+            family_id: 'family-bologna',
             title: 'Retired Bologna',
             description: 'An Italian adventure kept for history.',
             language: 'Italian',
@@ -110,12 +122,27 @@ async function loadAdmin() {
     const context = vm.createContext({
         console: {log() {}, error() {}},
         alert() {},
+        confirm(message) {
+            confirmations.push(message);
+            return true;
+        },
         document: {
             getElementById: getElement,
             createElement: tag => makeElement(tag, '', handlers),
         },
-        fetch: async (url) => {
+        fetch: async (url, options = {}) => {
             requests.push(url);
+            requestDetails.push({url, options});
+            if (options.method === 'PATCH') {
+                return {
+                    ok: true,
+                    status: 200,
+                    async json() {
+                        return {message: 'Adventure published.'};
+                    },
+                    async text() { return ''; },
+                };
+            }
             return {
                 ok: true,
                 status: 200,
@@ -143,7 +170,13 @@ async function loadAdmin() {
 
     vm.runInContext(adminScript, context);
     await new Promise(resolve => setImmediate(resolve));
-    return {getElement, handlers, requests};
+    return {
+        getElement,
+        handlers,
+        requests,
+        requestDetails,
+        confirmations,
+    };
 }
 
 test('admin counters and row badges use content lifecycle metadata', async () => {
@@ -156,7 +189,7 @@ test('admin counters and row badges use content lifecycle metadata', async () =>
     assert.match(tableText, /Inactive Porto/);
     assert.match(tableText, /Retired Bologna/);
     assert.match(tableText, /Published · v2/);
-    assert.match(tableText, /Draft · v1/);
+    assert.match(tableText, /Draft · v3/);
     assert.match(tableText, /Retired · v3/);
 });
 
@@ -187,4 +220,34 @@ test('only published adventure rows offer AI localization', async () => {
 
     assert.equal(localizationLinks.length, 1);
     assert.equal(localizationLinks[0].href, '/admin/adventures/1/localize');
+});
+
+test('lifecycle actions are named publish and retire', async () => {
+    const page = await loadAdmin();
+    const nodes = descendants(page.getElement('adventure-table-body'));
+
+    assert.equal(nodes.filter(node => node.textContent === 'Retire').length, 1);
+    assert.equal(nodes.filter(node => node.textContent === 'Publish').length, 2);
+    assert.equal(nodes.filter(node => node.textContent === 'Activate').length, 0);
+    assert.equal(nodes.filter(node => node.textContent === 'Deactivate').length, 0);
+});
+
+test('publishing a replacement warns that the current edition is retired', async () => {
+    const page = await loadAdmin();
+    const nodes = descendants(page.getElement('adventure-table-body'));
+    const publishButtons = nodes.filter(node => node.textContent === 'Publish');
+    assert.equal(publishButtons.length, 2);
+
+    await publishButtons[0].click();
+
+    assert.equal(page.confirmations.length, 1);
+    assert.match(page.confirmations[0], /Inactive Porto/);
+    assert.match(page.confirmations[0], /v3/);
+    assert.match(page.confirmations[0], /Published v2/);
+    assert.match(page.confirmations[0], /retired/);
+    assert.match(page.confirmations[0], /reserved.*continue/i);
+    const patchRequest = page.requestDetails.find(
+        request => request.options.method === 'PATCH'
+    );
+    assert.deepEqual(JSON.parse(patchRequest.options.body), {is_active: true});
 });

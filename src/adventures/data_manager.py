@@ -1508,14 +1508,41 @@ class AdventureDataManager:
         """
 
 
-        stmt = db.select(Adventure).where(Adventure.adventure_id == adventure_id)
-        selected_adventure = db.session.execute(stmt).scalars().one_or_none()
+        try:
+            stmt = db.select(Adventure).where(
+                Adventure.adventure_id == adventure_id
+            )
+            selected_adventure = (
+                db.session.execute(stmt).scalars().one_or_none()
+            )
 
-        if not selected_adventure:
+            if not selected_adventure:
+                return False
+            if act_deact:
+                previously_published = db.session.execute(
+                    db.select(Adventure).where(
+                        Adventure.family_id == selected_adventure.family_id,
+                        Adventure.target_locale
+                        == selected_adventure.target_locale,
+                        Adventure.status == "published",
+                        Adventure.adventure_id
+                        != selected_adventure.adventure_id,
+                    )
+                ).scalars().all()
+                for edition in previously_published:
+                    edition.status = "retired"
+                selected_adventure.status = "published"
+            else:
+                selected_adventure.status = "retired"
+            db.session.commit()
+            return True
+        except SQLAlchemyError:
+            db.session.rollback()
+            logging.exception(
+                "Could not update lifecycle for adventure %s",
+                adventure_id,
+            )
             return False
-        selected_adventure.status = "published" if act_deact else "retired"
-        db.session.commit()
-        return True
 
 
     @staticmethod

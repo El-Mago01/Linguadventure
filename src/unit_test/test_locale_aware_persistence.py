@@ -403,6 +403,64 @@ def test_legacy_activation_endpoint_maps_to_lifecycle(locale_database):
     assert adventure.status == "retired"
 
 
+def test_publishing_new_version_retires_only_the_previous_family_locale_edition(
+    locale_database,
+):
+    family = models.AdventureFamily()
+    published_v1 = models.Adventure(
+        family=family,
+        title="Published Portuguese v1",
+        target_locale="pt-PT",
+        version=1,
+        status="published",
+        complexity="simple",
+        minutes=10,
+    )
+    draft_v2 = models.Adventure(
+        family=family,
+        title="Draft Portuguese v2",
+        target_locale="pt-PT",
+        version=2,
+        status="draft",
+        complexity="simple",
+        minutes=10,
+    )
+    published_italian = models.Adventure(
+        family=family,
+        title="Published Italian v1",
+        target_locale="it-IT",
+        version=1,
+        status="published",
+        complexity="simple",
+        minutes=10,
+    )
+    unrelated_published = models.Adventure(
+        title="Other Portuguese adventure",
+        target_locale="pt-PT",
+        version=1,
+        status="published",
+        complexity="simple",
+        minutes=10,
+    )
+    models.db.session.add_all([
+        published_v1,
+        draft_v2,
+        published_italian,
+        unrelated_published,
+    ])
+    models.db.session.commit()
+
+    assert AdventureDataManager.act_deact_adventure(
+        draft_v2.adventure_id,
+        True,
+    ) is True
+
+    assert draft_v2.status == "published"
+    assert published_v1.status == "retired"
+    assert published_italian.status == "published"
+    assert unrelated_published.status == "published"
+
+
 def test_persona_update_without_locale_preserves_existing_locale(locale_database):
     persona = models.Persona(
         first_name="Giulia",
