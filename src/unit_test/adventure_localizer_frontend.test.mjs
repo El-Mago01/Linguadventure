@@ -261,6 +261,28 @@ test('localizer generates a plan and stores it under the exact source edition', 
 });
 
 
+test('plan review actions unlock after plan generation finishes', async () => {
+    const page = await loadLocalizer({responses: [
+        response(200, [
+            {code: 'pt-PT', label: 'Portuguese (Portugal)'},
+            {code: 'it-IT', label: 'Italian (Italy)'},
+        ]),
+        response(200, {
+            status: 'plan_ready',
+            plan: localizationPlan(),
+            persona_reuse_suggestions: {},
+        }),
+    ]});
+    page.elements.get('target_locale').value = 'it-IT';
+    page.elements.get('authoring_locale').value = 'en-GB';
+
+    await page.handlers.get('generate-plan:click')();
+
+    assert.equal(page.elements.get('approve-plan').disabled, false);
+    assert.equal(page.elements.get('refine-plan').disabled, false);
+});
+
+
 test('changing localization guidance clears every downstream approval and draft', async () => {
     const page = await loadLocalizer({
         responses: [response(200, [
