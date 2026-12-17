@@ -1,0 +1,1199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Localize an adventure with AI · LinguAdventure</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="min-h-screen bg-slate-950 text-slate-100">
+<main class="mx-auto max-w-7xl px-5 py-10 sm:px-8">
+    <header class="mb-8 flex flex-wrap items-start justify-between gap-5">
+        <div>
+            <p class="text-xs font-semibold uppercase tracking-[0.2em] text-teal-400">Administration · AI localizer</p>
+            <h1 class="mt-2 text-3xl font-bold">Localize an adventure with AI</h1>
+            <p class="mt-3 max-w-3xl text-slate-400">Review the published source, prepare a culturally adapted edition, and save it as a related draft.</p>
+        </div>
+        <a href="/admin/adventure_admin/" class="rounded-xl border border-white/15 px-4 py-2.5 text-sm font-semibold hover:bg-white/5">Back to library</a>
+    </header>
+
+    <section class="rounded-2xl border border-white/10 bg-white/5 p-6">
+        <p class="text-xs font-semibold uppercase tracking-widest text-teal-400">Step 1 · Published source</p>
+        <h2 class="mt-2 text-2xl font-bold">{{ source.title }}</h2>
+        <p class="mt-3 text-slate-300">{{ source.description }}</p>
+        <p class="mt-2 text-sm text-slate-400">{{ source.target_locale }} · {{ source.complexity }} complexity · {{ source.minutes }} minutes</p>
+        <div class="mt-6 grid gap-4">
+            <div>
+                <h3 class="font-bold">Source personas</h3>
+                <div class="mt-2 grid gap-2">
+                    {% for persona in source.personas %}
+                    <p class="rounded-xl bg-slate-900 p-3 text-slate-300">{{ persona.first_name }} {{ persona.last_name }} — {{ persona.role }}. {{ persona.description }}</p>
+                    {% endfor %}
+                </div>
+            </div>
+            <div>
+                <h3 class="font-bold">Source scenes</h3>
+                <div class="mt-2 grid gap-2">
+                    {% for scene in source.scenes %}
+                    <p class="rounded-xl bg-slate-900 p-3 text-slate-300">{{ loop.index }}. {{ scene.title }} — {{ scene.goal }}</p>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <div class="mt-8 grid gap-8 lg:grid-cols-2">
+        <section class="rounded-2xl border border-white/10 bg-white/5 p-6">
+            <p class="text-xs font-semibold uppercase tracking-widest text-teal-400">Step 2 · Localization brief</p>
+            <div class="mt-5 grid gap-4">
+                <div class="grid gap-4 sm:grid-cols-2">
+                    <label class="grid gap-2 text-sm font-medium">Target locale
+                        <select id="target_locale" class="rounded-xl border border-white/15 bg-slate-900 px-3 py-2.5"></select>
+                    </label>
+                    <label class="grid gap-2 text-sm font-medium">Authoring locale
+                        <select id="authoring_locale" class="rounded-xl border border-white/15 bg-slate-900 px-3 py-2.5"></select>
+                    </label>
+                </div>
+                <label class="grid gap-2 text-sm font-medium">Destination city or region
+                    <input id="destination" maxlength="500" class="rounded-xl border border-white/15 bg-slate-900 px-3 py-2.5">
+                </label>
+                <label class="grid gap-2 text-sm font-medium">What must be preserved
+                    <textarea id="must_preserve" rows="3" maxlength="2000" class="rounded-xl border border-white/15 bg-slate-900 px-3 py-2.5"></textarea>
+                </label>
+                <label class="grid gap-2 text-sm font-medium">Adaptation direction
+                    <textarea id="adaptation_direction" rows="3" maxlength="2000" class="rounded-xl border border-white/15 bg-slate-900 px-3 py-2.5"></textarea>
+                </label>
+                <label class="grid gap-2 text-sm font-medium">Prohibited content
+                    <textarea id="prohibited_content" rows="3" maxlength="2000" class="rounded-xl border border-white/15 bg-slate-900 px-3 py-2.5"></textarea>
+                </label>
+                <div class="flex flex-wrap gap-3">
+                    <button id="generate-plan" type="button" class="rounded-xl bg-teal-400 px-5 py-3 font-bold text-slate-950">Generate localization plan</button>
+                    <button id="reset-localizer" type="button" class="rounded-xl border border-white/15 px-5 py-3 font-semibold">Start over</button>
+                </div>
+            </div>
+        </section>
+
+        <div class="grid content-start gap-6">
+            <section id="plan-panel" class="hidden rounded-2xl border border-teal-400/25 bg-white/5 p-6">
+                <p class="text-xs font-semibold uppercase tracking-widest text-teal-400">Step 3 · Review localization plan</p>
+                <h2 id="plan-title" class="mt-2 text-2xl font-bold"></h2>
+                <p id="plan-summary" class="mt-3 text-slate-300"></p>
+                <div class="mt-5 grid gap-4">
+                    <div><h3 class="font-bold">Preserved elements</h3><div id="preserved-list" class="mt-2 grid gap-2"></div></div>
+                    <div><h3 class="font-bold">Cultural adaptations</h3><div id="adaptations-list" class="mt-2 grid gap-2"></div></div>
+                    <div><h3 class="font-bold">Persona mappings</h3><div id="persona-mappings-list" class="mt-2 grid gap-2"></div></div>
+                    <div><h3 class="font-bold">Scene mappings</h3><div id="scene-mappings-list" class="mt-2 grid gap-2"></div></div>
+                    <div><h3 class="font-bold">Assumptions</h3><div id="plan-assumptions-list" class="mt-2 grid gap-2"></div></div>
+                </div>
+                <div class="mt-6 flex flex-wrap gap-3">
+                    <button id="approve-plan" type="button" class="rounded-xl bg-teal-400 px-4 py-2.5 font-bold text-slate-950">Approve plan</button>
+                    <button id="refine-plan" type="button" class="rounded-xl border border-sky-300/40 px-4 py-2.5 font-semibold text-sky-200">Refine plan</button>
+                    <button id="regenerate-plan" type="button" class="rounded-xl border border-white/15 px-4 py-2.5 font-semibold">Regenerate</button>
+                </div>
+                <section id="plan-refinement-panel" class="mt-5 hidden rounded-xl border border-sky-300/30 bg-sky-300/5 p-4">
+                    <p class="text-xs font-semibold uppercase tracking-widest text-sky-300">Refine localization plan</p>
+                    <textarea id="plan-refinement-feedback" rows="4" maxlength="2000" class="mt-3 w-full rounded-xl border border-white/15 bg-slate-950 px-3 py-2.5"></textarea>
+                    <div class="mt-4 flex flex-wrap gap-3">
+                        <button id="request-plan-refinement" type="button" class="rounded-xl bg-sky-300 px-4 py-2.5 font-bold text-slate-950">Prepare plan proposal</button>
+                        <button id="cancel-plan-refinement" type="button" class="rounded-xl border border-white/15 px-4 py-2.5 font-semibold">Cancel</button>
+                    </div>
+                </section>
+                <section id="plan-refinement-proposal-panel" class="mt-5 hidden rounded-xl border border-sky-300/30 bg-sky-300/5 p-4">
+                    <p class="text-xs font-semibold uppercase tracking-widest text-sky-300">Review plan proposal</p>
+                    <p id="plan-refinement-summary" class="mt-2 text-slate-200"></p>
+                    <div id="plan-refinement-changes" class="mt-4 grid gap-3"></div>
+                    <div class="mt-4 flex flex-wrap gap-3">
+                        <button id="apply-plan-refinement" type="button" class="rounded-xl bg-teal-400 px-4 py-2.5 font-bold text-slate-950">Apply proposal</button>
+                        <button id="discard-plan-refinement" type="button" class="rounded-xl border border-white/15 px-4 py-2.5 font-semibold">Discard proposal</button>
+                    </div>
+                </section>
+            </section>
+            <section id="persona-resolution-panel" class="hidden rounded-2xl border border-sky-300/25 bg-white/5 p-6">
+                <p class="text-xs font-semibold uppercase tracking-widest text-sky-300">Step 4 · Persona decisions</p>
+                <h2 class="mt-2 text-xl font-bold">Reuse or create every localized persona</h2>
+                <div id="persona-resolution-list" class="mt-5 grid gap-4"></div>
+                <button id="generate-draft" type="button" class="mt-5 rounded-xl bg-teal-400 px-4 py-2.5 font-bold text-slate-950">Generate localized draft</button>
+            </section>
+            <section id="full-draft-panel" class="hidden rounded-2xl border border-emerald-300/25 bg-white/5 p-6">
+                <p class="text-xs font-semibold uppercase tracking-widest text-emerald-300">Step 5 · Localized draft</p>
+                <h2 id="draft-title" class="mt-2 text-2xl font-bold"></h2>
+                <div id="full-draft-preview" class="mt-5 grid gap-4"></div>
+                <section id="refinement-panel" class="mt-5 hidden rounded-xl border border-sky-300/30 bg-sky-300/5 p-4">
+                    <p class="text-xs font-semibold uppercase tracking-widest text-sky-300">Refine selected section</p>
+                    <p id="refinement-scope-label" class="mt-2 font-semibold"></p>
+                    <textarea id="refinement-feedback" rows="4" maxlength="2000" class="mt-3 w-full rounded-xl border border-white/15 bg-slate-950 px-3 py-2.5"></textarea>
+                    <div class="mt-4 flex flex-wrap gap-3">
+                        <button id="request-refinement" type="button" class="rounded-xl bg-sky-300 px-4 py-2.5 font-bold text-slate-950">Prepare proposal</button>
+                        <button id="cancel-refinement" type="button" class="rounded-xl border border-white/15 px-4 py-2.5 font-semibold">Cancel</button>
+                    </div>
+                </section>
+                <section id="refinement-proposal-panel" class="mt-5 hidden rounded-xl border border-sky-300/30 bg-sky-300/5 p-4">
+                    <p class="text-xs font-semibold uppercase tracking-widest text-sky-300">Review scoped proposal</p>
+                    <p id="refinement-proposal-summary" class="mt-2 text-slate-200"></p>
+                    <div id="refinement-changes" class="mt-4 grid gap-3"></div>
+                    <div class="mt-4 flex flex-wrap gap-3">
+                        <button id="apply-refinement" type="button" class="rounded-xl bg-teal-400 px-4 py-2.5 font-bold text-slate-950">Apply proposal</button>
+                        <button id="discard-refinement" type="button" class="rounded-xl border border-white/15 px-4 py-2.5 font-semibold">Discard proposal</button>
+                    </div>
+                </section>
+                <section id="structure-revision-panel" class="mt-5 hidden rounded-xl border border-violet-300/30 bg-violet-300/5 p-4">
+                    <p class="text-xs font-semibold uppercase tracking-widest text-violet-300">Revise localization structure</p>
+                    <p class="mt-2 text-sm text-amber-200">Applying a structural proposal clears persona choices and the full draft.</p>
+                    <textarea id="structure-revision-feedback" rows="4" maxlength="2000" class="mt-3 w-full rounded-xl border border-white/15 bg-slate-950 px-3 py-2.5"></textarea>
+                    <div class="mt-4 flex flex-wrap gap-3">
+                        <button id="request-structure-revision" type="button" class="rounded-xl bg-violet-300 px-4 py-2.5 font-bold text-slate-950">Prepare structural proposal</button>
+                        <button id="cancel-structure-revision" type="button" class="rounded-xl border border-white/15 px-4 py-2.5 font-semibold">Cancel</button>
+                    </div>
+                </section>
+                <section id="structure-revision-proposal-panel" class="mt-5 hidden rounded-xl border border-violet-300/30 bg-violet-300/5 p-4">
+                    <p class="text-xs font-semibold uppercase tracking-widest text-violet-300">Review structural proposal</p>
+                    <p id="structure-revision-summary" class="mt-2 text-slate-200"></p>
+                    <div id="structure-revision-changes" class="mt-4 grid gap-3"></div>
+                    <div class="mt-4 flex flex-wrap gap-3">
+                        <button id="apply-structure-revision" type="button" class="rounded-xl bg-violet-300 px-4 py-2.5 font-bold text-slate-950">Apply and return to plan</button>
+                        <button id="discard-structure-revision" type="button" class="rounded-xl border border-white/15 px-4 py-2.5 font-semibold">Discard proposal</button>
+                    </div>
+                </section>
+                <div class="mt-6 flex flex-wrap gap-3">
+                    <button id="save-draft" type="button" class="rounded-xl bg-teal-400 px-4 py-2.5 font-bold text-slate-950">Save localized draft</button>
+                    <button id="regenerate-draft" type="button" class="rounded-xl border border-white/15 px-4 py-2.5 font-semibold">Regenerate full draft</button>
+                    <button id="back-to-personas" type="button" class="rounded-xl border border-white/15 px-4 py-2.5 font-semibold">Back to persona choices</button>
+                    <button id="revise-structure" type="button" class="rounded-xl border border-violet-300/40 px-4 py-2.5 font-semibold text-violet-200">Revise structure</button>
+                </div>
+            </section>
+            <p id="status" class="min-h-6 text-sm text-slate-300" role="status" aria-live="polite"></p>
+            <a id="conflict-link" href="" class="hidden justify-self-start rounded-xl border border-amber-300/40 px-4 py-2.5 text-sm font-semibold text-amber-200">Open the existing edition</a>
+        </div>
+    </div>
+</main>
+<script>
+(() => {
+    'use strict';
+    const SOURCE_ID = {{ source_id | tojson }};
+    const SOURCE = {{ source | tojson }};
+    const STORAGE_KEY = `linguadventure_ai_localizer_v1:${SOURCE.content_id}`;
+    const OUTLINE_URL = `/api/adventures/${encodeURIComponent(String(SOURCE_ID))}/localization/outline`;
+    const DRAFT_URL = `/api/adventures/${encodeURIComponent(String(SOURCE_ID))}/localization/draft`;
+    const REFINE_URL = `/api/adventures/${encodeURIComponent(String(SOURCE_ID))}/localization/draft/refine`;
+    const OUTLINE_REFINE_URL = `/api/adventures/${encodeURIComponent(String(SOURCE_ID))}/localization/outline/refine`;
+    const SAVE_URL = `/api/adventures/${encodeURIComponent(String(SOURCE_ID))}/localization/save`;
+    const fieldIds = [
+        'target_locale', 'authoring_locale', 'destination', 'must_preserve',
+        'adaptation_direction', 'prohibited_content'
+    ];
+    const el = id => document.getElementById(id);
+    const emptyState = () => ({
+        source_content_id: SOURCE.content_id,
+        brief: {
+            target_locale: '', authoring_locale: 'en-GB', destination: '',
+            must_preserve: '', adaptation_direction: '', prohibited_content: '',
+        },
+        plan: null,
+        approved: false,
+        persona_reuse_suggestions: {},
+        persona_resolutions: [],
+        full_draft: null,
+        active_plan_refinement: null,
+        plan_refinement_proposal: null,
+        active_refinement: null,
+        refinement_proposal: null,
+        active_structure_revision: null,
+        structure_revision_proposal: null,
+    });
+    let state = emptyState();
+    let busy = false;
+    let refinementBusy = false;
+    let structureRevisionBusy = false;
+    let planRefinementBusy = false;
+    let personaCatalog = [];
+
+    const isObject = value => (
+        value !== null && typeof value === 'object' && !Array.isArray(value)
+    );
+    const hasChanges = proposal => (
+        isObject(proposal)
+        && typeof proposal.summary === 'string'
+        && Array.isArray(proposal.changes)
+        && proposal.changes.every(isObject)
+    );
+    const isValidPlan = plan => (
+        isObject(plan)
+        && Array.isArray(plan.preserved_elements)
+        && Array.isArray(plan.cultural_adaptations)
+        && plan.cultural_adaptations.every(isObject)
+        && Array.isArray(plan.persona_mappings)
+        && plan.persona_mappings.every(isObject)
+        && Array.isArray(plan.scene_mappings)
+        && plan.scene_mappings.every(mapping => (
+            isObject(mapping) && Array.isArray(mapping.source_scene_keys)
+        ))
+        && Array.isArray(plan.assumptions)
+        && isObject(plan.proposed_outline)
+        && typeof plan.proposed_outline.title === 'string'
+        && typeof plan.proposed_outline.summary === 'string'
+        && Array.isArray(plan.proposed_outline.personas)
+        && plan.proposed_outline.personas.every(isObject)
+        && Array.isArray(plan.proposed_outline.scenes)
+    );
+    const isValidDraft = draft => (
+        isObject(draft)
+        && isObject(draft.adventure)
+        && typeof draft.adventure.title === 'string'
+        && Array.isArray(draft.new_personas)
+        && draft.new_personas.every(isObject)
+        && Array.isArray(draft.scenes)
+        && draft.scenes.every(isObject)
+    );
+    const isValidSuggestions = suggestions => (
+        isObject(suggestions)
+        && Object.values(suggestions).every(Array.isArray)
+    );
+    const isOptionalObject = value => value === null || isObject(value);
+    function isValidStoredState(stored) {
+        if (
+            !isObject(stored)
+            || stored.source_content_id !== SOURCE.content_id
+            || !isObject(stored.brief)
+            || typeof stored.brief.target_locale !== 'string'
+            || typeof stored.brief.authoring_locale !== 'string'
+            || (stored.plan !== null && !isValidPlan(stored.plan))
+            || typeof stored.approved !== 'boolean'
+            || !isValidSuggestions(stored.persona_reuse_suggestions)
+            || !Array.isArray(stored.persona_resolutions)
+            || !stored.persona_resolutions.every(isObject)
+            || (stored.full_draft !== null && !isValidDraft(stored.full_draft))
+            || !isOptionalObject(stored.active_plan_refinement)
+            || !isOptionalObject(stored.active_refinement)
+            || !isOptionalObject(stored.active_structure_revision)
+        ) return false;
+        if (stored.approved && !stored.plan) return false;
+        if (stored.full_draft && (!stored.plan || !stored.approved)) return false;
+        if (
+            stored.plan_refinement_proposal !== null
+            && (!hasChanges(stored.plan_refinement_proposal)
+                || !isValidPlan(stored.plan_refinement_proposal.proposed_plan))
+        ) return false;
+        if (
+            stored.refinement_proposal !== null
+            && (!hasChanges(stored.refinement_proposal)
+                || !isValidDraft(stored.refinement_proposal.proposed_draft))
+        ) return false;
+        if (
+            stored.structure_revision_proposal !== null
+            && (!hasChanges(stored.structure_revision_proposal)
+                || !isValidPlan(stored.structure_revision_proposal.proposed_plan))
+        ) return false;
+        return true;
+    }
+
+    try {
+        const stored = JSON.parse(localStorage.getItem(STORAGE_KEY));
+        if (isValidStoredState(stored)) {
+            state = {...emptyState(), ...stored};
+        } else if (stored !== null) {
+            localStorage.removeItem(STORAGE_KEY);
+        }
+    } catch (error) {
+        console.error(error);
+        localStorage.removeItem(STORAGE_KEY);
+    }
+
+    function save() {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+    function clearConflictLink() {
+        const link = el('conflict-link');
+        link.href = '';
+        link.classList.add('hidden');
+    }
+    function showConflictLink(result) {
+        if (
+            result?.code !== 'target_variant_exists'
+            || typeof result.redirect_url !== 'string'
+        ) return;
+        const link = el('conflict-link');
+        link.href = result.redirect_url;
+        link.textContent = 'Open the existing edition';
+        link.classList.remove('hidden');
+    }
+    function textNode(text, className = '') {
+        const node = document.createElement('p');
+        node.className = className;
+        node.textContent = text;
+        return node;
+    }
+    function captureBrief() {
+        const previous = JSON.stringify(state.brief);
+        for (const id of fieldIds) state.brief[id] = el(id).value;
+        if (JSON.stringify(state.brief) !== previous) {
+            state.plan = null;
+            state.approved = false;
+            state.persona_reuse_suggestions = {};
+            state.persona_resolutions = [];
+            state.full_draft = null;
+            state.active_plan_refinement = null;
+            state.plan_refinement_proposal = null;
+            state.active_refinement = null;
+            state.refinement_proposal = null;
+            state.active_structure_revision = null;
+            state.structure_revision_proposal = null;
+            save();
+            renderPlan();
+            renderPlanRefinement();
+            renderPersonaResolutions();
+            renderFullDraft();
+            renderRefinement();
+            renderStructureRevision();
+        }
+    }
+    function renderBrief() {
+        for (const id of fieldIds) {
+            if (id === 'target_locale' || id === 'authoring_locale') continue;
+            el(id).value = state.brief[id] ?? '';
+        }
+    }
+    function projectPayload({withoutDecisions = false} = {}) {
+        return {
+            brief: state.brief,
+            plan: state.plan,
+            persona_resolutions: withoutDecisions ? [] : state.persona_resolutions,
+        };
+    }
+    function renderPlan() {
+        const plan = state.plan;
+        el('plan-panel').classList.toggle('hidden', !plan);
+        if (!plan) return;
+        el('plan-title').textContent = plan.proposed_outline.title;
+        el('plan-summary').textContent = plan.proposed_outline.summary;
+        el('preserved-list').replaceChildren(...plan.preserved_elements.map(item =>
+            textNode(`• ${item}`, 'rounded-xl bg-slate-900 p-3 text-slate-300')
+        ));
+        el('adaptations-list').replaceChildren(...plan.cultural_adaptations.map(item =>
+            textNode(`${item.source_element} → ${item.localized_element}. ${item.rationale}`, 'rounded-xl bg-slate-900 p-3 text-slate-300')
+        ));
+        el('persona-mappings-list').replaceChildren(...plan.persona_mappings.map(item =>
+            textNode(`${item.target_persona_key}: ${item.adaptation_rationale}`, 'rounded-xl bg-slate-900 p-3 text-slate-300')
+        ));
+        el('scene-mappings-list').replaceChildren(...plan.scene_mappings.map(item =>
+            textNode(`${item.source_scene_keys.join(', ')} → ${item.target_scene_key}. ${item.adaptation_rationale}`, 'rounded-xl bg-slate-900 p-3 text-slate-300')
+        ));
+        el('plan-assumptions-list').replaceChildren(...plan.assumptions.map(item =>
+            textNode(`• ${item}`, 'rounded-xl bg-slate-900 p-3 text-slate-300')
+        ));
+        el('approve-plan').textContent = state.approved ? 'Plan approved' : 'Approve plan';
+    }
+    function renderPlanRefinement() {
+        const active = state.active_plan_refinement;
+        const proposal = state.plan_refinement_proposal;
+        el('plan-refinement-panel').classList.toggle(
+            'hidden', !active || Boolean(proposal)
+        );
+        el('plan-refinement-proposal-panel').classList.toggle(
+            'hidden', !proposal
+        );
+        if (active) {
+            el('plan-refinement-feedback').value = active.feedback ?? '';
+        }
+        if (proposal) {
+            el('plan-refinement-summary').textContent = proposal.summary;
+            el('plan-refinement-changes').replaceChildren(...proposal.changes.map(change =>
+                textNode(
+                    `${change.path} Before: ${change.before ?? ''} After: ${change.after ?? ''}`,
+                    'rounded-lg bg-slate-950 p-3 text-sm text-slate-300'
+                )
+            ));
+        } else {
+            el('plan-refinement-changes').replaceChildren();
+        }
+        setPlanControls();
+    }
+    function setPlanControls() {
+        const locked = busy
+            || planRefinementBusy
+            || Boolean(state.active_plan_refinement)
+            || Boolean(state.plan_refinement_proposal);
+        for (const id of ['approve-plan', 'regenerate-plan', 'refine-plan']) {
+            el(id).disabled = locked;
+        }
+    }
+    function beginPlanRefinement() {
+        if (
+            planRefinementBusy
+            || !state.plan
+            || state.plan_refinement_proposal
+            || state.approved
+        ) return;
+        state.active_plan_refinement = {feedback: ''};
+        save();
+        renderPlanRefinement();
+        el('status').textContent = 'Describe how to improve the localization plan.';
+    }
+    async function requestPlanRefinement() {
+        if (
+            planRefinementBusy
+            || !state.plan
+            || !state.active_plan_refinement
+            || state.plan_refinement_proposal
+        ) return;
+        const feedback = el('plan-refinement-feedback').value.trim();
+        if (!feedback) {
+            el('status').textContent = 'Describe what should change in the plan.';
+            return;
+        }
+        state.active_plan_refinement.feedback = feedback;
+        save();
+        planRefinementBusy = true;
+        el('status').textContent = 'Preparing a localization-plan proposal...';
+        try {
+            const response = await fetch(OUTLINE_REFINE_URL, {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({
+                    source_content_id: SOURCE.content_id,
+                    project: projectPayload({withoutDecisions: true}),
+                    feedback,
+                }),
+            });
+            const result = await response.json().catch(() => ({}));
+            if (!response.ok) throw new Error(
+                result.message || `Plan refinement failed (HTTP ${response.status}).`
+            );
+            state.plan_refinement_proposal = result;
+            save();
+            el('status').textContent = 'Review the plan proposal before applying it.';
+        } catch (error) {
+            console.error(error);
+            el('status').textContent = error.message;
+        } finally {
+            planRefinementBusy = false;
+            renderPlanRefinement();
+        }
+    }
+    function clearPlanRefinement() {
+        state.active_plan_refinement = null;
+        state.plan_refinement_proposal = null;
+        save();
+        renderPlanRefinement();
+    }
+    function resolutionFor(proposalKey) {
+        return state.persona_resolutions.find(
+            resolution => resolution.proposal_key === proposalKey
+        );
+    }
+    function renderPersonaResolutions() {
+        const visible = Boolean(state.approved && state.plan && !state.full_draft);
+        el('persona-resolution-panel').classList.toggle('hidden', !visible);
+        const list = el('persona-resolution-list');
+        list.replaceChildren();
+        if (!visible) return;
+        for (const proposal of state.plan.proposed_outline.personas) {
+            const card = document.createElement('div');
+            card.className = 'grid gap-3 rounded-xl bg-slate-900 p-4';
+            card.append(textNode(
+                `${proposal.name_or_role} — ${proposal.narrative_role}`,
+                'font-semibold'
+            ));
+            const select = document.createElement('select');
+            select.id = `persona-resolution-${proposal.proposal_key}`;
+            select.className = 'rounded-xl border border-white/15 bg-slate-950 px-3 py-2.5';
+            const prompt = document.createElement('option');
+            prompt.value = '';
+            prompt.textContent = 'Choose reuse or create';
+            select.append(prompt);
+
+            const mapping = state.plan.persona_mappings.find(
+                item => item.target_persona_key === proposal.proposal_key
+            );
+            const familyVariants = mapping?.source_persona_content_id
+                ? personaCatalog.filter(persona => (
+                    persona.source_content_id === mapping.source_persona_content_id
+                ))
+                : [];
+            if (!familyVariants.length) {
+                const createOption = document.createElement('option');
+                createOption.value = 'create';
+                createOption.textContent = 'Create a new draft persona';
+                select.append(createOption);
+            }
+            const allowedCatalog = familyVariants.length
+                ? familyVariants
+                : personaCatalog;
+            const suggestedIds = new Set(
+                state.persona_reuse_suggestions[proposal.proposal_key]?.map(
+                    persona => persona.persona_id
+                ) ?? []
+            );
+            const ordered = [...allowedCatalog].sort((left, right) => (
+                Number(suggestedIds.has(right.persona_id))
+                - Number(suggestedIds.has(left.persona_id))
+            ));
+            for (const persona of ordered) {
+                const option = document.createElement('option');
+                option.value = `reuse:${persona.persona_id}`;
+                option.textContent = (
+                    `Reuse ${persona.first_name} ${persona.last_name} (${persona.role})`
+                    + (suggestedIds.has(persona.persona_id) ? ' · suggested' : '')
+                );
+                select.append(option);
+            }
+            const resolution = resolutionFor(proposal.proposal_key);
+            select.value = resolution
+                ? (resolution.mode === 'create'
+                    ? 'create'
+                    : `reuse:${resolution.persona_id}`)
+                : '';
+            select.addEventListener('change', () => {
+                state.persona_resolutions = state.persona_resolutions.filter(
+                    item => item.proposal_key !== proposal.proposal_key
+                );
+                if (select.value === 'create') {
+                    state.persona_resolutions.push({
+                        proposal_key: proposal.proposal_key,
+                        mode: 'create',
+                    });
+                } else if (select.value.startsWith('reuse:')) {
+                    state.persona_resolutions.push({
+                        proposal_key: proposal.proposal_key,
+                        mode: 'reuse',
+                        persona_id: Number(select.value.split(':')[1]),
+                    });
+                }
+                state.full_draft = null;
+                save();
+            });
+            card.append(select);
+            list.append(card);
+        }
+    }
+    function renderFullDraft() {
+        const draft = state.full_draft;
+        el('full-draft-panel').classList.toggle('hidden', !draft);
+        const preview = el('full-draft-preview');
+        preview.replaceChildren();
+        el('draft-title').textContent = draft?.adventure?.title ?? '';
+        if (!draft) return;
+        const adventure = draft.adventure;
+        const adventureCard = document.createElement('div');
+        adventureCard.className = 'grid gap-3 rounded-xl bg-slate-900 p-4';
+        adventureCard.append(textNode(
+            `${adventure.description} Setting: ${adventure.setting}. `
+            + `Introduction: ${adventure.intro} Objectives: ${adventure.objectives} `
+            + `Story: ${adventure.story_outline} Ending: ${adventure.cliff_hanger}`,
+            'text-slate-300'
+        ));
+        adventureCard.append(refinementButton(
+            'refine-adventure',
+            {type: 'adventure'},
+            'Adventure overview'
+        ));
+        preview.append(adventureCard);
+        for (const persona of draft.new_personas) {
+            const personaCard = document.createElement('div');
+            personaCard.className = 'grid gap-3 rounded-xl bg-slate-900 p-4';
+            personaCard.append(textNode(
+                `New persona: ${persona.first_name} ${persona.last_name} — `
+                + `${persona.role}. ${persona.description}`,
+                'text-slate-300'
+            ));
+            personaCard.append(refinementButton(
+                `refine-persona-${persona.proposal_key}`,
+                {type: 'persona', key: persona.proposal_key},
+                `${persona.first_name} ${persona.last_name}`.trim()
+            ));
+            preview.append(personaCard);
+        }
+        for (const [index, scene] of draft.scenes.entries()) {
+            const sceneCard = document.createElement('div');
+            sceneCard.className = 'grid gap-3 rounded-xl bg-slate-900 p-4';
+            sceneCard.append(textNode(
+                `${index + 1}. ${scene.title} — ${scene.situation} Goal: ${scene.goal}. `
+                + `Steps: ${scene.steps} Learning focus: ${scene.learning_focus}. `
+                + `Exit: ${scene.exit} Ending: ${scene.ending}`,
+                'text-slate-300'
+            ));
+            sceneCard.append(refinementButton(
+                `refine-scene-${scene.scene_key}`,
+                {type: 'scene', key: scene.scene_key},
+                scene.title
+            ));
+            preview.append(sceneCard);
+        }
+    }
+    function refinementButton(id, scope, label) {
+        const button = document.createElement('button');
+        button.id = id;
+        button.type = 'button';
+        button.className = 'justify-self-start rounded-lg border border-sky-300/30 px-3 py-2 text-sm font-semibold text-sky-200';
+        button.textContent = 'Refine this';
+        button.disabled = refinementBusy
+            || structureRevisionBusy
+            || Boolean(state.refinement_proposal)
+            || Boolean(state.active_structure_revision)
+            || Boolean(state.structure_revision_proposal);
+        button.addEventListener('click', () => beginRefinement(scope, label));
+        return button;
+    }
+    function beginRefinement(scope, label) {
+        if (refinementBusy || state.refinement_proposal) return;
+        state.active_refinement = {scope, label, feedback: ''};
+        save();
+        renderRefinement();
+        el('status').textContent = `Describe how to improve ${label}.`;
+    }
+    function renderRefinement() {
+        const active = state.active_refinement;
+        const proposal = state.refinement_proposal;
+        el('refinement-panel').classList.toggle(
+            'hidden', !active || Boolean(proposal)
+        );
+        el('refinement-proposal-panel').classList.toggle('hidden', !proposal);
+        if (active) {
+            el('refinement-scope-label').textContent = active.label;
+            el('refinement-feedback').value = active.feedback ?? '';
+        }
+        if (proposal) {
+            el('refinement-proposal-summary').textContent = proposal.summary;
+            el('refinement-changes').replaceChildren(...proposal.changes.map(change =>
+                textNode(
+                    `${change.path} Before: ${change.before ?? ''} After: ${change.after ?? ''}`,
+                    'rounded-lg bg-slate-950 p-3 text-sm text-slate-300'
+                )
+            ));
+        } else {
+            el('refinement-changes').replaceChildren();
+        }
+        setDraftControls();
+    }
+    function setDraftControls() {
+        const locked = busy
+            || refinementBusy
+            || structureRevisionBusy
+            || planRefinementBusy
+            || Boolean(state.refinement_proposal)
+            || Boolean(state.structure_revision_proposal)
+            || Boolean(state.plan_refinement_proposal);
+        for (const id of [
+            'save-draft', 'regenerate-draft', 'back-to-personas',
+            'revise-structure'
+        ]) {
+            el(id).disabled = locked;
+        }
+    }
+    async function requestRefinement() {
+        if (
+            refinementBusy
+            || !state.full_draft
+            || !state.active_refinement
+            || state.refinement_proposal
+        ) return;
+        const feedback = el('refinement-feedback').value.trim();
+        if (!feedback) {
+            el('status').textContent = 'Describe what the AI should improve.';
+            return;
+        }
+        state.active_refinement.feedback = feedback;
+        save();
+        refinementBusy = true;
+        renderFullDraft();
+        el('status').textContent = 'Preparing a scoped localization proposal...';
+        try {
+            const response = await fetch(REFINE_URL, {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({
+                    source_content_id: SOURCE.content_id,
+                    project: projectPayload(),
+                    draft: state.full_draft,
+                    scope: state.active_refinement.scope,
+                    feedback,
+                }),
+            });
+            const result = await response.json().catch(() => ({}));
+            if (!response.ok) {
+                const detail = result.reason ? ` ${result.reason}` : '';
+                throw new Error(
+                    (result.message || `Refinement failed (HTTP ${response.status}).`)
+                    + detail
+                );
+            }
+            state.refinement_proposal = result;
+            save();
+            el('status').textContent = 'Review the proposed changes before applying them.';
+        } catch (error) {
+            console.error(error);
+            el('status').textContent = error.message;
+        } finally {
+            refinementBusy = false;
+            renderFullDraft();
+            renderRefinement();
+        }
+    }
+    function clearRefinement() {
+        state.active_refinement = null;
+        state.refinement_proposal = null;
+        save();
+        renderFullDraft();
+        renderRefinement();
+    }
+    function beginStructureRevision() {
+        if (
+            refinementBusy
+            || structureRevisionBusy
+            || state.active_refinement
+            || state.refinement_proposal
+            || state.structure_revision_proposal
+        ) return;
+        state.active_structure_revision = {feedback: ''};
+        save();
+        renderStructureRevision();
+        el('status').textContent = 'Describe how the localized scenes or personas should change.';
+    }
+    function renderStructureRevision() {
+        const active = state.active_structure_revision;
+        const proposal = state.structure_revision_proposal;
+        el('structure-revision-panel').classList.toggle(
+            'hidden', !active || Boolean(proposal)
+        );
+        el('structure-revision-proposal-panel').classList.toggle(
+            'hidden', !proposal
+        );
+        if (active) {
+            el('structure-revision-feedback').value = active.feedback ?? '';
+        }
+        if (proposal) {
+            el('structure-revision-summary').textContent = proposal.summary;
+            el('structure-revision-changes').replaceChildren(...proposal.changes.map(change =>
+                textNode(
+                    `${change.path} Before: ${change.before ?? ''} After: ${change.after ?? ''}`,
+                    'rounded-lg bg-slate-950 p-3 text-sm text-slate-300'
+                )
+            ));
+        } else {
+            el('structure-revision-changes').replaceChildren();
+        }
+        setDraftControls();
+    }
+    async function requestStructureRevision() {
+        if (
+            structureRevisionBusy
+            || refinementBusy
+            || !state.full_draft
+            || !state.active_structure_revision
+            || state.structure_revision_proposal
+        ) return;
+        const feedback = el('structure-revision-feedback').value.trim();
+        if (!feedback) {
+            el('status').textContent = 'Describe how the structure should change.';
+            return;
+        }
+        state.active_structure_revision.feedback = feedback;
+        save();
+        structureRevisionBusy = true;
+        renderFullDraft();
+        el('status').textContent = 'Preparing a structural localization proposal...';
+        try {
+            const response = await fetch(OUTLINE_REFINE_URL, {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({
+                    source_content_id: SOURCE.content_id,
+                    project: projectPayload({withoutDecisions: true}),
+                    feedback,
+                }),
+            });
+            const result = await response.json().catch(() => ({}));
+            if (!response.ok) {
+                throw new Error(
+                    result.message
+                    || `Structural revision failed (HTTP ${response.status}).`
+                );
+            }
+            state.structure_revision_proposal = result;
+            save();
+            el('status').textContent = 'Review the structural proposal before applying it.';
+        } catch (error) {
+            console.error(error);
+            el('status').textContent = error.message;
+        } finally {
+            structureRevisionBusy = false;
+            renderFullDraft();
+            renderStructureRevision();
+        }
+    }
+    function clearStructureRevision() {
+        state.active_structure_revision = null;
+        state.structure_revision_proposal = null;
+        save();
+        renderFullDraft();
+        renderStructureRevision();
+    }
+    async function loadPersonaCatalog() {
+        const response = await fetch(
+            `/api/personas?target_locale=${encodeURIComponent(state.brief.target_locale)}`
+        );
+        const result = await response.json().catch(() => []);
+        if (!response.ok) throw new Error(
+            result.message || 'Could not load the target-locale persona catalog.'
+        );
+        personaCatalog = result;
+    }
+    function setBusy(value) {
+        busy = value;
+        el('generate-plan').disabled = value;
+        el('regenerate-plan').disabled = value;
+        el('generate-draft').disabled = value;
+    }
+    async function generatePlan() {
+        if (
+            busy
+            || state.active_plan_refinement
+            || state.plan_refinement_proposal
+        ) return;
+        clearConflictLink();
+        captureBrief();
+        if (!state.brief.target_locale) {
+            el('status').textContent = 'Choose a target locale.';
+            return;
+        }
+        setBusy(true);
+        el('status').textContent = 'Generating a cultural localization plan...';
+        try {
+            const response = await fetch(OUTLINE_URL, {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({
+                    source_content_id: SOURCE.content_id,
+                    project: {
+                        brief: state.brief,
+                        plan: null,
+                        persona_resolutions: [],
+                    },
+                }),
+            });
+            const result = await response.json().catch(() => ({}));
+            if (!response.ok) {
+                showConflictLink(result);
+                throw new Error(
+                    result.message || `Plan generation failed (HTTP ${response.status}).`
+                );
+            }
+            state.plan = result.plan;
+            state.persona_reuse_suggestions = result.persona_reuse_suggestions ?? {};
+            state.approved = false;
+            state.persona_resolutions = [];
+            state.full_draft = null;
+            save();
+            renderPlan();
+            renderPlanRefinement();
+            renderPersonaResolutions();
+            el('status').textContent = 'Localization plan generated. Review it before approval.';
+        } catch (error) {
+            console.error(error);
+            el('status').textContent = error.message;
+        } finally {
+            setBusy(false);
+        }
+    }
+    async function loadLocales() {
+        const response = await fetch('/api/content-locales', {
+            headers: {'Accept': 'application/json'},
+        });
+        const locales = await response.json().catch(() => []);
+        if (!response.ok) throw new Error('Could not load supported locales.');
+        for (const selectId of ['target_locale', 'authoring_locale']) {
+            const select = el(selectId);
+            select.replaceChildren();
+            for (const locale of locales) {
+                if (selectId === 'target_locale' && locale.code === SOURCE.target_locale) continue;
+                const option = document.createElement('option');
+                option.value = locale.code;
+                option.textContent = locale.label;
+                select.append(option);
+            }
+        }
+        if (!state.brief.target_locale || state.brief.target_locale === SOURCE.target_locale) {
+            state.brief.target_locale = locales.find(locale => locale.code !== SOURCE.target_locale)?.code ?? '';
+        }
+        el('target_locale').value = state.brief.target_locale;
+        el('authoring_locale').value = state.brief.authoring_locale;
+    }
+    async function generateFullDraft() {
+        if (busy || !state.plan || !state.approved) return;
+        const expected = new Set(
+            state.plan.proposed_outline.personas.map(
+                persona => persona.proposal_key
+            )
+        );
+        const actual = new Set(
+            state.persona_resolutions.map(
+                resolution => resolution.proposal_key
+            )
+        );
+        if (
+            actual.size !== expected.size
+            || [...expected].some(key => !actual.has(key))
+        ) {
+            el('status').textContent = 'Choose whether to reuse or create every persona.';
+            return;
+        }
+        setBusy(true);
+        el('status').textContent = 'Generating the complete localized draft...';
+        try {
+            const response = await fetch(DRAFT_URL, {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({
+                    source_content_id: SOURCE.content_id,
+                    project: projectPayload(),
+                }),
+            });
+            const result = await response.json().catch(() => ({}));
+            if (!response.ok) throw new Error(
+                result.message || `Draft generation failed (HTTP ${response.status}).`
+            );
+            state.full_draft = result;
+            state.active_refinement = null;
+            state.refinement_proposal = null;
+            state.active_structure_revision = null;
+            state.structure_revision_proposal = null;
+            save();
+            renderPersonaResolutions();
+            renderFullDraft();
+            el('status').textContent = 'Complete localized draft generated. Review it before saving.';
+        } catch (error) {
+            console.error(error);
+            el('status').textContent = error.message;
+        } finally {
+            setBusy(false);
+        }
+    }
+    async function saveFullDraft() {
+        if (
+            busy
+            || refinementBusy
+            || structureRevisionBusy
+            || planRefinementBusy
+            || !state.full_draft
+            || state.refinement_proposal
+            || state.structure_revision_proposal
+            || state.plan_refinement_proposal
+        ) return;
+        clearConflictLink();
+        el('save-draft').disabled = true;
+        el('status').textContent = 'Saving the localized adventure and new personas...';
+        try {
+            const response = await fetch(SAVE_URL, {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({
+                    source_content_id: SOURCE.content_id,
+                    project: projectPayload(),
+                    draft: state.full_draft,
+                }),
+            });
+            const result = await response.json().catch(() => ({}));
+            if (!response.ok) {
+                showConflictLink(result);
+                throw new Error(
+                    result.message || `Saving failed (HTTP ${response.status}).`
+                );
+            }
+            localStorage.removeItem(STORAGE_KEY);
+            window.location.assign(result.redirect_url);
+        } catch (error) {
+            console.error(error);
+            el('status').textContent = error.message;
+            el('save-draft').disabled = false;
+        }
+    }
+
+    el('generate-plan').addEventListener('click', generatePlan);
+    el('regenerate-plan').addEventListener('click', generatePlan);
+    el('reset-localizer').addEventListener('click', () => {
+        if (!confirm('Clear this browser-local localization project?')) return;
+        localStorage.removeItem(STORAGE_KEY);
+        const targetLocale = el('target_locale').value;
+        const authoringLocale = el('authoring_locale').value || 'en-GB';
+        state = emptyState();
+        state.brief.target_locale = targetLocale;
+        state.brief.authoring_locale = authoringLocale;
+        personaCatalog = [];
+        renderBrief();
+        renderPlan();
+        renderPlanRefinement();
+        renderPersonaResolutions();
+        renderFullDraft();
+        renderRefinement();
+        renderStructureRevision();
+        el('status').textContent = 'The browser-local localization project was cleared.';
+    });
+    el('approve-plan').addEventListener('click', async () => {
+        if (
+            !state.plan
+            || busy
+            || state.active_plan_refinement
+            || state.plan_refinement_proposal
+        ) return;
+        busy = true;
+        try {
+            await loadPersonaCatalog();
+            state.approved = true;
+            state.persona_resolutions = [];
+            state.full_draft = null;
+            save();
+            renderPlan();
+            renderPersonaResolutions();
+            el('status').textContent = 'Plan approved. Choose how to resolve every persona.';
+        } catch (error) {
+            console.error(error);
+            el('status').textContent = error.message;
+        } finally {
+            busy = false;
+        }
+    });
+    el('refine-plan').addEventListener('click', beginPlanRefinement);
+    el('plan-refinement-feedback').addEventListener('input', () => {
+        if (!state.active_plan_refinement) return;
+        state.active_plan_refinement.feedback = el('plan-refinement-feedback').value;
+        save();
+    });
+    el('request-plan-refinement').addEventListener(
+        'click', requestPlanRefinement
+    );
+    el('cancel-plan-refinement').addEventListener(
+        'click', clearPlanRefinement
+    );
+    el('discard-plan-refinement').addEventListener('click', () => {
+        clearPlanRefinement();
+        el('status').textContent = 'The plan proposal was discarded.';
+    });
+    el('apply-plan-refinement').addEventListener('click', () => {
+        const proposal = state.plan_refinement_proposal;
+        if (!proposal) return;
+        state.plan = proposal.proposed_plan;
+        state.persona_reuse_suggestions = (
+            proposal.persona_reuse_suggestions ?? {}
+        );
+        state.approved = false;
+        state.persona_resolutions = [];
+        state.full_draft = null;
+        state.active_plan_refinement = null;
+        state.plan_refinement_proposal = null;
+        save();
+        renderPlan();
+        renderPlanRefinement();
+        renderPersonaResolutions();
+        renderFullDraft();
+        el('status').textContent = 'The plan proposal was applied. Review it before approval.';
+    });
+    el('generate-draft').addEventListener('click', generateFullDraft);
+    el('regenerate-draft').addEventListener('click', generateFullDraft);
+    el('back-to-personas').addEventListener('click', async () => {
+        if (
+            refinementBusy
+            || structureRevisionBusy
+            || state.refinement_proposal
+            || state.structure_revision_proposal
+        ) return;
+        state.full_draft = null;
+        state.active_refinement = null;
+        state.refinement_proposal = null;
+        state.active_structure_revision = null;
+        state.structure_revision_proposal = null;
+        save();
+        try {
+            if (!personaCatalog.length) await loadPersonaCatalog();
+        } catch (error) {
+            console.error(error);
+            el('status').textContent = error.message;
+        }
+        renderPersonaResolutions();
+        renderFullDraft();
+        renderRefinement();
+        renderStructureRevision();
+    });
+    el('save-draft').addEventListener('click', saveFullDraft);
+    el('refinement-feedback').addEventListener('input', () => {
+        if (!state.active_refinement) return;
+        state.active_refinement.feedback = el('refinement-feedback').value;
+        save();
+    });
+    el('request-refinement').addEventListener('click', requestRefinement);
+    el('cancel-refinement').addEventListener('click', clearRefinement);
+    el('discard-refinement').addEventListener('click', () => {
+        clearRefinement();
+        el('status').textContent = 'The proposed changes were discarded.';
+    });
+    el('apply-refinement').addEventListener('click', () => {
+        if (!state.refinement_proposal) return;
+        state.full_draft = state.refinement_proposal.proposed_draft;
+        state.active_refinement = null;
+        state.refinement_proposal = null;
+        save();
+        renderFullDraft();
+        renderRefinement();
+        el('status').textContent = 'The proposal was applied to this browser-local draft.';
+    });
+    el('revise-structure').addEventListener('click', beginStructureRevision);
+    el('structure-revision-feedback').addEventListener('input', () => {
+        if (!state.active_structure_revision) return;
+        state.active_structure_revision.feedback = el('structure-revision-feedback').value;
+        save();
+    });
+    el('request-structure-revision').addEventListener(
+        'click', requestStructureRevision
+    );
+    el('cancel-structure-revision').addEventListener(
+        'click', clearStructureRevision
+    );
+    el('discard-structure-revision').addEventListener('click', () => {
+        clearStructureRevision();
+        el('status').textContent = 'The structural proposal was discarded.';
+    });
+    el('apply-structure-revision').addEventListener('click', () => {
+        const proposal = state.structure_revision_proposal;
+        if (!proposal) return;
+        state.plan = proposal.proposed_plan;
+        state.persona_reuse_suggestions = (
+            proposal.persona_reuse_suggestions ?? {}
+        );
+        state.approved = false;
+        state.persona_resolutions = [];
+        state.full_draft = null;
+        state.active_plan_refinement = null;
+        state.plan_refinement_proposal = null;
+        state.active_refinement = null;
+        state.refinement_proposal = null;
+        state.active_structure_revision = null;
+        state.structure_revision_proposal = null;
+        save();
+        renderPlan();
+        renderPersonaResolutions();
+        renderFullDraft();
+        renderRefinement();
+        renderStructureRevision();
+        el('status').textContent = 'Structural proposal applied. Review and approve the revised plan.';
+    });
+    for (const id of fieldIds) el(id).addEventListener('input', captureBrief);
+    renderBrief();
+    renderPlan();
+    renderPlanRefinement();
+    renderPersonaResolutions();
+    renderFullDraft();
+    renderRefinement();
+    renderStructureRevision();
+    loadLocales()
+        .then(async () => {
+            if (state.approved && state.plan && !state.full_draft) {
+                await loadPersonaCatalog();
+                renderPersonaResolutions();
+            }
+        })
+        .catch(error => {
+            console.error(error);
+            el('status').textContent = error.message;
+        });
+})();
+</script>
+</body>
+</html>

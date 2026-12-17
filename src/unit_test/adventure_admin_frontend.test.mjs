@@ -53,6 +53,11 @@ function visibleText(element) {
         .join(' ');
 }
 
+function descendants(element) {
+    if (!element) return [];
+    return [element, ...element.children.flatMap(descendants)];
+}
+
 async function loadAdmin() {
     const handlers = new Map();
     const elements = new Map();
@@ -171,4 +176,15 @@ test('selecting a locale scopes the server request', async () => {
     await page.handlers.get('locale-filter:change')();
 
     assert.ok(page.requests.includes('/api/adventures?target_locale=pt-PT'));
+});
+
+test('only published adventure rows offer AI localization', async () => {
+    const page = await loadAdmin();
+    const nodes = descendants(page.getElement('adventure-table-body'));
+    const localizationLinks = nodes.filter(
+        node => node.textContent === 'Localize with AI'
+    );
+
+    assert.equal(localizationLinks.length, 1);
+    assert.equal(localizationLinks[0].href, '/admin/adventures/1/localize');
 });

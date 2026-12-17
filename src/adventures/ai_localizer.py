@@ -190,6 +190,10 @@ class LocalizationDraftRequest(AuthoringModel):
         return self
 
 
+class LocalizationSaveRequest(LocalizationDraftRequest):
+    draft: FullAdventureDraft
+
+
 class LocalizationDraftRefinementRequest(AuthoringModel):
     source_content_id: UUID
     project: LocalizationProject
@@ -345,6 +349,39 @@ class LocalizationPreparationService:
             message,
             status_code=status_code,
         )
+
+    @classmethod
+    def load_source_snapshot(
+        cls,
+        source_id: int,
+    ) -> LocalizationSourceSnapshot:
+        """Load the trusted published source displayed by the localizer page."""
+        from src.data_manager import DataManager
+
+        try:
+            source = DataManager.get_localization_source(source_id)
+            if source is None:
+                cls._error(
+                    "source_not_found",
+                    "The source adventure was not found.",
+                    404,
+                )
+            if source.status != "published":
+                cls._error(
+                    "source_not_published",
+                    "Only a published adventure can be localized.",
+                    409,
+                )
+            rows = DataManager.get_localization_source_scenes(source_id)
+            return cls._build_snapshot(source, rows)
+        except LocalizationPreparationError:
+            raise
+        except SQLAlchemyError as exc:
+            raise LocalizationPreparationError(
+                "storage_failure",
+                "The localization source could not be loaded. Try again.",
+                status_code=500,
+            ) from exc
 
     @classmethod
     def prepare(

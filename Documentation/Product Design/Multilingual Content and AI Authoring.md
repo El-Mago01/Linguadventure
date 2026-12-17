@@ -293,7 +293,18 @@ and safety constraints. It may adapt names, nationalities, places, idioms,
 currency, cultural behaviour, vocabulary, grammar, and assets. Translation is
 an explicit alternative mode.
 
-AI output is untrusted. It is saved as `draft`, retains source/model/prompt
-provenance, and requires validation and human review before publication. Test
-suites mock the model boundary and never make live OpenAI or Langfuse calls.
+MC-7 implements this converter as the AI adventure localizer. A published row
+opens a dedicated five-step administrator page: trusted source review,
+localization brief, plan review, explicit persona decisions, and full-draft
+review. Plan, scoped-draft, and structural proposals remain browser-local until
+the administrator applies them. Final save rechecks the exact source and all
+target conflicts, then atomically creates a draft adventure in the source
+family together with mapped persona variants, any additional persona families,
+and ordered scenes. New image fields are empty and reused personas are never
+modified.
+
+AI output is untrusted. It is saved as `draft`, retains source lineage, and
+requires validation and human review before publication. Prompt and model
+provenance persistence remains future quality work. Test suites mock the model
+boundary and never make live OpenAI or Langfuse calls.
 

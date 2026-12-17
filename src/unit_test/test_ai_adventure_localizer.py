@@ -11,6 +11,7 @@ from werkzeug.security import generate_password_hash
 
 from src.adventures import ai_localizer
 from src.adventures.ai_localizer import LocalizationBrief
+from src.data_manager import DataManager as dm
 from src.models import Adventure, Persona, Scene, Student, db, login_manager
 
 
@@ -22,7 +23,7 @@ SOURCE_PERSONA_TWO = "10000000-0000-4000-8000-000000000002"
 def localization_database():
     from src.admin import routes as admin_routes
 
-    app = Flask(__name__)
+    app = Flask(__name__, template_folder="../../templates")
     app.config.update(
         SECRET_KEY="test-secret",
         SQLALCHEMY_DATABASE_URI="sqlite://",
@@ -844,6 +845,433 @@ def test_localization_draft_refinement_request_rejects_reused_persona(
         ai_localizer.LocalizationDraftRefinementRequest.model_validate(payload)
 
 
+def test_localization_save_request_requires_approved_complete_draft(
+    localization_database,
+):
+    _app, ids = localization_database
+    payload = {
+        **localization_draft_request_payload(ids),
+        "draft": localization_full_draft_payload(),
+    }
+
+    request_model = ai_localizer.LocalizationSaveRequest.model_validate(payload)
+
+    assert request_model.source_content_id == UUID(ids["source_content_id"])
+    assert request_model.project.plan is not None
+    assert len(request_model.project.persona_resolutions) == 2
+    assert len(request_model.draft.scenes) == 2
+
+    payload["project"]["persona_resolutions"] = []
+    with pytest.raises(ValidationError, match="exactly one decision"):
+        ai_localizer.LocalizationSaveRequest.model_validate(payload)
+
+
+def test_localization_save_preserves_adventure_and_persona_lineage_atomically(
+    localization_database,
+):
+    _app, ids = localization_database
+    save_request = ai_localizer.LocalizationSaveRequest.model_validate({
+        **localization_draft_request_payload(ids),
+        "draft": localization_full_draft_payload(),
+    })
+    source = db.session.get(Adventure, ids["source"])
+    source_driver = db.session.execute(
+        db.select(Persona).where(
+            Persona.content_id == UUID(SOURCE_PERSONA_TWO)
+        )
+    ).scalar_one()
+    reused_before = db.session.get(Persona, ids["reusable"]).serialize()
+
+    adventure, created, reused, message, error_kind = (
+        dm.save_localized_adventure_draft(
+            ids["source"],
+            save_request,
+            "localizer-admin@example.com",
+        )
+    )
+
+    assert error_kind is None
+    assert message == "Localized adventure draft saved successfully"
+    assert adventure is not None
+    assert adventure.family_id == source.family_id
+    assert adventure.source_content_id == source.content_id
+    assert adventure.target_locale == "it-IT"
+    assert adventure.authoring_locale == "en-GB"
+    assert adventure.version == 1
+    assert adventure.status == "draft"
+    assert adventure.image_url == ""
+    assert adventure.poster_visual_direction == ""
+    assert reused == {"pasticceria-owner": ids["reusable"]}
+    assert db.session.get(Persona, ids["reusable"]).serialize() == reused_before
+
+    courier = db.session.get(Persona, created["courier"])
+    assert courier.family_id == source_driver.family_id
+    assert courier.source_content_id == source_driver.content_id
+    assert courier.target_locale == "it-IT"
+    assert courier.version == 1
+    assert courier.status == "draft"
+    assert courier.image_url == ""
+
+    scenes = db.session.execute(
+        db.select(Scene)
+        .where(Scene.adventure_id == adventure.adventure_id)
+        .order_by(Scene.scene_order_nr)
+    ).scalars().all()
+    assert [scene.scene_key for scene in scenes] == [
+        "ask-at-pasticceria",
+        "find-courier",
+    ]
+    assert [scene.persona_id for scene in scenes] == [
+        ids["reusable"],
+        courier.persona_id,
+    ]
+
+
+def test_localization_save_rechecks_target_variant_without_partial_writes(
+    localization_database,
+):
+    _app, ids = localization_database
+    save_request = ai_localizer.LocalizationSaveRequest.model_validate({
+        **localization_draft_request_payload(ids),
+        "draft": localization_full_draft_payload(),
+    })
+    existing = Adventure(
+        family_id=ids["source_family_id"],
+        slug="existing-italian-edition",
+        target_locale="it-IT",
+        authoring_locale="en-GB",
+        status="review",
+        title="Existing Italian Edition",
+        complexity="moderate",
+        minutes=20,
+    )
+    db.session.add(existing)
+    db.session.commit()
+    before = (
+        db.session.query(Adventure).count(),
+        db.session.query(Persona).count(),
+        db.session.query(Scene).count(),
+    )
+
+    adventure, created, reused, message, error_kind = (
+        dm.save_localized_adventure_draft(
+            ids["source"],
+            save_request,
+            "localizer-admin@example.com",
+        )
+    )
+
+    assert adventure is None
+    assert created == {}
+    assert reused == {}
+    assert error_kind == "target_variant_exists"
+    assert message == "This adventure already has an Italian edition."
+    assert before == (
+        db.session.query(Adventure).count(),
+        db.session.query(Persona).count(),
+        db.session.query(Scene).count(),
+    )
+
+
+def test_localization_save_requires_existing_persona_family_variant_reuse(
+    localization_database,
+):
+    _app, ids = localization_database
+    source_driver = db.session.execute(
+        db.select(Persona).where(
+            Persona.content_id == UUID(SOURCE_PERSONA_TWO)
+        )
+    ).scalar_one()
+    existing_variant = Persona(
+        family_id=source_driver.family_id,
+        source_content_id=source_driver.content_id,
+        slug="corriere-esistente",
+        target_locale="it-IT",
+        status="published",
+        first_name="Elena",
+        last_name="Ferri",
+        nationality="Italian",
+        description="An existing localized courier.",
+        gender="female",
+        age=34,
+        role="Courier",
+        portrait_description="A navy cycling jacket.",
+        image_url="/static/images/personas/existing-courier.jpg",
+    )
+    db.session.add(existing_variant)
+    db.session.commit()
+    save_request = ai_localizer.LocalizationSaveRequest.model_validate({
+        **localization_draft_request_payload(ids),
+        "draft": localization_full_draft_payload(),
+    })
+    before = (
+        db.session.query(Adventure).count(),
+        db.session.query(Persona).count(),
+        db.session.query(Scene).count(),
+    )
+
+    adventure, created, reused, message, error_kind = (
+        dm.save_localized_adventure_draft(
+            ids["source"],
+            save_request,
+            "localizer-admin@example.com",
+        )
+    )
+
+    assert adventure is None
+    assert created == {}
+    assert reused == {}
+    assert error_kind == "persona_reuse_conflict"
+    assert message == (
+        "A mapped persona already has an Italian variant. Reuse that persona "
+        "instead of creating another."
+    )
+    assert before == (
+        db.session.query(Adventure).count(),
+        db.session.query(Persona).count(),
+        db.session.query(Scene).count(),
+    )
+
+
+def test_localization_save_reuses_matching_persona_family_variant_unchanged(
+    localization_database,
+):
+    _app, ids = localization_database
+    source_driver = db.session.execute(
+        db.select(Persona).where(
+            Persona.content_id == UUID(SOURCE_PERSONA_TWO)
+        )
+    ).scalar_one()
+    existing_variant = Persona(
+        family_id=source_driver.family_id,
+        source_content_id=source_driver.content_id,
+        slug="corriere-esistente",
+        target_locale="it-IT",
+        status="published",
+        first_name="Elena",
+        last_name="Ferri",
+        nationality="Italian",
+        description="An existing localized courier.",
+        gender="female",
+        age=34,
+        role="Courier",
+        portrait_description="A navy cycling jacket.",
+        image_url="/static/images/personas/existing-courier.jpg",
+    )
+    db.session.add(existing_variant)
+    db.session.commit()
+    payload = localization_save_request_payload(ids)
+    payload["project"]["persona_resolutions"][1] = {
+        "proposal_key": "courier",
+        "mode": "reuse",
+        "persona_id": existing_variant.persona_id,
+    }
+    payload["draft"]["new_personas"] = []
+    save_request = ai_localizer.LocalizationSaveRequest.model_validate(payload)
+    before = existing_variant.serialize()
+
+    adventure, created, reused, _message, error_kind = (
+        dm.save_localized_adventure_draft(
+            ids["source"],
+            save_request,
+            "localizer-admin@example.com",
+        )
+    )
+
+    assert error_kind is None
+    assert adventure is not None
+    assert created == {}
+    assert reused == {
+        "pasticceria-owner": ids["reusable"],
+        "courier": existing_variant.persona_id,
+    }
+    assert db.session.get(Persona, existing_variant.persona_id).serialize() == before
+
+
+def test_localization_save_reports_retired_only_family_variant_actionably(
+    localization_database,
+):
+    _app, ids = localization_database
+    source_driver = db.session.execute(
+        db.select(Persona).where(
+            Persona.content_id == UUID(SOURCE_PERSONA_TWO)
+        )
+    ).scalar_one()
+    retired_variant = Persona(
+        family_id=source_driver.family_id,
+        source_content_id=source_driver.content_id,
+        slug="corriere-ritirato",
+        target_locale="it-IT",
+        status="retired",
+        first_name="Elena",
+        last_name="Ferri",
+        nationality="Italian",
+        description="A retired localized courier.",
+        gender="female",
+        age=34,
+        role="Courier",
+        portrait_description="A navy cycling jacket.",
+        image_url="",
+    )
+    db.session.add(retired_variant)
+    db.session.commit()
+    save_request = ai_localizer.LocalizationSaveRequest.model_validate({
+        **localization_draft_request_payload(ids),
+        "draft": localization_full_draft_payload(),
+    })
+
+    adventure, _created, _reused, message, error_kind = (
+        dm.save_localized_adventure_draft(
+            ids["source"],
+            save_request,
+            "localizer-admin@example.com",
+        )
+    )
+
+    assert adventure is None
+    assert error_kind == "persona_reuse_conflict"
+    assert message == (
+        "A mapped persona has only retired Italian variants. Restore one "
+        "before continuing."
+    )
+
+
+def test_localization_save_rolls_back_every_record_after_scene_failure(
+    localization_database,
+    monkeypatch,
+):
+    from src.adventures.data_manager import AdventureDataManager
+
+    _app, ids = localization_database
+    save_request = ai_localizer.LocalizationSaveRequest.model_validate({
+        **localization_draft_request_payload(ids),
+        "draft": localization_full_draft_payload(),
+    })
+    before = (
+        db.session.query(Adventure).count(),
+        db.session.query(Persona).count(),
+        db.session.query(Scene).count(),
+    )
+
+    def fail_scene_write(*_args, **_kwargs):
+        raise RuntimeError("simulated scene storage failure")
+
+    monkeypatch.setattr(
+        AdventureDataManager,
+        "_apply_scene_data",
+        fail_scene_write,
+    )
+
+    adventure, created, reused, _message, error_kind = (
+        dm.save_localized_adventure_draft(
+            ids["source"],
+            save_request,
+            "localizer-admin@example.com",
+        )
+    )
+
+    assert adventure is None
+    assert created == {}
+    assert reused == {}
+    assert error_kind == "storage"
+    assert before == (
+        db.session.query(Adventure).count(),
+        db.session.query(Persona).count(),
+        db.session.query(Scene).count(),
+    )
+
+
+def test_localization_save_gives_additional_persona_a_new_family(
+    localization_database,
+):
+    _app, ids = localization_database
+    payload = localization_save_request_payload(ids)
+    plan = payload["project"]["plan"]
+    plan["persona_mappings"].append({
+        "target_persona_key": "market-vendor",
+        "source_persona_content_id": None,
+        "adaptation_rationale": "Add a culturally useful market encounter.",
+    })
+    plan["proposed_outline"]["personas"].append({
+        "proposal_key": "market-vendor",
+        "name_or_role": "Market vendor",
+        "narrative_role": "Confirms the corrected address.",
+        "description": "A helpful produce seller.",
+        "reuse_candidate_ids": [],
+    })
+    plan["scene_mappings"].append({
+        "target_scene_key": "confirm-at-market",
+        "source_scene_keys": ["find-driver"],
+        "adaptation_rationale": "Add a culturally useful confirmation step.",
+    })
+    plan["proposed_outline"]["scenes"].append({
+        "scene_key": "confirm-at-market",
+        "title": "Confirm at the market",
+        "story_purpose": "Confirm the corrected destination.",
+        "learning_purpose": "Confirm an address politely.",
+        "goal": "Verify the final house number.",
+        "persona_keys": ["market-vendor"],
+        "transition": "The route is confirmed.",
+    })
+    payload["project"]["persona_resolutions"].append({
+        "proposal_key": "market-vendor",
+        "mode": "create",
+    })
+    payload["draft"]["new_personas"].append({
+        "proposal_key": "market-vendor",
+        "first_name": "Paola",
+        "last_name": "Greco",
+        "nationality": "Italian",
+        "description": "A helpful produce seller.",
+        "gender": "female",
+        "age": 39,
+        "role": "Market vendor",
+        "portrait_description": "A market seller in a blue apron.",
+    })
+    payload["draft"]["scenes"].append({
+        "scene_key": "confirm-at-market",
+        "persona_key": "market-vendor",
+        "title": "Conferma al mercato",
+        "situation": "Il venditore conosce la strada.",
+        "goal": "Conferma il numero civico.",
+        "steps": "Ask for and repeat the corrected address.",
+        "location": "Mercato",
+        "intro": "Il venditore saluta dal banco.",
+        "learning_focus": "Polite confirmation",
+        "vocabulary": "indirizzo; numero",
+        "grammar": "Domande di conferma",
+        "must": "Confirm the house number.",
+        "must_not": "Do not add another destination.",
+        "exit": "The learner confirms the address.",
+        "ending": "Il percorso è confermato.",
+    })
+    save_request = ai_localizer.LocalizationSaveRequest.model_validate(payload)
+    source_families = set(
+        db.session.execute(
+            db.select(Persona.family_id).where(
+                Persona.content_id.in_([
+                    UUID(SOURCE_PERSONA_ONE),
+                    UUID(SOURCE_PERSONA_TWO),
+                ])
+            )
+        ).scalars()
+    )
+
+    adventure, created, _reused, _message, error_kind = (
+        dm.save_localized_adventure_draft(
+            ids["source"],
+            save_request,
+            "localizer-admin@example.com",
+        )
+    )
+
+    assert error_kind is None
+    assert adventure is not None
+    vendor = db.session.get(Persona, created["market-vendor"])
+    assert vendor.source_content_id is None
+    assert vendor.family_id not in source_families
+
+
 def test_localization_outline_service_uses_only_trusted_context_and_validated_brief(
     localization_database,
 ):
@@ -1658,6 +2086,163 @@ def localization_draft_request_payload(ids, *, reused_persona_id=None):
         ids,
         reused_persona_id=reused_persona_id,
     ).model_dump(mode="json")
+
+
+def localization_save_request_payload(ids, *, reused_persona_id=None):
+    return {
+        **localization_draft_request_payload(
+            ids,
+            reused_persona_id=reused_persona_id,
+        ),
+        "draft": localization_full_draft_payload(),
+    }
+
+
+def test_localization_save_api_persists_draft_and_returns_editor_redirect(
+    localization_database,
+    caplog,
+):
+    app, ids = localization_database
+    caplog.set_level("INFO", logger="security.audit")
+
+    with app.test_client() as client:
+        log_in(client, ids["admin"])
+        response = client.post(
+            f"/api/adventures/{ids['source']}/localization/save",
+            json=localization_save_request_payload(ids),
+        )
+
+    assert response.status_code == 201
+    body = response.get_json()
+    saved = db.session.get(Adventure, body["adventure_id"])
+    assert saved is not None
+    assert saved.family_id == ids["source_family_id"]
+    assert saved.source_content_id == UUID(ids["source_content_id"])
+    assert saved.target_locale == "it-IT"
+    assert body["created_personas"].keys() == {"courier"}
+    assert body["reused_personas"] == {
+        "pasticceria-owner": ids["reusable"]
+    }
+    assert body["redirect_url"] == (
+        f"/admin/adventures/{saved.adventure_id}/edit"
+    )
+    assert f'"target": "adventure:{saved.adventure_id}"' in caplog.text
+    assert '"success": true' in caplog.text
+
+
+def test_localization_save_api_is_admin_only(localization_database):
+    app, ids = localization_database
+    payload = localization_save_request_payload(ids)
+
+    with app.test_client() as client:
+        anonymous = client.post(
+            f"/api/adventures/{ids['source']}/localization/save",
+            json=payload,
+        )
+    g.pop("_login_user", None)
+    with app.test_client() as client:
+        log_in(client, ids["learner"])
+        learner = client.post(
+            f"/api/adventures/{ids['source']}/localization/save",
+            json=payload,
+        )
+
+    assert anonymous.status_code == 401
+    assert learner.status_code == 403
+
+
+def test_localization_save_api_returns_existing_target_link_without_writes(
+    localization_database,
+):
+    app, ids = localization_database
+    existing = Adventure(
+        family_id=ids["source_family_id"],
+        slug="existing-italian-edition",
+        target_locale="it-IT",
+        authoring_locale="en-GB",
+        status="retired",
+        title="Existing Italian Edition",
+        complexity="moderate",
+        minutes=20,
+    )
+    db.session.add(existing)
+    db.session.commit()
+    before = (
+        db.session.query(Adventure).count(),
+        db.session.query(Persona).count(),
+        db.session.query(Scene).count(),
+    )
+
+    with app.test_client() as client:
+        log_in(client, ids["admin"])
+        response = client.post(
+            f"/api/adventures/{ids['source']}/localization/save",
+            json=localization_save_request_payload(ids),
+        )
+
+    assert response.status_code == 409
+    assert response.get_json() == {
+        "code": "target_variant_exists",
+        "message": (
+            "This adventure already has an Italian edition. "
+            "Modify or remove that edition instead."
+        ),
+        "existing_adventure_id": existing.adventure_id,
+        "redirect_url": f"/admin/adventures/{existing.adventure_id}/edit",
+    }
+    assert before == (
+        db.session.query(Adventure).count(),
+        db.session.query(Persona).count(),
+        db.session.query(Scene).count(),
+    )
+
+
+def test_localization_page_renders_trusted_published_source(
+    localization_database,
+):
+    app, ids = localization_database
+
+    with app.test_client() as client:
+        log_in(client, ids["admin"])
+        response = client.get(
+            f"/admin/adventures/{ids['source']}/localize"
+        )
+
+    assert response.status_code == 200
+    page = response.get_data(as_text=True)
+    assert "Localize an adventure with AI" in page
+    assert "The Missing Cake Order" in page
+    assert "Ask at the bakery" in page
+    assert "Sofia Silva" in page
+    assert ids["source_content_id"] in page
+    assert "source-poster.jpg" not in page
+
+
+def test_localization_page_rejects_non_admin_and_unpublished_sources(
+    localization_database,
+):
+    app, ids = localization_database
+
+    with app.test_client() as client:
+        log_in(client, ids["learner"])
+        learner = client.get(
+            f"/admin/adventures/{ids['source']}/localize"
+        )
+    g.pop("_login_user", None)
+    source = db.session.get(Adventure, ids["source"])
+    source.status = "draft"
+    db.session.commit()
+    with app.test_client() as client:
+        log_in(client, ids["admin"])
+        unpublished = client.get(
+            f"/admin/adventures/{ids['source']}/localize"
+        )
+
+    assert learner.status_code == 403
+    assert unpublished.status_code == 409
+    assert "Only a published adventure can be localized" in (
+        unpublished.get_data(as_text=True)
+    )
 
 
 def test_localization_draft_api_is_admin_only(localization_database):

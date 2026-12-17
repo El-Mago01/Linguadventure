@@ -242,6 +242,40 @@ appropriate language. Evaluators infer proficiency solely from the observed
 conversation, without receiving either that profile value or the adventure's
 complexity label.
 
+### MC-7: AI adventure localizer
+
+MC-7 is complete as five independently validated increments:
+
+1. **MC-7A — trusted source preparation.** Published sources are rebuilt from
+   database-backed adventure, scene, and persona records. Exact content
+   identity, different target locale, source completeness, and target-family
+   conflicts are enforced before any model call.
+2. **MC-7B — localization planning.** Administrators generate and refine a
+   complete cultural-localization plan containing preserved elements,
+   adaptations, persona mappings, scene mappings, assumptions, and a proposed
+   outline. Plan proposals remain read-only until applied in the browser.
+3. **MC-7C — localized full draft.** Explicit reuse-or-create decisions are
+   required for every proposed persona before generating the complete target
+   adventure, new personas, and ordered scenes.
+4. **MC-7D — controlled draft refinement.** Adventure, scene, and newly
+   generated persona sections can be refined individually. The server merges
+   only the selected section, validates the complete proposed draft, computes
+   diffs, and performs one corrective retry for persona-name collisions.
+5. **MC-7E — administrator workflow and persistence.** Published adventures
+   expose a dedicated localization page with source-specific browser-local
+   state, plan and draft proposal review, structural reset behavior, persona
+   decisions, and final save. Saving atomically creates a related draft
+   adventure, mapped persona variants, additional persona families, and
+   ordered scenes while preserving source lineage and leaving reused content
+   unchanged.
+
+Localization remains cultural adaptation rather than literal translation.
+Source images are never copied: reused target personas retain their existing
+portraits, while new personas and localized adventures begin with empty image
+fields for later work in the ordinary editors. Native-speaker review,
+readiness gates, prompt/model provenance persistence, and publishing remain
+future quality work.
+
 ### Reset and legacy-data decision
 
 The MC-2 checkpoint enabled the completed MC-3 development-database reset. For

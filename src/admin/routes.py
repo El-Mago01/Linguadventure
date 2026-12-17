@@ -55,6 +55,7 @@ from src.adventures.ai_localizer import (
     LocalizationPlanRefinementService,
     LocalizationPreparationError,
     LocalizationPreparationService,
+    LocalizationSaveRequest,
     localization_persona_reuse_suggestions,
 )
 from src.security_audit import record_admin_action
@@ -220,6 +221,24 @@ def create_adventure_with_ai():
     return render_template(
         "admin/adventure_creator.html",
         student=current_user,
+    )
+
+
+@admin.route(
+    "/admin/adventures/<int:source_id>/localize",
+    methods=["GET"],
+)
+@admin_required(user_getter=lambda: current_user)
+def localize_adventure_with_ai(source_id: int):
+    try:
+        source = LocalizationPreparationService.load_source_snapshot(source_id)
+    except LocalizationPreparationError as exc:
+        abort(exc.status_code, description=str(exc))
+    return render_template(
+        "admin/adventure_localizer.html",
+        student=current_user,
+        source_id=source_id,
+        source=source.model_dump(mode="json"),
     )
 
 
@@ -835,6 +854,170 @@ def refine_localization_draft(source_id: int):
         success=True,
     )
     return jsonify(proposal.model_dump(mode="json")), 200
+
+
+@admin.route(
+    "/api/adventures/<int:source_id>/localization/save",
+    methods=["POST"],
+)
+@admin_required(api=True, user_getter=lambda: current_user)
+def save_localized_adventure(source_id: int):
+    action = "adventure_localization.save"
+    try:
+        save_request = LocalizationSaveRequest.model_validate(
+            request.get_json(silent=True)
+        )
+    except ValidationError as exc:
+        return _localization_validation_failure(
+            exc,
+            action=action,
+            source_id=source_id,
+        )
+
+    try:
+        context = LocalizationPreparationService.prepare(
+            source_id=source_id,
+            expected_content_id=save_request.source_content_id,
+            brief=save_request.project.brief,
+        )
+    except LocalizationPreparationError as exc:
+        return _localization_preparation_failure(
+            exc,
+            action=action,
+            source_id=source_id,
+        )
+
+    try:
+        personas = dm.list_personas_for_locale(
+            save_request.project.brief.target_locale
+        )
+        prepared = LocalizationFullDraftService.prepare_project(
+            save_request.project,
+            context,
+            personas,
+        )
+        FullDraftService.validate_draft(
+            prepared.project,
+            save_request.draft,
+            prepared.persona_catalog,
+        )
+    except LocalizationPlanError:
+        _record_localization_action(
+            action=action,
+            source_id=source_id,
+            success=False,
+        )
+        return jsonify({
+            "code": "invalid_request",
+            "message": "Please correct the localization request.",
+            "errors": [{
+                "path": "project.plan",
+                "message": (
+                    "The current localization plan is inconsistent with "
+                    "the source."
+                ),
+                "type": "value_error",
+            }],
+        }), 400
+    except AuthoringConflictError:
+        _record_localization_action(
+            action=action,
+            source_id=source_id,
+            success=False,
+        )
+        return jsonify({
+            "code": "persona_reuse_conflict",
+            "message": (
+                "A selected persona is no longer available. Review the "
+                "persona choices and try again."
+            ),
+        }), 409
+    except AuthoringGenerationError:
+        _record_localization_action(
+            action=action,
+            source_id=source_id,
+            success=False,
+        )
+        return jsonify({
+            "code": "invalid_request",
+            "message": "Please correct the localization request.",
+            "errors": [{
+                "path": "draft",
+                "message": (
+                    "The current localized draft is inconsistent with the "
+                    "approved plan."
+                ),
+                "type": "value_error",
+            }],
+        }), 400
+
+    adventure, created, reused, message, error_kind = (
+        dm.save_localized_adventure_draft(
+            source_id,
+            save_request,
+            current_user.email,
+        )
+    )
+    if adventure is None:
+        _record_localization_action(
+            action=action,
+            source_id=source_id,
+            success=False,
+        )
+        if error_kind == "target_variant_exists":
+            source = dm.get_localization_source(source_id)
+            existing = (
+                dm.find_adventure_family_locale_variant(
+                    source.family_id,
+                    save_request.project.brief.target_locale,
+                )
+                if source is not None
+                else None
+            )
+            payload = {
+                "code": "target_variant_exists",
+                "message": f"{message} Modify or remove that edition instead.",
+            }
+            if existing is not None:
+                payload.update({
+                    "existing_adventure_id": existing.adventure_id,
+                    "redirect_url": (
+                        f"/admin/adventures/{existing.adventure_id}/edit"
+                    ),
+                })
+            return jsonify(payload), 409
+        if error_kind in {"conflict", "persona_reuse_conflict"}:
+            return jsonify({
+                "code": "persona_reuse_conflict",
+                "message": message,
+            }), 409
+        if error_kind in {
+            "source_content_mismatch",
+            "source_not_published",
+        }:
+            return jsonify({
+                "code": error_kind,
+                "message": message,
+            }), 409
+        status_code = 404 if error_kind == "not_found" else 500
+        return jsonify({
+            "code": error_kind or "storage_failure",
+            "message": message,
+        }), status_code
+
+    record_admin_action(
+        actor_id=current_user.student_id,
+        action=action,
+        target=f"adventure:{adventure.adventure_id}",
+        success=True,
+    )
+    return jsonify({
+        "adventure_id": adventure.adventure_id,
+        "created_personas": created,
+        "reused_personas": reused,
+        "redirect_url": f"/admin/adventures/{adventure.adventure_id}/edit",
+        "message": message,
+    }), 201
 
 
 @admin.route(

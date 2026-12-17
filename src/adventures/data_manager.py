@@ -16,7 +16,11 @@ from sqlalchemy.exc import IntegrityError, OperationalError, SQLAlchemyError
 from src.site_landing.data_manager import StudentDataManager
 from sqlalchemy import and_
 from src.adventures.helper_functions import delete_saved_image, save_as_image
-from src.adventures.locale_registry import content_slug, normalize_content_locale
+from src.adventures.locale_registry import (
+    content_slug,
+    legacy_language_for_locale,
+    normalize_content_locale,
+)
 from src.support_functions import calculate_progress_percent
 
 from src.models import (
@@ -665,6 +669,279 @@ class AdventureDataManager:
             created_personas,
             reused_personas,
             "Adventure draft saved successfully",
+            None,
+        )
+
+    @staticmethod
+    def save_localized_adventure_draft(
+        source_id: int,
+        save_request,
+        creator: str,
+    ) -> tuple[Adventure | None, dict[str, int], dict[str, int], str, str | None]:
+        """Persist one localized edition and its new personas atomically."""
+        project = save_request.project
+        draft = save_request.draft
+        resolution_by_key = {
+            resolution.proposal_key: resolution
+            for resolution in project.persona_resolutions
+        }
+        mapping_by_key = {
+            mapping.target_persona_key: mapping
+            for mapping in project.plan.persona_mappings
+        }
+        reused_personas: dict[str, int] = {}
+        created_personas: dict[str, int] = {}
+
+        try:
+            source = db.session.get(Adventure, source_id)
+            if source is None:
+                return None, {}, {}, "The source adventure was not found.", "not_found"
+            if source.content_id != save_request.source_content_id:
+                db.session.rollback()
+                return (
+                    None,
+                    {},
+                    {},
+                    "The source adventure has changed. Reload it and try again.",
+                    "source_content_mismatch",
+                )
+            if source.status != "published":
+                db.session.rollback()
+                return (
+                    None,
+                    {},
+                    {},
+                    "Only a published adventure can be localized.",
+                    "source_not_published",
+                )
+            existing_target = db.session.execute(
+                db.select(Adventure)
+                .where(
+                    Adventure.family_id == source.family_id,
+                    Adventure.target_locale == project.brief.target_locale,
+                )
+                .order_by(
+                    Adventure.version.desc(),
+                    Adventure.adventure_id.desc(),
+                )
+            ).scalars().first()
+            if existing_target is not None:
+                language = legacy_language_for_locale(
+                    project.brief.target_locale
+                )
+                db.session.rollback()
+                return (
+                    None,
+                    {},
+                    {},
+                    f"This adventure already has an {language} edition."
+                    if language[:1].casefold() in {"a", "e", "i", "o", "u"}
+                    else f"This adventure already has a {language} edition.",
+                    "target_variant_exists",
+                )
+
+            source_persona_ids = {
+                mapping.source_persona_content_id
+                for mapping in mapping_by_key.values()
+                if mapping.source_persona_content_id is not None
+            }
+            source_personas = {
+                persona.content_id: persona
+                for persona in db.session.execute(
+                    db.select(Persona).where(
+                        Persona.content_id.in_(source_persona_ids)
+                    )
+                ).scalars()
+            }
+
+            mapped_source_families = {
+                persona.family_id for persona in source_personas.values()
+            }
+            target_variants_by_family: dict[object, list[Persona]] = {}
+            if mapped_source_families:
+                for persona in db.session.execute(
+                    db.select(Persona).where(
+                        Persona.family_id.in_(mapped_source_families),
+                        Persona.target_locale == project.brief.target_locale,
+                    )
+                ).scalars():
+                    target_variants_by_family.setdefault(
+                        persona.family_id,
+                        [],
+                    ).append(persona)
+
+            for proposal_key, mapping in mapping_by_key.items():
+                if mapping.source_persona_content_id is None:
+                    continue
+                source_persona = source_personas[
+                    mapping.source_persona_content_id
+                ]
+                family_variants = target_variants_by_family.get(
+                    source_persona.family_id,
+                    [],
+                )
+                if not family_variants:
+                    continue
+                resolution = resolution_by_key[proposal_key]
+                allowed_ids = {
+                    persona.persona_id
+                    for persona in family_variants
+                    if persona.status != "retired"
+                }
+                if not allowed_ids:
+                    language = legacy_language_for_locale(
+                        project.brief.target_locale
+                    )
+                    db.session.rollback()
+                    return (
+                        None,
+                        {},
+                        {},
+                        f"A mapped persona has only retired {language} "
+                        "variants. Restore one before continuing.",
+                        "persona_reuse_conflict",
+                    )
+                if (
+                    resolution.mode != "reuse"
+                    or resolution.persona_id not in allowed_ids
+                ):
+                    language = legacy_language_for_locale(
+                        project.brief.target_locale
+                    )
+                    db.session.rollback()
+                    return (
+                        None,
+                        {},
+                        {},
+                        f"A mapped persona already has an {language} variant. "
+                        "Reuse that persona instead of creating another."
+                        if language[:1].casefold()
+                        in {"a", "e", "i", "o", "u"}
+                        else (
+                            f"A mapped persona already has a {language} "
+                            "variant. Reuse that persona instead of creating "
+                            "another."
+                        ),
+                        "persona_reuse_conflict",
+                    )
+
+            for proposal_key, resolution in resolution_by_key.items():
+                if resolution.mode != "reuse":
+                    continue
+                persona = db.session.get(Persona, resolution.persona_id)
+                if (
+                    persona is None
+                    or persona.target_locale != project.brief.target_locale
+                    or persona.status == "retired"
+                ):
+                    db.session.rollback()
+                    return (
+                        None,
+                        {},
+                        {},
+                        "A selected persona is no longer available. Review the persona choices and try again.",
+                        "conflict",
+                    )
+                reused_personas[proposal_key] = persona.persona_id
+
+            for generated in draft.new_personas:
+                mapping = mapping_by_key[generated.proposal_key]
+                persona_kwargs = {}
+                if mapping.source_persona_content_id is not None:
+                    source_persona = source_personas[
+                        mapping.source_persona_content_id
+                    ]
+                    persona_kwargs = {
+                        "family_id": source_persona.family_id,
+                        "source_content_id": source_persona.content_id,
+                    }
+                new_persona = Persona(
+                    **persona_kwargs,
+                    first_name=generated.first_name,
+                    last_name=generated.last_name,
+                    nationality=generated.nationality,
+                    description=generated.description,
+                    gender=generated.gender,
+                    age=generated.age,
+                    role=generated.role,
+                    portrait_description=generated.portrait_description,
+                    target_locale=project.brief.target_locale,
+                    version=1,
+                    status="draft",
+                    slug=_available_variant_slug(
+                        Persona,
+                        project.brief.target_locale,
+                        f"{generated.first_name}-{generated.last_name}",
+                    ),
+                    image_url="",
+                )
+                db.session.add(new_persona)
+                db.session.flush()
+                created_personas[generated.proposal_key] = new_persona.persona_id
+
+            persona_ids = reused_personas | created_personas
+            generated_adventure = draft.adventure
+            new_adventure = Adventure(
+                family_id=source.family_id,
+                source_content_id=source.content_id,
+                title=generated_adventure.title,
+                creator=creator,
+                slug=_available_variant_slug(
+                    Adventure,
+                    project.brief.target_locale,
+                    generated_adventure.title,
+                ),
+                target_locale=project.brief.target_locale,
+                authoring_locale=project.brief.authoring_locale,
+                version=1,
+                status="draft",
+                complexity=generated_adventure.complexity,
+                minutes=generated_adventure.minutes,
+                setting=generated_adventure.setting,
+                description=generated_adventure.description,
+                intro=generated_adventure.intro,
+                objectives=generated_adventure.objectives,
+                story_outline=generated_adventure.story_outline,
+                cliff_hanger=generated_adventure.cliff_hanger,
+                poster_visual_direction="",
+                image_url="",
+            )
+            db.session.add(new_adventure)
+            db.session.flush()
+
+            for scene_order_nr, generated_scene in enumerate(
+                draft.scenes,
+                start=1,
+            ):
+                scene_data = generated_scene.model_dump(mode="json")
+                scene_data["persona_id"] = persona_ids[
+                    generated_scene.persona_key
+                ]
+                new_scene = Scene(adventure_id=new_adventure.adventure_id)
+                AdventureDataManager._apply_scene_data(
+                    new_scene,
+                    scene_data,
+                    scene_order_nr,
+                )
+                db.session.add(new_scene)
+
+            db.session.commit()
+        except (KeyError, TypeError, ValueError, RuntimeError, SQLAlchemyError):
+            db.session.rollback()
+            logging.exception("Could not save localized adventure draft")
+            return (
+                None,
+                {},
+                {},
+                "The localized adventure could not be saved because of a storage error. Try again.",
+                "storage",
+            )
+
+        return (
+            new_adventure,
+            created_personas,
+            reused_personas,
+            "Localized adventure draft saved successfully",
             None,
         )
 

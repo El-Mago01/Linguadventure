@@ -149,6 +149,14 @@ class DataManager:
         )
 
     @staticmethod
+    def save_localized_adventure_draft(source_id, save_request, creator):
+        return AdventureDataManager.save_localized_adventure_draft(
+            source_id,
+            save_request,
+            creator,
+        )
+
+    @staticmethod
     def validate_adventure_payload(
         adventure: dict,
         *,
