@@ -1,35 +1,57 @@
-Most importantly, I found three immediate security issues:
+# LinguAdventure product backlog
 
-- If .admin exists, registration currently makes every new registrant an administrator because the email is not checked in helper_functions.py.
-- Profile routes and /delete_user/<id> lack authentication/ownership protection in routes.py.
-- The Flask session secret is overwritten with the OpenAI API key, while the development debugger is enabled in app.py.
+Last implementation review: **2026-12-18**
 
-These should be corrected even before a small external test.
+LinguAdventure has progressed from a proof of concept to a strong functional
+MVP candidate for local testing and a tightly controlled pilot. The complete
+learner loop, multilingual content lifecycle, AI adventure creator, AI
+localizer, immutable publishing, and learner feedback flows exist. It is not
+yet ready for unrestricted customer deployment: the remaining critical path is
+web security, privacy and AI-safety policy, production persistence, durable
+conversation state, deployment, and release operations.
+
+The three immediate security findings that originally opened this backlog have
+been corrected: public registration cannot grant administrator rights;
+profile, learner, and administrator resources have authentication and ownership
+guards; and Flask session configuration is separate from the OpenAI key with
+debug mode disabled. The product-readiness table below replaces that historical
+snapshot with the current source-backed assessment.
 
 The estimates below represent approximate coding-agent tokens, including implementation, tests, and basic documentation. They exclude legal advice, design work, manual penetration testing, cloud costs, and operational work performed outside the repository.
+
+Status meanings:
+
+- 🟢 **Largely complete** — the repository implements and tests the essential
+  acceptance criteria; release verification may still be required.
+- 🟡 **Substantial partial** — meaningful production-oriented work exists, but
+  one or more major acceptance criteria remain.
+- 🟠 **Early partial** — a useful foundation exists, but most production work
+  remains.
+- 🔴 **Missing/blocking** — no production-capable implementation exists yet.
+- ⏸ **Deferred** — deliberately outside the current critical path.
 
 ## Product-readiness backlog
 
 | Priority | Topic | Impact estimate | Current status | Effort estimate |
 |---:|---|---|---|---:|
-| P0-1 | Authorization and ownership enforcement | Critical — prevents unauthorized profile access, deletion, and admin takeover | 🔴 Critical gaps | 12–18k |
-| P0-2 | Configuration, secrets, and session security | Critical — prevents forged sessions and secret exposure | 🔴 Unsafe configuration | 10–16k |
+| P0-1 | Authorization and ownership enforcement | Critical — prevents unauthorized profile access, deletion, and admin takeover | 🟢 Largely complete | 12–18k |
+| P0-2 | Configuration, secrets, and session security | Critical — prevents forged sessions and secret exposure | 🟡 Core secret fixes complete; production cookie/config hardening remains | 10–16k |
 | P0-3 | CSRF, rate limiting, security headers, and request limits | Critical — prevents forged actions, brute force, and resource exhaustion | 🔴 Missing | 16–24k |
-| P0-4 | Privacy, consent, retention, and minors policy | Critical — required for handling profiles, transcripts, evaluations, and possibly audio | 🔴 Missing | 22–38k |
-| P0-5 | AI safety and educational guardrails | Critical — reduces harmful, inappropriate, misleading, or manipulated AI responses | 🟠 Partial | 20–32k |
-| P0-6 | PostgreSQL, schema migrations, and database constraints | Critical for many users — enables safe concurrent writes and repeatable upgrades | 🟡 SQLite POC | 28–45k |
-| P0-7 | Durable multi-worker conversation state | Critical for scaling — conversations must survive restarts and work across servers | 🟡 In-memory only | 22–36k |
+| P0-4 | Privacy, consent, retention, and minors policy | Critical — required for handling profiles, transcripts, evaluations, and possibly audio | 🟠 Account deletion exists; policy and lifecycle controls missing | 22–38k |
+| P0-5 | AI safety and educational guardrails | Critical — reduces harmful, inappropriate, misleading, or manipulated AI responses | 🟠 Structured validation and human review exist; runtime text safety missing | 20–32k |
+| P0-6 | PostgreSQL, schema migrations, and database constraints | Critical for many users — enables safe concurrent writes and repeatable upgrades | 🟠 SQLite with useful constraints and two explicit migrations | 28–45k |
+| P0-7 | Durable multi-worker conversation state | Critical for scaling — conversations must survive restarts and work across servers | 🔴 Active graph state remains in memory | 22–36k |
 | P0-8 | Production deployment baseline | Critical — secure HTTPS deployment, production WSGI server, health checks, and controlled configuration | 🔴 Missing | 20–32k |
-| P0-9 | Reliable isolated tests and CI pipeline | Critical — prevents broken or unsafe releases | 🟠 Partial | 28–45k |
-| P1-10 | LLM reliability, retries, timeouts, fallbacks, and cost limits | High — prevents hanging conversations, uncontrolled cost, and poor recovery | 🟠 Partial | 20–34k |
-| P1-11 | Observability, monitoring, and incident response | High — makes production problems detectable and diagnosable | 🟠 Partial | 16–26k |
-| P1-12 | Backups and disaster recovery | High — protects learner progress and content | 🔴 Missing | 12–20k |
+| P0-9 | Reliable isolated tests and CI pipeline | Critical — prevents broken or unsafe releases | 🟡 342 isolated Python tests and 9 frontend suites; CI/release gates missing | 28–45k |
+| P1-10 | LLM reliability, retries, timeouts, fallbacks, and cost limits | High — prevents hanging conversations, uncontrolled cost, and poor recovery | 🟠 Image boundary hardened; primary text flows incomplete | 20–34k |
+| P1-11 | Observability, monitoring, and incident response | High — makes production problems detectable and diagnosable | 🟠 Langfuse, logs, and admin audit events exist; monitoring/alerts missing | 16–26k |
+| P1-12 | Backups and disaster recovery | High — protects learner progress and content | 🔴 No automated production backup/restore process | 12–20k |
 | P1-13 | Production image/audio storage | High — local files do not work reliably across multiple servers | 🟡 Local filesystem | 14–24k |
-| P1-14 | Complete account lifecycle | High — verification, password reset, session revocation, and admin MFA | 🟠 Basic login only | 22–36k |
-| P1-15 | Performance, pagination, caching, and query optimization | High at scale — prevents slow pages and excessive database/AI work | 🟠 Not scale-tested | 18–30k |
-| P1-16 | Explicit API schemas and service boundaries | High maintainability — prevents frontend/backend contract drift | 🟠 Partial | 20–34k |
-| P2-17 | Accessibility, mobile UX, and production audio experience | Medium–High — determines whether the learning experience is broadly usable | 🟠 Partial/experimental | 28–50k |
-| P2-18 | Adventure publishing, versioning, and content QA | Medium–High — prevents broken content from affecting active learners | 🟠 Basic CRUD only | 18–30k |
+| P1-14 | Complete account lifecycle | High — verification, password reset, session revocation, and admin MFA | 🟠 Login/profile/deletion exist; verification, reset, revocation, and MFA missing | 22–36k |
+| P1-15 | Performance, pagination, caching, and query optimization | High at scale — prevents slow pages and excessive database/AI work | 🔴 Not scale-tested; no pagination or cache strategy | 18–30k |
+| P1-16 | Explicit API schemas and service boundaries | High maintainability — prevents frontend/backend contract drift | 🟠 Strong AI contracts; ordinary HTTP APIs remain ad hoc | 20–34k |
+| P2-17 | Accessibility, mobile UX, and production audio experience | Medium–High — determines whether the learning experience is broadly usable | 🟠 Responsive/ARIA/browser speech foundation; backend audio and formal testing missing | 28–50k |
+| P2-18 | Adventure publishing, versioning, and content QA | Medium–High — prevents broken content from affecting active learners | 🟡 Immutable versioning and lifecycle complete; formal QA gates missing | 18–30k |
 | P2-19 | Product analytics, support tools, and operational administration | Medium — supports product decisions and user assistance | 🔴 Missing | 16–28k |
 | P2-20 | Billing, subscriptions, and entitlements | Commercial impact — required only for a paid product | 🔴 Missing/optional | 28–45k |
 
@@ -37,23 +59,40 @@ The estimates below represent approximate coding-agent tokens, including impleme
 
 ### P0-1: Authorization
 
-- Fix the registration-time admin escalation.
-- Require login on every learner page and API.
-- Verify that the current user owns the requested profile, adventure progress, session, and evaluation.
-- Remove or secure /delete_user/<id>.
-- Use consistent 401, 403, and 404 responses.
-- Add authorization regression tests for every sensitive endpoint.
+- **Implemented:** public registration always creates a learner; administrator
+  promotion is an explicit audited CLI operation.
+- **Implemented:** reusable browser/API guards protect administrator and active
+  learner routes, with server-side reservation, locale, scene-membership,
+  unlock, ownership, and completed-evaluation checks.
+- **Implemented:** legacy ID-based profile and learner routes are retired;
+  profile deletion uses the authenticated learner identity and requires the
+  current password.
+- **Implemented:** focused authorization, ownership, inactive-account, and
+  administrator audit regression tests.
+- **Remaining release work:** repeat the route inventory as part of the final
+  pre-deployment security review and include it in CI.
 
-### P0-2 and P0-3: Web security
+### P0-2: Configuration, secrets, and session security
 
-- Keep FLASK_SECRET_KEY completely separate from OPENAI_API_KEY.
-- Fail startup when required configuration is missing.
-- Rotate any key that may have been used for more than one purpose.
-- Secure cookies with Secure, HttpOnly, and SameSite.
+- **Implemented:** `FLASK_SECRET_KEY` is required and cannot equal the OpenAI
+  key; debug mode and the reloader are disabled; importing the application no
+  longer creates tables or promotes administrators.
+- **Implemented:** administrator promotion is available only through the
+  explicit `promote-admin` command.
+- **Remaining:** secure-cookie configuration, environment-specific settings,
+  managed production secrets, key-rotation procedure, proxy-aware settings,
+  and production configuration validation.
+
+### P0-3: Request and browser security
+
 - Add CSRF tokens to forms and authenticated JSON mutations.
 - Rate-limit login, registration, AI turns, uploads, and administration.
 - Add CSP, HSTS, clickjacking, and MIME-sniffing protections.
 - Configure maximum JSON, form, and upload sizes.
+
+These controls remain blocking production work. A profile template contains
+optional CSRF plumbing, but the application does not yet enforce a general
+CSRF policy.
 
 Flask explicitly recommends secure cookie settings, security headers, resource limits, and CSRF protection for cookie-authenticated applications. Flask security guidance (https://flask.palletsprojects.com/en/stable/web-security/) OWASP also recommends CSRF tokens and layered rate limits for login and signup flows. OWASP CSRF guidance (https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html), OWASP anti-automation guidance (https://cheatsheetseries.owasp.org/cheatsheets/Bot_Management_and_Anti-Automation_Cheat_Sheet.html)
 
@@ -70,6 +109,11 @@ You store identity data, learner history, conversation text, AI evaluations, and
 - Data-processing agreements and international-transfer review.
 - A decision on whether minors may register; if so, appropriate age and parental controls.
 - A review of which conversation data is sent to OpenAI and Langfuse.
+
+Password-confirmed account deletion now removes the current learner's profile,
+reservations, sessions, and messages. That is an important lifecycle primitive,
+but it is not a substitute for the policy, disclosure, export, retention,
+processor, and minors work above.
 
 EU guidance requires data minimisation, retention limits, security, transparency, and privacy by design. European Commission GDPR principles (https://commission.europa.eu/law/law-topic/data-protection/information-business-and-organisations/principles-gdpr_en)
 
@@ -89,6 +133,12 @@ OpenAI states that API data is not used for training by default, but abuse-monit
 
 The existing Pydantic output validation is a good starting point, but it does not cover content safety or educational validity.
 
+Current additional foundations include administrator preview before AI-authored
+content is stored, draft-only persistence, prompt-level story/safety
+constraints, and provider moderation for generated images. Learner and persona
+text still need runtime moderation, injection resistance, reporting, review,
+and traceable prompt/model policy versions.
+
 ### P0-6 and P0-7: Multi-user persistence
 
 The application currently uses SQLite and LangGraph’s InMemorySaver in session.py. For many concurrent users:
@@ -100,6 +150,12 @@ The application currently uses SQLite and LangGraph’s InMemorySaver in session
 - Ensure two application workers can process different learners without losing or mixing state.
 - Make scene completion idempotent so retries cannot create duplicate progress.
 
+The current schema has useful locale, lifecycle, version, order, and uniqueness
+constraints, plus explicit migrations for session completion timestamps and
+expanded locale constraints. These are valuable foundations, but they are not
+yet a managed PostgreSQL/Alembic migration history. Successful attempts are
+persisted; active LangGraph checkpoints remain process-local.
+
 ### P0-8: Production deployment
 
 - Run behind Gunicorn or another production WSGI server.
@@ -109,25 +165,32 @@ The application currently uses SQLite and LangGraph’s InMemorySaver in session
 - Separate development, test, staging, and production configuration.
 - Use a managed secrets system.
 - Automate deployment and rollback.
-- Disable debug mode, reloader, startup db.create_all(), and automatic admin promotion.
+- Remove the remaining direct-launch `db.create_all()` behavior. Debug mode,
+  the reloader, and automatic administrator promotion are already disabled.
 
 Flask explicitly says its built-in development server and debugger must not be used in production. Flask production deployment guidance (https://flask.palletsprojects.com/en/stable/deploying/)
 
 ### P0-9: Testing and delivery
 
-The current 51 isolated Python tests and five browser test files are a valuable base. Product readiness still requires:
+The current baseline is now **342 isolated Python tests and 9 frontend test
+suites** in the latest local verification. Runtime `langfuse` and development
+`pytest` dependencies are declared in `pyproject.toml`. This materially improves
+the foundation, but does not replace the release controls below:
 
 - A CI pipeline for every change.
 - Isolated PostgreSQL integration tests.
-- Authorization and CSRF tests.
+- CSRF tests and a CI-enforced final authorization route inventory.
 - End-to-end registration, login, adventure, retake, evaluation, and deletion tests.
-- Mocked AI contract tests plus controlled AI evaluation runs.
+- Keep the existing mocked AI contract tests and add controlled AI evaluation runs.
 - Dependency, secret, and static-security scanning.
-- Migration upgrade/rollback tests.
+- Extend the existing focused upgrade tests into a managed migration
+  upgrade/rollback suite.
 - Load tests for concurrent scene conversations.
 - A staging deployment gate.
 
-The current root tests still have database and import side effects, and pyproject.toml does not declare every runtime/test dependency.
+Additional legacy tests under `tests/` remain outside the configured default
+Python test path, and a clean-environment installation plus test run has not yet
+been established as a CI release gate.
 
 ## Multilingual content and AI authoring initiative
 
@@ -143,9 +206,9 @@ renumbered.
 | MC-3 | Locale-aware persistence and clean reset | Recreate the development database with adventure/persona families, localized variants, versions, source relationships, and lifecycle status. No legacy data migration is required. | 🟢 Complete |
 | MC-4 | Locale-aware administration and learner selection | Filter administration by locale, expose only same-locale personas to an adventure, enforce the rule server-side, and route learners to suitable content. | 🟢 Complete |
 | MC-5 | Optional v2 import/export and static reseeding | If operational scale requires it, import locale bundles atomically, map portable references to SQL IDs, export portable bundles, and reseed an environment. This is optional infrastructure rather than a prerequisite for AI authoring. | ⏸ Optional / deferred |
-| MC-6 | AI adventure creator | Generate structured adventure/persona drafts from locale, intrinsic adventure complexity, learning objectives, scenario, duration, and safety constraints. Adapt persona language to the learner separately, and keep proficiency evaluation blind to both learner level and adventure complexity. Validate, preview, and store drafts through the application data managers before publication. | 🟡 MC-6a and MC-6b complete; later increments planned independently of MC-5 |
-| MC-7 | AI converter/localizer | Create related target-locale variants while preserving family lineage, pedagogical intent, narrative roles, and safety rules. Localization is the default; translation is optional. | ⚪ Planned after MC-6 |
-| MC-8 | Quality and publishing gates | Add linguistic, CEFR, continuity, safety, provenance, native-speaker review, versioning, and controlled publishing checks. | ⚪ Planned alongside MC-6/MC-7 |
+| MC-6 | AI adventure creator | Generate structured adventure/persona drafts from locale, intrinsic adventure complexity, learning objectives, scenario, duration, and safety constraints. Adapt persona language to the learner separately, and keep proficiency evaluation blind to both learner level and adventure complexity. Validate, preview, and store drafts through the application data managers before publication. | 🟡 MC-6a–c complete; MC-6d refinement substantial partial |
+| MC-7 | AI converter/localizer | Create related target-locale variants while preserving family lineage, pedagogical intent, narrative roles, and safety rules. Localization is the default; translation is optional. | 🟢 MC-7A–E complete |
+| MC-8 | Quality and publishing gates | Add linguistic, CEFR, continuity, safety, provenance, native-speaker review, versioning, and controlled publishing checks. | 🟡 Immutable versioning and controlled publishing implemented; formal readiness/quality gates remain |
 
 ### MC-1: Multilingual content contract
 
@@ -180,7 +243,7 @@ renumbered.
 - Scoped adventure and persona administration by locale and display lifecycle/version metadata in the catalog and editor.
 - Require an explicit locale for new personas, lock the locale of existing content editions, and expose only non-retired same-locale personas in the adventure editor.
 - Enforce adventure/persona locale agreement, publication state for new reservations, and current-locale access on the server.
-- Limit learner discovery to published content in the current locale. Continue lists include the learner's exact reserved editions in that locale, including retired editions, while learning history remains intact across locale changes.
+- Limit learner discovery to published content in the current locale. When a replacement is published, unstarted reservations move to the current edition; genuinely started learners retain their exact retired edition, sessions, and progress and may continue it. Learning history remains intact across locale changes.
 - Preserve the distinction between content lifecycle status and learner progress status in learner-facing data.
 - Regenerated and validated the MC-2 checkpoint with 2 bundles, 4 adventures, 10 scenes, 8 personas, 3 derived-duration warnings, and 0 errors.
 - Recreated the full development database on 2026-12-11. Immediately after the reset, all account, progress, session, and content tables were empty; the pre-reset database remains in an ignored timestamped backup.
@@ -273,8 +336,65 @@ Localization remains cultural adaptation rather than literal translation.
 Source images are never copied: reused target personas retain their existing
 portraits, while new personas and localized adventures begin with empty image
 fields for later work in the ordinary editors. Native-speaker review,
-readiness gates, prompt/model provenance persistence, and publishing remain
-future quality work.
+readiness gates, and prompt/model provenance persistence remain future quality
+work; ordinary immutable versioning and controlled publishing are implemented.
+
+### MC-8: Quality and publishing gates
+
+MC-8 is now a substantial partial rather than wholly planned:
+
+- **Implemented:** explicit `draft`, `review`, `published`, and `retired`
+  lifecycle states; family and content identities; immutable published
+  adventure and persona editions; draft-version creation on published edits;
+  controlled publish/retire actions; current-locale discovery; and preservation
+  of genuine learner progress on an exact retired edition.
+- **Implemented:** AI creator and localizer output is schema-validated,
+  administrator-reviewed, and saved as draft. Source lineage and locale-family
+  conflicts are checked before localization persistence.
+- **Remaining:** deterministic authoring readiness criteria, prompt and model
+  provenance persistence, automated linguistic/CEFR/continuity/safety
+  evaluation, native-speaker review state and sign-off, quality evidence in the
+  publish action, and a release/audit view that explains why an edition is safe
+  to publish.
+
+Publishing must not be treated as the quality gate merely because lifecycle
+versioning exists. The remaining MC-8 checks should become explicit server-side
+preconditions rather than administrator convention.
+
+## Current MVP readiness snapshot
+
+### Functional product capability
+
+- Learners can register, authenticate, select locale-appropriate published
+  adventures, progress through ordered scenes, converse with personas, retake
+  scenes, receive scene/adventure evaluation, and review their learning journey.
+- Administrators can manage locale-aware personas and immutable adventure
+  editions, generate images, create AI-assisted adventures, culturally localize
+  published adventures, refine proposals, and save validated drafts.
+- This is sufficient for local product discovery and a tightly controlled pilot
+  where operators accept single-process limitations and manually supervise
+  content and users.
+
+### Public deployment decision
+
+The repository is **not ready for unrestricted customer deployment**. The
+blocking path is P0-2/P0-3 security hardening, P0-4 privacy and age decisions,
+P0-5 runtime AI safety, P0-6 PostgreSQL and managed migrations, P0-7 durable
+conversation state, P0-8 production deployment, and P0-9 CI/release gates.
+
+### Documentation consistency notes
+
+- The README still describes Portuguese as the initial target even though the
+  canonical locale registry and administration now support multiple locales,
+  including Filipino (`fil-PH`).
+- The detailed multilingual design document still describes all retired
+  reservations as edition-specific; it should use the current rule that only
+  started progress remains on the exact retired edition while unstarted
+  reservations follow the published replacement.
+- Older guidance claiming `langfuse` and `pytest` are undeclared is obsolete;
+  both are present in `pyproject.toml`.
+- The legacy MC-2 exporter targets the pre-MC-3 schema and remains unsuitable
+  for current-schema recovery.
 
 ### Reset and legacy-data decision
 
@@ -290,15 +410,26 @@ static reseeding remain optional future infrastructure.
 - Reliable scalable product foundation, P0 + P1: approximately 300–490k tokens
 - Complete product backlog including P2: approximately 390–643k tokens
 
-A sensible implementation order is:
+A sensible implementation order from the current baseline is:
 
-1. Fix P0-1 through P0-3 immediately.
-2. Decide privacy, age policy, and AI-safety requirements before expanding data collection.
-3. Move to PostgreSQL and durable conversation storage.
-4. Establish deployment and CI.
-5. Invite a small controlled beta.
-6. Add P1 operational reliability.
-7. Only then invest heavily in audio, analytics, publishing workflows, and billing.
+1. **Security perimeter:** finish P0-2 and P0-3 with production cookie
+   settings, CSRF, layered rate limits, security headers, request limits, and
+   environment-specific configuration.
+2. **Policy and AI-safety gate:** decide privacy, retention, age/minors,
+   processor disclosure, moderation, prompt-injection, reporting, and
+   educational-quality requirements before inviting external learners.
+3. **Production persistence:** move to PostgreSQL with Alembic-managed
+   migrations, concurrency constraints, indexes, and verified upgrade/rollback
+   tests.
+4. **Durable conversations:** replace `InMemorySaver`, verify multi-worker
+   learner isolation, and make completion/retry operations idempotent.
+5. **Delivery foundation:** add a production WSGI/container baseline,
+   health/readiness endpoints, managed secrets, CI security/test gates, staging,
+   backup/restore verification, deployment, and rollback.
+6. **Controlled beta:** perform accessibility, privacy, security, content, and
+   operational acceptance checks before inviting a small external cohort.
+7. **Operational scale:** complete P1 reliability and storage work, then invest
+   further in production audio, analytics/support, and optional billing.
 
 The codebase does not need to be discarded. The existing Flask/SQLAlchemy structure, learner flows, admin tools, 
 structured AI outputs, and alignment tests can be evolved into the product foundation.

@@ -26,7 +26,7 @@
   cd ..
   ```
 
-- Dependencies are intended to be managed by `uv` using `pyproject.toml` and `uv.lock`. The metadata is currently incomplete: runtime code imports `langfuse`, and the tests require `pytest`, but neither is declared in `pyproject.toml`. Do not claim that a fresh `uv sync` is sufficient until this is fixed and verified.
+- Dependencies are managed by `uv` using `pyproject.toml` and `uv.lock`. Runtime `langfuse` and the development `pytest` dependency are declared. Run `uv lock --check` after dependency-sensitive changes; do not claim a fresh-environment installation works unless it has been verified separately.
 - The intended direct launch command with the existing local environment is:
 
   ```bash
@@ -40,9 +40,9 @@
 
 ## Testing and verification
 
-- Tests currently live in `../tests/`, despite the stale `pyproject.toml` setting `testpaths = ["src/unit_test"]`. Pass `tests` explicitly until the configuration is corrected.
-- `pytest` is not currently installed in the local `.venv` or declared as a dependency. If the task includes dependency maintenance, add an appropriate development dependency rather than relying permanently on an ad-hoc install.
-- Existing tests use `../data/test_db.sqlite`, but importing `app.py` also constructs a module-level app, creates tables in the default database, and runs admin promotion. Account for these side effects before running tests; do not delete, reset, or replace database files without explicit user approval.
+- The primary Python and frontend test suites live in `unit_test/`; additional and legacy tests remain in `../tests/`. The configured default Python test path is `src/unit_test`. Include other relevant tests explicitly when their behavior is in scope.
+- `pytest` is declared as a development dependency and is available in the existing local `.venv`.
+- Importing `app.py` still constructs a module-level Flask application and configures logging, but it no longer creates database tables or promotes administrators. Directly launching `src/app.py` does call `db.create_all()`. Account for these side effects and do not delete, reset, replace, or intentionally migrate database files without explicit user approval.
 - Unit tests must not make real OpenAI or Langfuse network calls. Mock those boundaries and use the `create_app(database_uri=...)` factory with an isolated database.
 - For a change, run the narrowest relevant tests first, then the full available suite when safe. Always run `git diff --check` and inspect `git diff` before handing off.
 
@@ -58,6 +58,15 @@
 - The repository contains legacy top-level imports alongside `src.*` imports. Avoid unrelated import normalization; for new code, prefer package-qualified `src.*` imports.
 - Do not broaden a focused change into cleanup of old templates, logs, experiments, comments, or naming unless requested.
 
+## Product backlog hygiene
+
+- Treat `../Documentation/Product Design/Product Backlog.md` as the canonical product-readiness and multilingual/AI initiative backlog.
+- Whenever implementation, verification, a product decision, or an investigation materially changes the known status of a backlog item, update the backlog in the same change. Keep its summary tables, detailed sections, test baseline, documentation caveats, and recommended next step consistent with each other.
+- Verify backlog claims against the current owning source and tests; do not copy historical status forward when the implementation has changed.
+- Use explicit states such as complete, substantial partial, early partial, missing, or intentionally deferred. Do not mark an item complete until its stated acceptance criteria have been implemented and verified.
+- Preserve strategic or operational requirements that cannot be proven from the repository, and label them as decisions or external work rather than silently marking them complete.
+- If a task cannot safely include the documentation update, explicitly identify the required backlog change in the final handoff instead of leaving the status silently stale.
+
 ## Data and generated-file safety
 
 - Do not expose or modify `.env` or `.admin` contents.
@@ -70,4 +79,5 @@
 - The requested behavior is implemented without changing unrelated contracts or user data.
 - Relevant automated tests are added or updated and run when the current test environment permits it; otherwise, report the exact dependency or side-effect blocker.
 - Backend and template consumers agree on request/response shapes.
+- Any materially affected product-backlog status and next-step guidance are updated, or the required documentation follow-up is explicitly reported.
 - No secrets, database artifacts, logs, cache files, or unrelated worktree changes are included.
