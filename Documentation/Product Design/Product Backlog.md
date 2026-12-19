@@ -1,6 +1,6 @@
 # LinguAdventure product backlog
 
-Last implementation review: **2026-12-18**
+Last implementation review: **2026-12-19**
 
 LinguAdventure has progressed from a proof of concept to a strong functional
 MVP candidate for local testing and a tightly controlled pilot. The complete
@@ -50,7 +50,7 @@ Status meanings:
 | P1-14 | Complete account lifecycle | High — verification, password reset, session revocation, and admin MFA | 🟠 Login/profile/deletion exist; verification, reset, revocation, and MFA missing | 22–36k |
 | P1-15 | Performance, pagination, caching, and query optimization | High at scale — prevents slow pages and excessive database/AI work | 🔴 Not scale-tested; no pagination or cache strategy | 18–30k |
 | P1-16 | Explicit API schemas and service boundaries | High maintainability — prevents frontend/backend contract drift | 🟠 Strong AI contracts; ordinary HTTP APIs remain ad hoc | 20–34k |
-| P2-17 | Accessibility, mobile UX, and production audio experience | Medium–High — determines whether the learning experience is broadly usable | 🟠 Responsive/ARIA/browser speech foundation; backend audio and formal testing missing | 28–50k |
+| P2-17 | Accessibility, mobile UX, and production audio experience | Medium–High — determines whether the learning experience is broadly usable | 🟠 Responsive/ARIA/browser speech and staged scene-completion UX; backend audio and formal accessibility testing missing | 28–50k |
 | P2-18 | Adventure publishing, versioning, and content QA | Medium–High — prevents broken content from affecting active learners | 🟡 Immutable versioning and lifecycle complete; formal QA gates missing | 18–30k |
 | P2-19 | Product analytics, support tools, and operational administration | Medium — supports product decisions and user assistance | 🔴 Missing | 16–28k |
 | P2-20 | Billing, subscriptions, and entitlements | Commercial impact — required only for a paid product | 🔴 Missing/optional | 28–45k |
@@ -368,6 +368,9 @@ preconditions rather than administrator convention.
 - Learners can register, authenticate, select locale-appropriate published
   adventures, progress through ordered scenes, converse with personas, retake
   scenes, receive scene/adventure evaluation, and review their learning journey.
+- Scene completion now preserves the persona's final reply and audio, presents
+  an explicit completion notice, and waits for the learner to open the prepared
+  feedback before scrolling and moving keyboard focus to it.
 - Administrators can manage locale-aware personas and immutable adventure
   editions, generate images, create AI-assisted adventures, culturally localize
   published adventures, refine proposals, and save validated drafts.

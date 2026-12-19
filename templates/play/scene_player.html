@@ -107,7 +107,11 @@
                         </div>
                         <div id="busy-indicator" class="mt-3 hidden text-sm text-teal-300">Your conversation partner is responding…
                         </div>
-                        <p id="closed-note" class="mt-4 hidden border-t border-white/10 pt-4 text-sm text-teal-300">✓ Conversation completed. You can review all messages and corrections above.</p>
+                        <div id="closed-note" class="mt-4 hidden rounded-xl border border-teal-400/30 bg-teal-400/10 p-4">
+                            <p role="status" class="font-semibold text-teal-200">✓ Scene completed</p>
+                            <p class="mt-1 text-sm text-slate-300">Read the final reply above. Your scene feedback is ready.</p>
+                            <button id="view-feedback-button" type="button" aria-expanded="false" class="mt-3 rounded-xl bg-teal-400 px-4 py-2.5 font-semibold text-slate-950 hover:bg-teal-300">View scene feedback ↓</button>
+                        </div>
                         <form id="message-form" class="mt-5 flex-none space-y-3 border-t border-white/10 pt-4">
                             <label for="message-input" class="block text-sm font-medium">Your response</label>
                             <textarea id="message-input" rows="3" class="w-full rounded-xl border border-white/20 bg-slate-900 px-4 py-3 text-white outline-none focus:border-teal-400" placeholder="Speak or type what you want to say…">
@@ -126,7 +130,7 @@
                     </div>
                     <section id="reflection" class="hidden rounded-2xl border border-teal-400/30 bg-white/5 p-6" aria-live="polite">
                         <p class="text-xs font-semibold uppercase tracking-widest text-teal-400">Your scene feedback</p>
-                        <h2 class="mt-2 text-2xl font-bold">Scene completed!</h2>
+                        <h2 id="reflection-heading" tabindex="-1" class="mt-2 text-2xl font-bold outline-none">Scene completed!</h2>
                         <p id="feedback-message" class="mt-3 text-slate-300"></p>
                         <div class="mt-5 grid gap-3 sm:grid-cols-3">
                             <div class="rounded-xl bg-slate-900 p-4"><p class="text-xs text-slate-400">Story goal</p><p id="goal-status" class="mt-1 font-semibold text-teal-300">Achieved</p></div>
@@ -344,16 +348,17 @@
             block: 'start'
         });
     }
-    function showReflection(feedback, nextId, unlocked = false, adventureCompleted = false) {
+    function showCompletion(feedback, nextId, unlocked = false, adventureCompleted = false) {
         finished = true;
         nextSceneId = nextId ?? null;
-        stopAudio();
         $('preparation').classList.add('hidden');
         $('conversation').classList.remove('hidden');
         $('message-form').classList.add('hidden');
         $('closed-note').classList.remove('hidden');
+        $('view-feedback-button').textContent = 'View scene feedback ↓';
+        $('view-feedback-button').setAttribute('aria-expanded', 'false');
         $('scene-progress').textContent = '✓ Completed · Read-only';
-        $('reflection').classList.remove('hidden');
+        $('reflection').classList.add('hidden');
         $('feedback-message').textContent = safeText(feedback?.summary ?? feedback?.message, 'You completed this scene.');
         $('goal-status').textContent = feedback?.goal_achieved === false ? 'Not yet' : '✓ Achieved';
         const level = safeText(feedback?.estimated_CEFR_level ?? feedback?.cefr_level, 'Not estimated');
@@ -377,7 +382,14 @@
             console.debug('[LinguAdventure] Navigating to next scene:', target);
             window.location.href = target;
         };
-        $('reflection').scrollIntoView({behavior:'smooth', block:'start'});
+    }
+
+    function openSceneFeedback() {
+        $('reflection').classList.remove('hidden');
+        $('view-feedback-button').textContent = 'Return to scene feedback ↓';
+        $('view-feedback-button').setAttribute('aria-expanded', 'true');
+        $('reflection').scrollIntoView({behavior: 'smooth', block: 'start'});
+        $('reflection-heading').focus({preventScroll: true});
     }
 
     function resetForAttempt(id, number = id) {
@@ -390,6 +402,8 @@
         $('message-input').value = '';
         $('message-form').classList.remove('hidden');
         $('closed-note').classList.add('hidden');
+        $('view-feedback-button').textContent = 'View scene feedback ↓';
+        $('view-feedback-button').setAttribute('aria-expanded', 'false');
         $('reflection').classList.add('hidden');
         $('scene-progress').textContent = 'Conversation in progress';
         $('attempt-label').textContent = number != null ? `· Attempt ${number}` : '';
@@ -463,7 +477,7 @@
             $('player').classList.remove('hidden');
             if (data.can_play === false) throw new Error('This scene is locked. Complete the preceding scene first.');
             console.debug('[LinguAdventure] Loaded scene:', {can_play: data.can_play, scene_completed: data.scene_completed, adventure_completed: data.adventure_completed, next_scene_id: data.next_scene_id, next_scene_unlocked: data.next_scene_unlocked});
-            if (data.scene_completed === true) showReflection(data.feedback, data.next_scene_id, data.next_scene_unlocked === true, data.adventure_completed === true);
+            if (data.scene_completed === true) showCompletion(data.feedback, data.next_scene_id, data.next_scene_unlocked === true, data.adventure_completed === true);
             else if (data.attempt_id != null) showConversation();
         } catch (error) {
             $('loading').classList.add('hidden');
@@ -488,7 +502,7 @@
             $('message-input').value = '';
             if (SpeechRecognition) $('speech-status').textContent = '';
             if (result.scene_completed === true) {
-                showReflection(result.feedback, result.next_scene_id, result.next_scene_unlocked === true, result.adventure_completed === true);
+                showCompletion(result.feedback, result.next_scene_id, result.next_scene_unlocked === true, result.adventure_completed === true);
             }
         } catch (error) {
             notify(`Could not send your message: ${error.message}`, true);
@@ -643,6 +657,7 @@
     $('stay-button').addEventListener('click', () => $('leave-dialog').close());
     $('leave-button').addEventListener('click', () => { window.location.href = SCENES_URL; });
     $('retake-button').addEventListener('click', startNewAttempt);
+    $('view-feedback-button').addEventListener('click', openSceneFeedback);
     $('review-button').addEventListener('click', () => $('transcript').scrollIntoView({behavior:'smooth',block:'start'}));
     window.addEventListener('pagehide', () => {
         stopAudio();
