@@ -277,7 +277,7 @@ class LocalizationSourceSnapshot(AuthoringModel):
     complexity: AdventureComplexity
     minutes: Annotated[int, Field(ge=1, le=120)]
     setting: Annotated[str, Field(max_length=200)] = ""
-    description: Annotated[str, Field(max_length=200)] = ""
+    description: Annotated[str, Field(max_length=2_000)] = ""
     intro: Annotated[str, Field(max_length=200)] = ""
     objectives: Annotated[str, Field(max_length=200)] = ""
     story_outline: Annotated[str, Field(max_length=500)] = ""

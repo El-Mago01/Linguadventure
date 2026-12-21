@@ -2218,6 +2218,27 @@ def test_localization_page_renders_trusted_published_source(
     assert "source-poster.jpg" not in page
 
 
+def test_localization_page_preserves_a_long_legacy_source_description(
+    localization_database,
+):
+    app, ids = localization_database
+    source = db.session.get(Adventure, ids["source"])
+    source.description = (
+        "A detailed source description with essential story context. " * 10
+    ).strip()
+    assert len(source.description) > 200
+    db.session.commit()
+
+    with app.test_client() as client:
+        log_in(client, ids["admin"])
+        response = client.get(
+            f"/admin/adventures/{ids['source']}/localize"
+        )
+
+    assert response.status_code == 200
+    assert source.description in response.get_data(as_text=True)
+
+
 def test_localization_page_rejects_non_admin_and_unpublished_sources(
     localization_database,
 ):
