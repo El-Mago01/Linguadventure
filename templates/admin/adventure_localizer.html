@@ -49,9 +49,11 @@
                 <div class="grid gap-4 sm:grid-cols-2">
                     <label class="grid gap-2 text-sm font-medium">Target locale
                         <select id="target_locale" class="rounded-xl border border-white/15 bg-slate-900 px-3 py-2.5"></select>
+                        <span class="text-xs font-normal text-slate-400">Used for persona/student conversation, vocabulary, and exact example phrases.</span>
                     </label>
                     <label class="grid gap-2 text-sm font-medium">Authoring locale
                         <select id="authoring_locale" class="rounded-xl border border-white/15 bg-slate-900 px-3 py-2.5"></select>
+                        <span class="text-xs font-normal text-slate-400">Used for adventure, persona, and scene descriptions, instructions, and administrator metadata.</span>
                     </label>
                 </div>
                 <label class="grid gap-2 text-sm font-medium">Destination city or region
@@ -206,6 +208,7 @@
     let structureRevisionBusy = false;
     let planRefinementBusy = false;
     let personaCatalog = [];
+    let personaCatalogLoaded = false;
 
     const isObject = value => (
         value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -480,12 +483,30 @@
             resolution => resolution.proposal_key === proposalKey
         );
     }
+    function setPersonaResolution(proposalKey, value) {
+        state.persona_resolutions = state.persona_resolutions.filter(
+            item => item.proposal_key !== proposalKey
+        );
+        if (value === 'create') {
+            state.persona_resolutions.push({
+                proposal_key: proposalKey,
+                mode: 'create',
+            });
+        } else if (value.startsWith('reuse:')) {
+            state.persona_resolutions.push({
+                proposal_key: proposalKey,
+                mode: 'reuse',
+                persona_id: Number(value.split(':')[1]),
+            });
+        }
+    }
     function renderPersonaResolutions() {
         const visible = Boolean(state.approved && state.plan && !state.full_draft);
         el('persona-resolution-panel').classList.toggle('hidden', !visible);
         const list = el('persona-resolution-list');
         list.replaceChildren();
         if (!visible) return;
+        let automaticallySelected = false;
         for (const proposal of state.plan.proposed_outline.personas) {
             const card = document.createElement('div');
             card.className = 'grid gap-3 rounded-xl bg-slate-900 p-4';
@@ -496,10 +517,6 @@
             const select = document.createElement('select');
             select.id = `persona-resolution-${proposal.proposal_key}`;
             select.className = 'rounded-xl border border-white/15 bg-slate-950 px-3 py-2.5';
-            const prompt = document.createElement('option');
-            prompt.value = '';
-            prompt.textContent = 'Choose reuse or create';
-            select.append(prompt);
 
             const mapping = state.plan.persona_mappings.find(
                 item => item.target_persona_key === proposal.proposal_key
@@ -509,11 +526,12 @@
                     persona.source_content_id === mapping.source_persona_content_id
                 ))
                 : [];
+            const choices = [];
             if (!familyVariants.length) {
                 const createOption = document.createElement('option');
                 createOption.value = 'create';
                 createOption.textContent = 'Create a new draft persona';
-                select.append(createOption);
+                choices.push(createOption);
             }
             const allowedCatalog = familyVariants.length
                 ? familyVariants
@@ -534,36 +552,37 @@
                     `Reuse ${persona.first_name} ${persona.last_name} (${persona.role})`
                     + (suggestedIds.has(persona.persona_id) ? ' · suggested' : '')
                 );
-                select.append(option);
+                choices.push(option);
             }
+            const hasSoleChoice = personaCatalogLoaded && choices.length === 1;
+            if (!hasSoleChoice) {
+                const prompt = document.createElement('option');
+                prompt.value = '';
+                prompt.textContent = 'Choose reuse or create';
+                select.append(prompt);
+            }
+            select.append(...choices);
             const resolution = resolutionFor(proposal.proposal_key);
-            select.value = resolution
+            const resolvedValue = resolution
                 ? (resolution.mode === 'create'
                     ? 'create'
                     : `reuse:${resolution.persona_id}`)
                 : '';
+            select.value = hasSoleChoice ? choices[0].value : resolvedValue;
+            select.disabled = hasSoleChoice;
+            if (hasSoleChoice && resolvedValue !== choices[0].value) {
+                setPersonaResolution(proposal.proposal_key, choices[0].value);
+                automaticallySelected = true;
+            }
             select.addEventListener('change', () => {
-                state.persona_resolutions = state.persona_resolutions.filter(
-                    item => item.proposal_key !== proposal.proposal_key
-                );
-                if (select.value === 'create') {
-                    state.persona_resolutions.push({
-                        proposal_key: proposal.proposal_key,
-                        mode: 'create',
-                    });
-                } else if (select.value.startsWith('reuse:')) {
-                    state.persona_resolutions.push({
-                        proposal_key: proposal.proposal_key,
-                        mode: 'reuse',
-                        persona_id: Number(select.value.split(':')[1]),
-                    });
-                }
+                setPersonaResolution(proposal.proposal_key, select.value);
                 state.full_draft = null;
                 save();
             });
             card.append(select);
             list.append(card);
         }
+        if (automaticallySelected) save();
     }
     function renderFullDraft() {
         const draft = state.full_draft;
@@ -828,6 +847,7 @@
         renderStructureRevision();
     }
     async function loadPersonaCatalog() {
+        personaCatalogLoaded = false;
         const response = await fetch(
             `/api/personas?target_locale=${encodeURIComponent(state.brief.target_locale)}`
         );
@@ -836,6 +856,7 @@
             result.message || 'Could not load the target-locale persona catalog.'
         );
         personaCatalog = result;
+        personaCatalogLoaded = true;
     }
     function setBusy(value) {
         busy = value;
@@ -1019,6 +1040,7 @@
         state.brief.target_locale = targetLocale;
         state.brief.authoring_locale = authoringLocale;
         personaCatalog = [];
+        personaCatalogLoaded = false;
         renderBrief();
         renderPlan();
         renderPlanRefinement();
@@ -1044,7 +1066,12 @@
             save();
             renderPlan();
             renderPersonaResolutions();
-            el('status').textContent = 'Plan approved. Choose how to resolve every persona.';
+            const allResolved = state.plan.proposed_outline.personas.every(
+                persona => Boolean(resolutionFor(persona.proposal_key))
+            );
+            el('status').textContent = allResolved
+                ? 'Plan approved. The available persona choices are ready.'
+                : 'Plan approved. Choose how to resolve every persona.';
         } catch (error) {
             console.error(error);
             el('status').textContent = error.message;

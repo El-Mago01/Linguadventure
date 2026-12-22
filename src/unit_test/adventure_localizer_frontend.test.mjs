@@ -357,6 +357,39 @@ test('approving a plan loads target personas and shows an explicit decision', as
 });
 
 
+test('a sole persona resolution is selected without manual interaction', async () => {
+    const stored = JSON.parse(storedState());
+    stored.approved = false;
+    stored.persona_resolutions = [];
+    stored.full_draft = null;
+    const page = await loadLocalizer({
+        responses: [
+            response(200, [
+                {code: 'pt-PT', label: 'Portuguese (Portugal)'},
+                {code: 'it-IT', label: 'Italian (Italy)'},
+            ]),
+            response(200, []),
+            response(200, localizedDraft()),
+        ],
+        stored: JSON.stringify(stored),
+    });
+
+    await page.handlers.get('approve-plan:click')();
+
+    const card = page.elements.get('persona-resolution-list').children[0];
+    const select = card.children.at(-1);
+    assert.equal(select.value, 'create');
+    assert.equal(select.disabled, true);
+
+    await page.handlers.get('generate-draft:click')();
+
+    const payload = JSON.parse(page.requests[2].options.body);
+    assert.deepEqual(payload.project.persona_resolutions, [{
+        proposal_key: 'pasticceria-owner', mode: 'create',
+    }]);
+});
+
+
 test('localizer generates and renders the complete localized draft', async () => {
     const page = await loadLocalizer({
         responses: [

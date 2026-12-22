@@ -703,6 +703,25 @@ class LocalizationStubGateway:
         return deepcopy(self.result)
 
 
+def assert_localization_language_contract(system_prompt):
+    normalized_prompt = " ".join(system_prompt.split())
+    required_instructions = (
+        "LANGUAGE CONTRACT (mandatory)",
+        "brief.authoring_locale",
+        "adventure title, setting, description, introduction, objectives",
+        "persona nationality, description, gender, role, and portrait description",
+        "scene title, situation, goal, steps, location, introduction",
+        "every textual proposed_outline field",
+        "brief.target_locale",
+        "vocabulary entries",
+        "exact dialogue or example utterances",
+        "Do not copy the language used by the source or approved plan",
+        "Before returning, check every output field",
+    )
+    for instruction in required_instructions:
+        assert instruction in normalized_prompt
+
+
 def localization_project_payload(*, plan=None, persona_resolutions=None):
     return {
         "brief": {
@@ -1297,6 +1316,7 @@ def test_localization_outline_service_uses_only_trusted_context_and_validated_br
     )
 
     assert plan.proposed_outline.title == "The Missing Torta Order"
+    assert_localization_language_contract(gateway.system_prompt)
     assert gateway.payload == {
         "source": context.source.model_dump(mode="json"),
         "brief": request_model.project.brief.model_dump(mode="json"),
@@ -1468,6 +1488,7 @@ def test_localization_full_draft_service_uses_trusted_localization_context(
     )
 
     assert draft.adventure.title == "L'ordine della torta scomparsa"
+    assert_localization_language_contract(gateway.system_prompt)
     assert [scene.scene_key for scene in draft.scenes] == [
         "ask-at-pasticceria",
         "find-courier",
@@ -1559,6 +1580,7 @@ def test_localization_draft_refinement_returns_scoped_proposal_from_trusted_data
         "scope": {"type": "scene", "key": "find-courier"},
         "feedback": "Make the selected section more vivid.",
     }
+    assert_localization_language_contract(gateway.system_prompt)
     assert "learner-visible" in gateway.system_prompt
     assert "target locale" in gateway.system_prompt
     assert "authoring locale" in gateway.system_prompt
@@ -1816,6 +1838,7 @@ def test_localization_refinement_returns_complete_diff_without_mutating_current_
         gateway
     ).refine(request_model, context)
 
+    assert_localization_language_contract(gateway.system_prompt)
     assert proposal.summary == (
         "Strengthened the Bologna market adaptation."
     )

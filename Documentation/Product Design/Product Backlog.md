@@ -1,6 +1,6 @@
 # LinguAdventure product backlog
 
-Last implementation review: **2026-12-21**
+Last implementation review: **2026-12-22**
 
 LinguAdventure has progressed from a proof of concept to a strong functional
 MVP candidate for local testing and a tightly controlled pilot. The complete
@@ -317,7 +317,7 @@ MC-7 is complete as five independently validated increments:
    complete cultural-localization plan containing preserved elements,
    adaptations, persona mappings, scene mappings, assumptions, and a proposed
    outline. Plan proposals remain read-only until applied in the browser.
-3. **MC-7C — localized full draft.** Explicit reuse-or-create decisions are
+3. **MC-7C — localized full draft.** A resolved reuse-or-create decision is
    required for every proposed persona before generating the complete target
    adventure, new personas, and ordered scenes.
 4. **MC-7D — controlled draft refinement.** Adventure, scene, and newly
@@ -327,10 +327,11 @@ MC-7 is complete as five independently validated increments:
 5. **MC-7E — administrator workflow and persistence.** Published adventures
    expose a dedicated localization page with source-specific browser-local
    state, plan and draft proposal review, structural reset behavior, persona
-   decisions, and final save. Saving atomically creates a related draft
-   adventure, mapped persona variants, additional persona families, and
-   ordered scenes while preserving source lineage and leaving reused content
-   unchanged.
+   decisions, and final save. A sole valid persona choice is selected
+   automatically; multiple valid reuse-or-create choices still require an
+   explicit administrator decision. Saving atomically creates a related draft
+   adventure, mapped persona variants, additional persona families, and ordered
+   scenes while preserving source lineage and leaving reused content unchanged.
 
 Localization remains cultural adaptation rather than literal translation.
 Source images are never copied: reused target personas retain their existing
@@ -342,6 +343,12 @@ Trusted source preparation also preserves legacy published descriptions up to
 2,000 characters, so portable pre-MC-7 content is not incorrectly rejected as
 incomplete merely because it exceeds the newer generated-draft description
 limit.
+All localization planning, generation, and refinement prompts now share one
+field-level language contract: administrator-facing adventure, persona, scene,
+mapping, safety, and descriptive metadata uses the authoring locale; only
+learner-visible vocabulary and exact dialogue/example utterances use the target
+locale. Culturally appropriate names and places remain authentic without
+changing the language of their surrounding descriptive prose.
 
 ### MC-8: Quality and publishing gates
 
