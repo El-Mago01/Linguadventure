@@ -5,6 +5,7 @@ from flask_login import current_user
 from flask import session
 import os
 import json
+import re
 from dotenv import load_dotenv
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -114,6 +115,20 @@ class ClosingPersonaMessage(BaseModel):
     expects_reply: bool = Field(
         ...,
         description="Must be false because the conversation has ended.",
+    )
+
+
+class OrdinaryPersonaMessage(BaseModel):
+    message: str = Field(
+        ...,
+        description="The persona's complete response in the target language.",
+    )
+    response_state: Literal["answered", "awaiting_learner", "deferred"] = Field(
+        ...,
+        description=(
+            "Whether the response provides its outcome, asks for learner input, "
+            "or improperly promises to return later."
+        ),
     )
 
 class AdventureEvaluationScheme(BaseModel):
@@ -226,6 +241,12 @@ def actor_setup(scene_info, learner_level: str | None = None):
         f" These are the steps you have to follow:\n "
         f"{scene_info.get('steps','not defined')}."
         f"Important information for the finale of this scene: {scene_info.get('exit','not defined')}."
+        "Never ask the learner to wait, pause, or hold while you check, search, "
+        "call, or investigate something. There is no background process and you "
+        "cannot return later on your own. Narrate such an action briefly and give "
+        "its authored outcome in the same response. If the available story facts "
+        "do not support an outcome, state that limitation and ask a concrete "
+        "question that the learner can answer now."
         "An example reply could simply : 'hello, how can I help you' (in the correct language)"
         )
     return system_prompt
@@ -247,19 +268,166 @@ def verification_prompt_definition(scene_info: dict) -> str:
     """
     return system_prompt
 
+_DEFERRED_FINAL_CLAUSE_PHRASES = (
+    # English
+    "please wait", "wait a moment", "one moment", "hold on", "give me a moment",
+    "let me check", "i'll check", "i will check",
+    # Italian
+    "aspetti", "aspetta", "attenda", "un momento", "torno subito",
+    "controllo il", "verifico",
+    # Portuguese
+    "espere", "aguarde", "um momento", "já volto", "vou verificar",
+    # Spanish
+    "espere", "un momento", "aguarde", "vuelvo enseguida", "voy a comprobar",
+    # German
+    "warten sie", "einen moment", "moment bitte", "ich bin gleich zurück", "ich prüfe",
+    # Dutch
+    "wacht even", "een moment", "ogenblik", "ik ben zo terug", "ik controleer",
+    # Polish
+    "proszę czekać", "chwilę", "jeden moment", "zaraz wracam", "sprawdzę",
+    # Filipino
+    "maghintay", "sandali", "teka lang", "babalik ako", "titingnan ko",
+)
+
+
+_IMMEDIATE_OUTCOME_MARKERS = (
+    # English
+    "i can see", "it shows", "the result is", "i found",
+    # Italian
+    "vedo che", "risulta", "mostra che", "ho trovato", "verifico che",
+    # Portuguese
+    "vejo que", "mostra que", "consta que", "encontrei",
+    # Spanish
+    "veo que", "muestra que", "resulta que", "he encontrado",
+    # German
+    "ich sehe", "zeigt", "ergibt", "ich habe gefunden",
+    # Dutch
+    "ik zie", "toont", "blijkt", "ik heb gevonden",
+    # Polish
+    "widzę", "pokazuje", "wynika", "znalazłem", "znalazłam",
+    # Filipino
+    "nakikita", "ipinapakita", "nalaman", "nahanap",
+)
+
+
+_ORDINARY_TURN_FALLBACKS = {
+    "de-DE": (
+        "Ich kann diese Prüfung nicht im Hintergrund abschließen. Sagen Sie mir, "
+        "welche Informationen Sie bereits haben, dann machen wir weiter."
+    ),
+    "en-GB": (
+        "I cannot complete that check in the background. Tell me what information "
+        "you already have, and we will continue."
+    ),
+    "es-ES": (
+        "No puedo completar esa comprobación en segundo plano. Dígame qué "
+        "información tiene ya y continuaremos."
+    ),
+    "fil-PH": (
+        "Hindi ko matatapos ang pagsusuring iyon sa background. Sabihin sa akin "
+        "kung anong impormasyon na ang mayroon ka para makapagpatuloy tayo."
+    ),
+    "it-IT": (
+        "Non posso completare questo controllo in background. Mi dica quali "
+        "informazioni ha già, così continuiamo."
+    ),
+    "nl-NL": (
+        "Ik kan die controle niet op de achtergrond afronden. Vertel me welke "
+        "informatie u al hebt, dan gaan we verder."
+    ),
+    "pl-PL": (
+        "Nie mogę dokończyć tego sprawdzania w tle. Proszę powiedzieć, jakie "
+        "informacje są już dostępne, a będziemy kontynuować."
+    ),
+    "pt-PT": (
+        "Não consigo concluir essa verificação em segundo plano. Diga-me que "
+        "informações já tem e continuaremos."
+    ),
+}
+
+
+def _scene_locale(scene_info: dict) -> str:
+    locale = scene_info.get("target_locale", "")
+    if locale in _ORDINARY_TURN_FALLBACKS:
+        return locale
+    language_locales = {
+        "English": "en-GB",
+        "German": "de-DE",
+        "Italian": "it-IT",
+        "Portuguese": "pt-PT",
+        "Spanish": "es-ES",
+    }
+    return language_locales.get(scene_info.get("target_language", ""), "en-GB")
+
+
+def _last_response_clause(message: str) -> str:
+    clauses = [
+        clause.strip().casefold()
+        for clause in re.split(r"[.!?。！？\n]+", message)
+        if clause.strip()
+    ]
+    return clauses[-1] if clauses else ""
+
+
+def _valid_ordinary_persona_turn(result: OrdinaryPersonaMessage) -> bool:
+    message = result.message.strip()
+    final_clause = _last_response_clause(message)
+    appears_deferred = any(
+        phrase in final_clause
+        for phrase in _DEFERRED_FINAL_CLAUSE_PHRASES
+    ) and not any(
+        marker in final_clause
+        for marker in _IMMEDIATE_OUTCOME_MARKERS
+    )
+    return bool(
+        message
+        and result.response_state != "deferred"
+        and not appears_deferred
+    )
+
+
+def ordinary_turn_fallback(scene_info: dict) -> str:
+    return _ORDINARY_TURN_FALLBACKS[_scene_locale(scene_info)]
+
+
 @observe(name="persona_answer")
 def persona_actor(state:State):
-    try:
-        print_state("Persona_actor received state: \n:", state)
-
-        response = llm.invoke(state["messages"])
-        return {
-            "messages" : [
-                AIMessage(content=response.content, type="ai")
+    print_state("Persona_actor received state: \n:", state)
+    prompt_messages = list(state["messages"])
+    persona_llm = llm.with_structured_output(
+        OrdinaryPersonaMessage,
+        method="json_schema",
+    )
+    for attempt in range(2):
+        try:
+            response = persona_llm.invoke(prompt_messages)
+            if _valid_ordinary_persona_turn(response):
+                return {
+                    "messages": [
+                        AIMessage(content=response.message.strip(), type="ai")
+                    ]
+                }
+            invalid_message = response.message
+        except (APIConnectionError, openai.BadRequestError, ValueError):
+            invalid_message = ""
+        if attempt == 0:
+            prompt_messages = [
+                *prompt_messages,
+                AIMessage(content=invalid_message),
+                SystemMessage(content=(
+                    "The previous response was invalid because the learner cannot "
+                    "wait for a background action and you cannot return later. "
+                    "Briefly narrate the action and provide its outcome now using "
+                    "only authored story facts. If no outcome is supported, state "
+                    "the limitation and ask one concrete question the learner can "
+                    "answer now. Do not tell the learner to wait."
+                )),
             ]
-        }
-    except (APIConnectionError, openai.BadRequestError) as e:
-        return f"Agent not available: {e}"
+    return {
+        "messages": [
+            AIMessage(content=ordinary_turn_fallback(state["scene_info"]))
+        ]
+    }
 
 
 _NEUTRAL_CLOSINGS = {

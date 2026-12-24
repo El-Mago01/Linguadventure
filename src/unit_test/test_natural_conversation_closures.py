@@ -37,6 +37,22 @@ class _InvokeLLM:
         return SimpleNamespace(content=self.content)
 
 
+class _PersonaLLM:
+    def __init__(self, raw_content, structured_results):
+        self.raw_content = raw_content
+        self.structured_results = list(structured_results)
+        self.structured_calls = []
+
+    def invoke(self, _messages):
+        return SimpleNamespace(content=self.raw_content)
+
+    def with_structured_output(self, _schema, **_kwargs):
+        return _StructuredModel(
+            self.structured_results,
+            self.structured_calls,
+        )
+
+
 def _scene_info(**overrides):
     scene = {
         "target_language": "Portuguese",
@@ -129,6 +145,171 @@ def test_corrector_receives_the_latest_learner_message_before_classification():
         "Foi Rui?",
     ]
     assert result["corrections"][0].content == "Foi o Rui?"
+
+
+def test_ordinary_persona_retries_wait_only_reply_with_immediate_outcome():
+    from src.play import session as session_module
+
+    wait_only = (
+        "Capisco. Aspetti un momento, controllo il sistema. "
+        "Un momento, per favore."
+    )
+    repaired = (
+        "Controllo subito il sistema. Vedo che la segnalazione è registrata, "
+        "ma manca il numero d'ordine. Me lo può indicare?"
+    )
+    fake_llm = _PersonaLLM(
+        wait_only,
+        [
+            SimpleNamespace(message=wait_only, response_state="awaiting_learner"),
+            SimpleNamespace(message=repaired, response_state="awaiting_learner"),
+        ],
+    )
+    state = {
+        "messages": [
+            SystemMessage(content="actor setup"),
+            HumanMessage(content="Ho un problema con il mio ordine."),
+        ],
+        "scene_info": _scene_info(
+            target_language="Italian",
+            target_locale="it-IT",
+        ),
+    }
+
+    with patch.object(session_module, "llm", fake_llm):
+        result = session_module.persona_actor.__wrapped__(state)
+
+    assert result["messages"][0].content == repaired
+    assert len(fake_llm.structured_calls) == 2
+    assert "cannot wait" in fake_llm.structured_calls[1][-1].content.lower()
+
+
+def test_deferred_status_triggers_repair_even_without_explicit_wait_phrase():
+    from src.play import session as session_module
+
+    fake_llm = _PersonaLLM(
+        "Mi occuperò della richiesta.",
+        [
+            SimpleNamespace(
+                message="Mi occuperò della richiesta.",
+                response_state="deferred",
+            ),
+            SimpleNamespace(
+                message="Il sistema mostra che l'ordine è in preparazione.",
+                response_state="answered",
+            ),
+        ],
+    )
+    state = {
+        "messages": [SystemMessage(content="actor setup"), HumanMessage(content="Novità?")],
+        "scene_info": _scene_info(
+            target_language="Italian",
+            target_locale="it-IT",
+        ),
+    }
+
+    with patch.object(session_module, "llm", fake_llm):
+        result = session_module.persona_actor.__wrapped__(state)
+
+    assert result["messages"][0].content == (
+        "Il sistema mostra che l'ordine è in preparazione."
+    )
+
+
+def test_final_check_promise_is_repaired_when_status_is_mislabeled():
+    from src.play import session as session_module
+
+    fake_llm = _PersonaLLM(
+        "Controllo il sistema.",
+        [
+            SimpleNamespace(
+                message="Controllo il sistema.",
+                response_state="awaiting_learner",
+            ),
+            SimpleNamespace(
+                message="Il sistema mostra che l'ordine è in preparazione.",
+                response_state="answered",
+            ),
+        ],
+    )
+    state = {
+        "messages": [SystemMessage(content="actor setup"), HumanMessage(content="Novità?")],
+        "scene_info": _scene_info(
+            target_language="Italian",
+            target_locale="it-IT",
+        ),
+    }
+
+    with patch.object(session_module, "llm", fake_llm):
+        result = session_module.persona_actor.__wrapped__(state)
+
+    assert result["messages"][0].content == (
+        "Il sistema mostra che l'ordine è in preparazione."
+    )
+
+
+def test_check_and_outcome_in_same_sentence_is_not_rejected():
+    from src.play import session as session_module
+
+    complete_turn = "Controllo il sistema e vedo che l'ordine è registrato."
+    fake_llm = _PersonaLLM(
+        complete_turn,
+        [
+            SimpleNamespace(message=complete_turn, response_state="answered"),
+            SimpleNamespace(message=complete_turn, response_state="answered"),
+        ],
+    )
+    state = {
+        "messages": [SystemMessage(content="actor setup"), HumanMessage(content="Novità?")],
+        "scene_info": _scene_info(
+            target_language="Italian",
+            target_locale="it-IT",
+        ),
+    }
+
+    with patch.object(session_module, "llm", fake_llm):
+        result = session_module.persona_actor.__wrapped__(state)
+
+    assert result["messages"][0].content == complete_turn
+    assert len(fake_llm.structured_calls) == 1
+
+
+def test_repeated_wait_only_reply_uses_locale_fallback_without_inventing_result():
+    from src.play import session as session_module
+
+    first = "Aspetti un momento, per favore."
+    second = "Attenda, torno subito."
+    fake_llm = _PersonaLLM(
+        first,
+        [
+            SimpleNamespace(message=first, response_state="deferred"),
+            SimpleNamespace(message=second, response_state="deferred"),
+        ],
+    )
+    state = {
+        "messages": [SystemMessage(content="actor setup"), HumanMessage(content="Può controllare?")],
+        "scene_info": _scene_info(
+            target_language="Italian",
+            target_locale="it-IT",
+        ),
+    }
+
+    with patch.object(session_module, "llm", fake_llm):
+        result = session_module.persona_actor.__wrapped__(state)
+
+    assert result["messages"][0].content == (
+        "Non posso completare questo controllo in background. "
+        "Mi dica quali informazioni ha già, così continuiamo."
+    )
+
+
+def test_ordinary_persona_prompt_forbids_deferred_background_actions():
+    from src.play import session as session_module
+
+    prompt = session_module.actor_setup(_scene_info(), learner_level="A2")
+
+    assert "Never ask the learner to wait" in prompt
+    assert "same response" in prompt
 
 
 def test_response_path_selects_ordinary_or_closing_persona():

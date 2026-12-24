@@ -164,6 +164,14 @@ retries once, and then uses a short target-locale fallback. Reaching the turn
 limit without satisfying the exit condition ends the temporary attempt without
 completing the scene or unlocking the next one.
 
+Ordinary persona turns are synchronous as well. A persona may briefly narrate
+checking a system, searching for something, calling someone, or investigating,
+but it must provide the supported outcome in that same response. It must not ask
+the learner to wait for a background action because the persona cannot return
+without another learner turn. The runtime repairs a deferred or wait-only reply
+once; if the repair still defers, it uses a target-locale response that states
+the limitation and asks for information the learner can provide now.
+
 ### Troubleshooting AI creation
 
 Validation messages identify the affected field, including the persona or scene

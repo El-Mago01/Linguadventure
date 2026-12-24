@@ -50,7 +50,11 @@ Existing text JSON `{ "message": "..." }` and voice multipart `audio` remain unc
 ```
 
 For ordinary turns, both `attempt_ended` and `scene_completed` are false and
-`attempt_id` remains null. On a goal-achieving final turn, return the persona's
+`attempt_id` remains null. Ordinary persona responses are synchronous: any
+narrated check, search, call, or investigation must include its outcome in the
+same `persona_turn`. A structured deferred state or wait-only final clause is
+repaired once; a repeated violation returns a target-locale fallback that does
+not invent an outcome. On a goal-achieving final turn, return the persona's
 validated natural closing reply before completion metadata, evaluate the scene,
 persist the completed attempt and feedback, and return `attempt_ended: true`,
 `scene_completed: true`, its `attempt_id`, and its one-based `attempt_number`.
