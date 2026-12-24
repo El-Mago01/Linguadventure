@@ -15,6 +15,7 @@ from src.adventures.ai_creator import (
     AdventureOutlineService,
     AuthoringBrief,
     AuthoringConflictError,
+    CLOSURE_AUTHORING_CONTRACT,
     AuthoringGateway,
     AuthoringGenerationError,
     AuthoringModel,
@@ -657,7 +658,7 @@ Never infer or use learner identity, learner profiles, CEFR levels, progress,
 evaluations, or sessions. Never include image URLs. Do not use
 literal translation mode; adapt deliberately while preserving the trusted
 source constraints.
-""".strip()
+""".strip() + "\n\n" + CLOSURE_AUTHORING_CONTRACT
 
 
 LOCALIZATION_REFINEMENT_SYSTEM_PROMPT = f"""
@@ -681,7 +682,7 @@ Never infer or use learner identity, learner profiles, CEFR levels, progress,
 evaluations, or sessions. Never include image URLs. Do not use literal
 translation mode. Return a meaningfully changed plan that addresses the
 administrator feedback.
-""".strip()
+""".strip() + "\n\n" + CLOSURE_AUTHORING_CONTRACT
 
 
 class LocalizationOutlineService:
@@ -745,7 +746,7 @@ New portrait descriptions define stable appearance and the learner-facing
 conversational viewpoint, but never include image URLs. Never infer or use
 learner identity, learner profiles, CEFR levels, progress, evaluations, or
 sessions. Do not use literal translation mode.
-""".strip()
+""".strip() + "\n\n" + CLOSURE_AUTHORING_CONTRACT
 
 
 class LocalizationFullDraftService:
@@ -880,7 +881,7 @@ full name; on a corrective retry, do not return the rejected name.
 Never return image URLs or use learner identity, profiles, proficiency,
 progress, evaluations, or sessions. Return only the requested structured
 output.
-""".strip()
+""".strip() + "\n\n" + CLOSURE_AUTHORING_CONTRACT
 
 
 class LocalizationDraftRefinementService:

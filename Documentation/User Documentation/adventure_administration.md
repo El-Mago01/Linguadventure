@@ -140,6 +140,30 @@ Discard keeps the current draft. Feedback and pending proposals remain in this
 browser across a reload. Undo, selective field application, and revision
 history are intentionally deferred.
 
+### Writing natural scene endings
+
+Treat **Exit condition** and **Ending** as different instructions:
+
+- The exit condition says what the learner must accomplish before the
+  conversation may close.
+- The ending describes the persona's final declarative response after that
+  accomplishment and the resulting story transition.
+- A non-final ending should provide the last needed information and lead
+  naturally into the next scene.
+- A final-scene ending should resolve or deliberately conclude the complete
+  adventure and say farewell.
+- An ending must not introduce a new question, offer, decision, or required
+  learner action. A deliberate cliffhanger may remain, but it must not ask the
+  learner to respond.
+
+The AI creator and localizer receive this contract for outlines, full drafts,
+and refinements. The runtime remains authoritative for existing and manually
+authored content: it classifies the learner's contribution before choosing an
+ordinary reply or a dedicated closing reply, rejects question-like closings,
+retries once, and then uses a short target-locale fallback. Reaching the turn
+limit without satisfying the exit condition ends the temporary attempt without
+completing the scene or unlocking the next one.
+
 ### Troubleshooting AI creation
 
 Validation messages identify the affected field, including the persona or scene

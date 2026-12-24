@@ -1,4 +1,4 @@
-# LinguAdventure — scene player API interface (proposed)
+# LinguAdventure — scene player API interface
 
 This is the scene-player interface contract. A database `Session` row represents one successfully completed attempt. `attempt_id` is that row's persistent identifier, while `attempt_number` is the one-based ordinal shown to the learner. An unfinished attempt is temporary and therefore has `attempt_id: null`.
 
@@ -32,6 +32,7 @@ Existing text JSON `{ "message": "..." }` and voice multipart `audio` remain unc
 {
   "student_turn": {"role": "student", "text": "Eu quero café", "correction": "Eu queria um café, por favor."},
   "persona_turn": {"role": "persona", "text": "Claro! Até à próxima!", "audio_url": null},
+  "attempt_ended": true,
   "scene_completed": true,
   "next_scene_id": 3,
   "next_scene_unlocked": true,
@@ -48,7 +49,17 @@ Existing text JSON `{ "message": "..." }` and voice multipart `audio` remain unc
 }
 ```
 
-For ordinary turns, `scene_completed` is false and `attempt_id` remains null. On a goal-achieving final turn, generate the persona's natural closing reply, evaluate the scene, persist the completed attempt and feedback, and return its `attempt_id` and one-based `attempt_number`. If the turn limit ends the conversation without achieving the goal, return feedback but do not save an attempt or unlock the next scene. **A goal achieved is not a language pass/fail test.** Further PUTs to a scene with a successful saved attempt are rejected until the retake endpoint is called.
+For ordinary turns, both `attempt_ended` and `scene_completed` are false and
+`attempt_id` remains null. On a goal-achieving final turn, return the persona's
+validated natural closing reply before completion metadata, evaluate the scene,
+persist the completed attempt and feedback, and return `attempt_ended: true`,
+`scene_completed: true`, its `attempt_id`, and its one-based `attempt_number`.
+If the turn limit ends the conversation without achieving the goal, return the
+neutral final `persona_turn`, retry-oriented feedback, `attempt_ended: true`,
+and `scene_completed: false`; do not save an attempt, claim success, or unlock
+the next scene. **A goal achieved is not a language pass/fail test.** Further
+PUTs to a scene with a successful saved attempt are rejected until the retake
+endpoint is called.
 
 ## POST `/api/play_scene/<adventure_id>/<scene_id>/attempts`
 
@@ -79,24 +90,39 @@ The endpoint authorizes and prepares a fresh temporary conversation; it does not
 
 Overview of the variable settings to open up and configure the various screens:
 Overview of the required variables
-JSON field	            Conversation ongoing  Scene completed, more scenes available	Last scene completed
-scene_completed	        false	              true	                                    true
-adventure_completed	    false	              false	                                    true
-next_scene_id	        null	              ID of next scene	                        null
-next_scene_unlocked	    false	              true	                                    false
-feedback	            null	              Scene evaluation dict	                    Scene evaluation dict
+JSON field              Conversation ongoing  Attempt ended unsuccessfully  Scene completed  Adventure completed
+attempt_ended           false                 true                          true             true
+scene_completed         false                 false                         true             true
+adventure_completed     false                 false                         false            true
+next_scene_unlocked     false                 false                         true             false
+feedback                null                  Retry-oriented dict           Evaluation dict  Evaluation dict
 
-So, 3 scenario's:
+So, 4 scenarios:
 1. Conversation ongoing
 {
+    "attempt_ended": false,
     "scene_completed": false,
     "adventure_completed": false,
     "next_scene_id": null,
     "next_scene_unlocked": false,
     "feedback": null
 }
-2. Intermediate scene completed
+2. Attempt ended without achieving the goal
 {
+    "attempt_ended": true,
+    "scene_completed": false,
+    "adventure_completed": false,
+    "next_scene_id": 3,
+    "next_scene_unlocked": false,
+    "feedback": {
+        "summary": "You practised the scene but did not reach the goal yet.",
+        "goal_achieved": false,
+        "practice_next": "Retake the scene and identify the driver."
+    }
+}
+3. Intermediate scene completed
+{
+    "attempt_ended": true,
     "scene_completed": true,
     "adventure_completed": false,
     "next_scene_id": 3,
@@ -107,8 +133,9 @@ So, 3 scenario's:
         "estimated_level": "A2"
     }
 }
-3. Final scene completed
+4. Final scene completed
 {
+    "attempt_ended": true,
     "scene_completed": true,
     "adventure_completed": true,
     "next_scene_id": null,

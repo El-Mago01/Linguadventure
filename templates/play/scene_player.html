@@ -108,9 +108,10 @@
                         <div id="busy-indicator" class="mt-3 hidden text-sm text-teal-300">Your conversation partner is responding…
                         </div>
                         <div id="closed-note" class="mt-4 hidden rounded-xl border border-teal-400/30 bg-teal-400/10 p-4">
-                            <p role="status" class="font-semibold text-teal-200">✓ Scene completed</p>
-                            <p class="mt-1 text-sm text-slate-300">Read the final reply above. Your scene feedback is ready.</p>
+                            <p id="closed-note-title" role="status" class="font-semibold text-teal-200"></p>
+                            <p id="closed-note-message" class="mt-1 text-sm text-slate-300">Read the final reply above. Your scene feedback is ready.</p>
                             <button id="view-feedback-button" type="button" aria-expanded="false" class="mt-3 rounded-xl bg-teal-400 px-4 py-2.5 font-semibold text-slate-950 hover:bg-teal-300">View scene feedback ↓</button>
+                            <button id="closed-retake-button" type="button" class="ml-2 mt-3 hidden rounded-xl border border-white/20 px-4 py-2.5 font-semibold hover:bg-white/10">↻ Retake scene</button>
                         </div>
                         <form id="message-form" class="mt-5 flex-none space-y-3 border-t border-white/10 pt-4">
                             <label for="message-input" class="block text-sm font-medium">Your response</label>
@@ -201,7 +202,7 @@
     // Flask HTML route: GET /play_scene/<adventure_id>/<scene_id>
     // JSON API: GET /api/play_scene/<adventure_id>/<scene_id>
     // JSON API: PUT /api/play_scene/<adventure_id>/<scene_id> for text turns
-    // Proposed API contract (backend implementation required):
+    // Scene-player API lifecycle:
     // GET /api/play_scene/<adventure_id>/<scene_id> includes latest completed attempt if no active attempt.
     // POST /api/play_scene/<adventure_id>/<scene_id>/attempts creates a NEW attempt.
     // PUT /api/play_scene/<adventure_id>/<scene_id> processes a turn and may complete the attempt.
@@ -348,18 +349,38 @@
             block: 'start'
         });
     }
-    function showCompletion(feedback, nextId, unlocked = false, adventureCompleted = false) {
+    function showCompletion(feedback, nextId, unlocked = false, adventureCompleted = false, attemptEnded = false) {
         finished = true;
         nextSceneId = nextId ?? null;
         $('preparation').classList.add('hidden');
         $('conversation').classList.remove('hidden');
         $('message-form').classList.add('hidden');
         $('closed-note').classList.remove('hidden');
+        const unsuccessful = attemptEnded && !adventureCompleted;
+        $('closed-note-title').textContent = unsuccessful
+            ? 'Attempt ended'
+            : adventureCompleted
+                ? 'Adventure complete. The story has concluded.'
+                : 'Scene complete. Continue when you are ready.';
+        $('closed-note-message').textContent = unsuccessful
+            ? 'The goal was not reached this time. Review your feedback or retake the scene.'
+            : 'Read the final reply above. Your scene feedback is ready.';
+        $('closed-retake-button').classList.toggle('hidden', !unsuccessful);
         $('view-feedback-button').textContent = 'View scene feedback ↓';
         $('view-feedback-button').setAttribute('aria-expanded', 'false');
-        $('scene-progress').textContent = '✓ Completed · Read-only';
+        $('scene-progress').textContent = unsuccessful
+            ? 'Attempt ended · Ready to retake'
+            : '✓ Completed · Read-only';
         $('reflection').classList.add('hidden');
-        $('feedback-message').textContent = safeText(feedback?.summary ?? feedback?.message, 'You completed this scene.');
+        $('reflection-heading').textContent = unsuccessful
+            ? 'Attempt ended'
+            : 'Scene completed!';
+        $('feedback-message').textContent = safeText(
+            feedback?.summary ?? feedback?.message,
+            unsuccessful
+                ? 'This attempt ended before the scene goal was reached.'
+                : 'You completed this scene.',
+        );
         $('goal-status').textContent = feedback?.goal_achieved === false ? 'Not yet' : '✓ Achieved';
         const level = safeText(feedback?.estimated_CEFR_level ?? feedback?.cefr_level, 'Not estimated');
         $('estimated-level').textContent = /^(A1|A2|B1|B2|C1|C2)$/.test(level) ? level : 'Not estimated';
@@ -402,6 +423,7 @@
         $('message-input').value = '';
         $('message-form').classList.remove('hidden');
         $('closed-note').classList.add('hidden');
+        $('closed-retake-button').classList.add('hidden');
         $('view-feedback-button').textContent = 'View scene feedback ↓';
         $('view-feedback-button').setAttribute('aria-expanded', 'false');
         $('reflection').classList.add('hidden');
@@ -413,7 +435,7 @@
 
     async function startNewAttempt() {
         if (busy || paused) return;
-        if (!window.confirm('Start a new attempt? Your completed attempt remains saved, but this page will show a fresh conversation.')) return;
+        if (!window.confirm('Start a new attempt? This page will show a fresh conversation. Any successful completed attempt remains saved.')) return;
         setBusy(true);
         try {
             const response = await fetch(`${API_URL}/attempts`, {
@@ -501,8 +523,14 @@
             else if (result.persona_message || result.response) appendTurn({role: 'persona', text: result.persona_message ?? result.response, audio_url: result.audio_url}, 'persona', true);
             $('message-input').value = '';
             if (SpeechRecognition) $('speech-status').textContent = '';
-            if (result.scene_completed === true) {
-                showCompletion(result.feedback, result.next_scene_id, result.next_scene_unlocked === true, result.adventure_completed === true);
+            if (result.scene_completed === true || result.attempt_ended === true) {
+                showCompletion(
+                    result.feedback,
+                    result.next_scene_id,
+                    result.next_scene_unlocked === true,
+                    result.adventure_completed === true,
+                    result.attempt_ended === true && result.scene_completed !== true,
+                );
             }
         } catch (error) {
             notify(`Could not send your message: ${error.message}`, true);
@@ -657,6 +685,7 @@
     $('stay-button').addEventListener('click', () => $('leave-dialog').close());
     $('leave-button').addEventListener('click', () => { window.location.href = SCENES_URL; });
     $('retake-button').addEventListener('click', startNewAttempt);
+    $('closed-retake-button').addEventListener('click', startNewAttempt);
     $('view-feedback-button').addEventListener('click', openSceneFeedback);
     $('review-button').addEventListener('click', () => $('transcript').scrollIntoView({behavior:'smooth',block:'start'}));
     window.addEventListener('pagehide', () => {

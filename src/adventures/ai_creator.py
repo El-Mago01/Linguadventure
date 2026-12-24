@@ -36,6 +36,16 @@ StableKey = Annotated[
 ]
 
 
+CLOSURE_AUTHORING_CONTRACT = """
+For every scene, the exit condition describes what the learner must accomplish
+before the conversation closes. The ending describes the persona's final
+declarative response and the story transition after that exit condition is met.
+A non-final ending must lead naturally into the next scene. A final scene ending
+must resolve or deliberately conclude the complete adventure. An ending must not
+introduce a new question, offer, decision, or required learner action.
+""".strip()
+
+
 class AuthoringModel(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
@@ -417,7 +427,7 @@ when the existing persona's role and description genuinely fit the proposed
 narrative role; a similar name, nationality, or locale is not sufficient. An
 outline contains story and learning purposes, not full scene dialogue or
 detailed instructions.
-""".strip()
+""".strip() + "\n\n" + CLOSURE_AUTHORING_CONTRACT
 
 
 class AdventureOutlineService:
@@ -526,7 +536,7 @@ For every new persona, provide a portrait_description that defines stable visual
 appearance, clothing, usual role-specific environment, natural working position,
 and the learner-facing conversational viewpoint. This is the canonical portrait
 context reused across scenes; do not describe a scene-specific variation.
-""".strip()
+""".strip() + "\n\n" + CLOSURE_AUTHORING_CONTRACT
 
 
 class FullDraftService:
@@ -747,7 +757,7 @@ candidate IDs must come from the supplied target-locale catalog. Distinct
 people at distinct locations require distinct persona proposals when requested.
 Never infer or use a learner profile, current level, or CEFR level. Return only
 the requested structured output and do not return a full draft.
-""".strip()
+""".strip() + "\n\n" + CLOSURE_AUTHORING_CONTRACT
 
 
 class OutlineRevisionService:
@@ -965,7 +975,7 @@ editing scenes. Give it a full name that is not in the persona catalog and is
 not used by another new persona. On a corrective retry, do not return the
 rejected name from validation feedback. Never infer or use a learner profile,
 current level, or CEFR level. Return only the requested structured output.
-""".strip()
+""".strip() + "\n\n" + CLOSURE_AUTHORING_CONTRACT
 
 
 class DraftRefinementService:

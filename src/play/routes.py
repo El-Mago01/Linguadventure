@@ -658,6 +658,7 @@ def receive_chat(adventure_id:int, scene_id:int):
     adventure_completed = state.get("adventure_completed", False)
     next_scene_unlocked = state.get("next_scene_unlocked", False)
     scene_completed = state.get("scene_completed", False)
+    attempt_ended = state.get("attempt_ended", scene_completed)
     phrases_successfully_used = []
     phrases_to_improve = []
     grammar_tips = []
@@ -709,12 +710,13 @@ def receive_chat(adventure_id:int, scene_id:int):
         },
         "next_scene_id": next_scene_id,
         "next_scene_unlocked": next_scene_unlocked,
+        "attempt_ended": attempt_ended,
         "scene_completed": scene_completed,
         "adventure_completed" : adventure_completed,
         "attempt_id": state.get("attempt_id"),
         "attempt_number": state.get("attempt_number"),
     }
-    if scene_completed:
+    if attempt_ended:
         _reset_active_attempt()
     else:
         session["cycle_count"] = session["cycle_count"] + 1

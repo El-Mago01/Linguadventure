@@ -105,6 +105,17 @@ class MessageClassifier(BaseModel):
         description="What is currently missing in the conversation to achieve the goal?"
     )
 
+
+class ClosingPersonaMessage(BaseModel):
+    message: str = Field(
+        ...,
+        description="The persona's final declarative message in the target language.",
+    )
+    expects_reply: bool = Field(
+        ...,
+        description="Must be false because the conversation has ended.",
+    )
+
 class AdventureEvaluationScheme(BaseModel):
     adventure_achievement: str = Field(
         ...,
@@ -250,11 +261,173 @@ def persona_actor(state:State):
     except (APIConnectionError, openai.BadRequestError) as e:
         return f"Agent not available: {e}"
 
+
+_NEUTRAL_CLOSINGS = {
+    "de-DE": {
+        True: "Danke. Alles ist geklärt. Auf Wiedersehen.",
+        False: "Danke für das Gespräch. Wir können es ein anderes Mal erneut versuchen.",
+    },
+    "en-GB": {
+        True: "Thank you. Everything is settled. Goodbye.",
+        False: "Thank you for the conversation. We can try again another time.",
+    },
+    "es-ES": {
+        True: "Gracias. Todo está resuelto. Hasta pronto.",
+        False: "Gracias por la conversación. Podemos intentarlo de nuevo en otra ocasión.",
+    },
+    "fil-PH": {
+        True: "Salamat. Maayos na ang lahat. Paalam.",
+        False: "Salamat sa pag-uusap. Maaari nating subukan muli sa ibang pagkakataon.",
+    },
+    "it-IT": {
+        True: "Grazie. È tutto risolto. Arrivederci.",
+        False: "Grazie per la conversazione. Possiamo riprovare un'altra volta.",
+    },
+    "nl-NL": {
+        True: "Bedankt. Alles is geregeld. Tot ziens.",
+        False: "Bedankt voor het gesprek. We kunnen het een andere keer opnieuw proberen.",
+    },
+    "pl-PL": {
+        True: "Dziękuję. Wszystko jest załatwione. Do widzenia.",
+        False: "Dziękuję za rozmowę. Możemy spróbować ponownie innym razem.",
+    },
+    "pt-PT": {
+        True: "Obrigado. Está tudo resolvido. Até breve.",
+        False: "Obrigado pela conversa. Podemos tentar de novo noutra ocasião.",
+    },
+}
+
+
+def neutral_closing_fallback(scene_info: dict, successful: bool) -> str:
+    locale = scene_info.get("target_locale", "")
+    if locale not in _NEUTRAL_CLOSINGS:
+        language_locales = {
+            "English": "en-GB",
+            "German": "de-DE",
+            "Italian": "it-IT",
+            "Portuguese": "pt-PT",
+            "Spanish": "es-ES",
+        }
+        locale = language_locales.get(
+            scene_info.get("target_language", ""),
+            "en-GB",
+        )
+    return _NEUTRAL_CLOSINGS[locale][successful]
+
+
+def _valid_closing(result: ClosingPersonaMessage) -> bool:
+    message = result.message.strip()
+    punctuation_target = message.rstrip('"”’')
+    return bool(
+        message
+        and result.expects_reply is False
+        and not punctuation_target.endswith(("?", "？", "؟", "՞"))
+    )
+
+
+def _closing_prompt(state: State) -> str:
+    scene_info = state["scene_info"]
+    persona = scene_info.get("persona", {})
+    successful = state.get("goal_achieved", False)
+    final_scene = scene_info.get("is_final_scene", False)
+    learner_level = scene_info.get("learner_level")
+    adaptation = (
+        f"Adapt vocabulary, grammar, and sentence length to CEFR {learner_level}."
+        if learner_level
+        else "Use clear language adapted to what the learner demonstrated."
+    )
+    if not successful:
+        closure_shape = (
+            "The turn limit was reached before the learner achieved the goal. "
+            "Close neutrally, encourage a future retry, and must not claim success."
+        )
+    elif final_scene:
+        closure_shape = (
+            "This is the final scene: resolve the main outcome, confirm success, "
+            "close the complete story using the adventure ending, and say farewell."
+        )
+    else:
+        closure_shape = (
+            "This is not the final scene. Acknowledge the outcome, provide the final "
+            "information, bridge naturally to the next scene, and close."
+        )
+    return f"""
+You are the persona giving the final response in a spoken-language adventure.
+Return a structured closing message in {scene_info.get('target_language', 'the target language')}.
+The message must be declarative, must set expects_reply to false, must not ask a
+question, and must not request or imply another learner response.
+
+Persona: {persona.get('first_name', '')} {persona.get('last_name', '')}
+Role: {persona.get('role', '')}
+Character: {persona.get('description', '')}
+Learner-language adaptation: {adaptation}
+Scene goal: {scene_info.get('goal', '')}
+Exit condition: {scene_info.get('exit', '')}
+Authored ending: {scene_info.get('ending', '')}
+Final scene: {final_scene}
+Next-scene transition context: {scene_info.get('next_scene')}
+Overall adventure ending: {scene_info.get('adventure_ending', '')}
+
+Closure requirements: {closure_shape}
+""".strip()
+
+
+@observe(name="closing_persona_answer")
+def closing_persona_actor(state: State):
+    if state.get("max_cycle_achieved", False) and not state.get(
+        "goal_achieved",
+        False,
+    ):
+        return {
+            "messages": [
+                AIMessage(content=neutral_closing_fallback(
+                    state["scene_info"],
+                    False,
+                ))
+            ]
+        }
+    prompt_messages = [SystemMessage(content=_closing_prompt(state))]
+    prompt_messages.extend(
+        message
+        for message in state["messages"]
+        if isinstance(message, (HumanMessage, AIMessage))
+    )
+    closing_llm = llm.with_structured_output(
+        ClosingPersonaMessage,
+        method="json_schema",
+    )
+    for attempt in range(2):
+        try:
+            result = closing_llm.invoke(prompt_messages)
+            if _valid_closing(result):
+                return {"messages": [AIMessage(content=result.message.strip())]}
+            invalid_message = result.message
+        except Exception:
+            invalid_message = ""
+        if attempt == 0:
+            prompt_messages = [
+                *prompt_messages,
+                AIMessage(content=invalid_message),
+                SystemMessage(content=(
+                    "The previous closing was invalid. Return a non-empty declarative "
+                    "closing with expects_reply false. Do not end with question "
+                    "punctuation and do not ask for a reply."
+                )),
+            ]
+    return {
+        "messages": [
+            AIMessage(content=neutral_closing_fallback(
+                state["scene_info"],
+                state.get("goal_achieved", False),
+            ))
+        ]
+    }
+
 @observe(name="correct_student_message")
 def message_corrector(state:State):
     print_state(f"message_corrector received state: \n", state)
     background = [state['corrections'][0]]
-    for message in state['messages'][1:-1]:
+    for message in state['messages'][1:]:
         background.append(message)
     print("background: \n", background)
     try:
@@ -272,7 +445,7 @@ def router_1(state:State):
     conversation = state["messages"][1:]
     goal = state["scene_info"].get("goal", "No goal defined")
     language = state["scene_info"].get("target_language", "Portuguese")
-    cycle_counter = session['cycle_count']
+    cycle_counter = session.get('cycle_count', 0)
     print(f"conversation so far: \n{conversation}")
     print(f"goal: {goal}")
     prompt = f"""
@@ -292,6 +465,9 @@ def router_1(state:State):
 
     GOAL DEFINITION:
     {goal}
+
+    EXIT CONDITION:
+    {state["scene_info"].get("exit", "No exit condition defined")}
     
     CONVERSATION:
     {conversation}
@@ -303,9 +479,11 @@ def router_1(state:State):
     # messages
     system_message = [SystemMessage(content=prompt, type="system")]
 
-    human_messages = [msg for msg in state["messages"] if isinstance ( msg, HumanMessage)]
-    ai_messages = [msg for msg in state["messages"] if isinstance ( msg, AIMessage)]
-    messages = system_message + human_messages + ai_messages
+    transcript = [
+        msg for msg in state["messages"]
+        if isinstance(msg, (HumanMessage, AIMessage))
+    ]
+    messages = system_message + transcript
 
     classifier_llm = llm.with_structured_output(MessageClassifier, method="json_schema")
     # Here the method 'json_schema' is used which is keeping the output limited to the provided BaseModel
@@ -315,7 +493,7 @@ def router_1(state:State):
     print("Decision router 1: next_step = " ,next_step.action_to_take)
 
     max_cycle_achieved = False
-    if cycle_counter > (MAX_CYCLE - 1):
+    if cycle_counter + 1 >= MAX_CYCLE:
         max_cycle_achieved = True
 
     if next_step.action_to_take == "finish" :
@@ -326,14 +504,16 @@ def router_1(state:State):
     else:
         goal_achieved = False
 
-    scene_completed = goal_achieved or max_cycle_achieved
-    next_scene_unlocked = True
+    attempt_ended = goal_achieved or max_cycle_achieved
+    scene_completed = goal_achieved
+    next_scene_unlocked = goal_achieved
     if scene_completed:
         scene_is_indeed_last, reason = dm.scene_is_last(state["adventure_id"], state["scene_id"])
         if scene_is_indeed_last:
             next_scene_unlocked = False
     return { "goal_achieved" : goal_achieved,
              "max_cycle_achieved" : max_cycle_achieved,
+             "attempt_ended": attempt_ended,
              "scene_completed" : scene_completed,
              "next_scene_unlocked" : next_scene_unlocked,}
 
@@ -376,6 +556,8 @@ def session_evaluator(state:State):
     - Do not invent words or phrases the student did not use.
     - Be encouraging, constructive, and concise.
     - If a category has no examples, return an empty list.
+    - If the turn limit ended the attempt before the goal was achieved, state
+      that outcome neutrally, recommend a retake, and never claim success.
     
     The output must be provided in a JSON format.
     """
@@ -427,6 +609,9 @@ def router_2(state:State):
             or not "scene_completed" in state
             or not "scene_id" in state):
         return {"adventure_completed" : adventure_completed}
+
+    if state.get("attempt_ended", False) and not state["goal_achieved"]:
+        return {"adventure_completed": False}
 
     if state["scene_completed"] and state["goal_achieved"]:
         session["cycle_count"] = 0
@@ -585,6 +770,12 @@ def scene_end_check(state:State)->bool:
         return False
     return state.get("goal_achieved", False) or state.get("max_cycle_achieved", False)
 
+
+def response_path(state: State) -> Literal["ordinary", "closing"]:
+    if state.get("goal_achieved", False) or state.get("max_cycle_achieved", False):
+        return "closing"
+    return "ordinary"
+
 def adventure_end_check(state:State)->bool:
     print("ADVENTURE_END_CHECK", state.get("adventure_completed", False))
     if not "adventure_completed" in state:
@@ -592,23 +783,25 @@ def adventure_end_check(state:State)->bool:
     return state.get("adventure_completed", False)
 
 graph_builder.add_node("persona_actor", persona_actor)
+graph_builder.add_node("closing_persona_actor", closing_persona_actor)
 graph_builder.add_node("message_corrector", message_corrector)
 graph_builder.add_node("router_1", router_1)
 graph_builder.add_node("session_evaluator", session_evaluator)
 graph_builder.add_node("router_2", router_2)
 graph_builder.add_node("adventure_evaluator", adventure_evaluator)
 
-graph_builder.add_edge(START, "persona_actor")
-graph_builder.add_edge("persona_actor", "message_corrector")
+graph_builder.add_edge(START, "message_corrector")
 graph_builder.add_edge("message_corrector", "router_1")
 graph_builder.add_conditional_edges(
     "router_1",
-    scene_end_check,
+    response_path,
     {
-        True: "session_evaluator",
-        False: END
+        "ordinary": "persona_actor",
+        "closing": "closing_persona_actor",
     }
 )
+graph_builder.add_edge("persona_actor", END)
+graph_builder.add_edge("closing_persona_actor", "session_evaluator")
 graph_builder.add_edge("session_evaluator", "router_2")
 graph_builder.add_conditional_edges(
     "router_2",
@@ -646,8 +839,14 @@ def get_persona_reply(adventure_id:int, scene_id:int, student_message:str, threa
         return None, "could not derive the scene"
     scene_info = {}
     scene_info["target_language"] = student_adventure_status["target_language"]
+    scene_info["target_locale"] = student_adventure_status.get("target_locale", "")
     scene_info["title"] = student_adventure_status["title"]
     scene_info["description"] = student_adventure_status["description"]
+    scene_info["adventure_ending"] = student_adventure_status.get(
+        "cliff_hanger",
+        "",
+    )
+    scene_info["learner_level"] = student_adventure_status.get("current_level")
 
     all_adventure_scenes = student_adventure_status["scenes"]
     scene = [scene for scene in all_adventure_scenes if scene.get("scene_id",-1) == scene_id]
@@ -660,6 +859,18 @@ def get_persona_reply(adventure_id:int, scene_id:int, student_message:str, threa
     scene_info["steps"] = scene[0]["steps"]
     scene_info["exit"] = scene[0]["exit"]
     scene_info["ending"] = scene[0]["ending"]
+    scene_index = all_adventure_scenes.index(scene[0])
+    scene_info["is_final_scene"] = scene_index == len(all_adventure_scenes) - 1
+    if scene_info["is_final_scene"]:
+        scene_info["next_scene"] = None
+    else:
+        next_scene = all_adventure_scenes[scene_index + 1]
+        scene_info["next_scene"] = {
+            "title": next_scene.get("title", ""),
+            "location": next_scene.get("location", ""),
+            "situation": next_scene.get("situation", ""),
+            "intro": next_scene.get("intro", ""),
+        }
     # config tells LangGraph which conversation it is working on using thread_id.
     # Imagine that you have three students simultaneously using LinguAdventure.
     # Each student is having a conversation with a persona.
@@ -734,6 +945,7 @@ def get_persona_reply(adventure_id:int, scene_id:int, student_message:str, threa
             ],
             "goal_achieved": False,
             "max_cycle_achieved": False,
+            "attempt_ended": False,
             "scene_completed": False,
             "adventure_completed": False,
             "next_scene_unlocked": False,
@@ -749,7 +961,7 @@ def get_persona_reply(adventure_id:int, scene_id:int, student_message:str, threa
     # 4. Save checkpoints of the updated state under thread 101.
     try:
         final_state = graph.invoke(input_state, config=config)
-        if final_state["scene_completed"]:
+        if final_state.get("attempt_ended", False):
             # if the scene is completed, we need a reset of the thread_id so that
             del session["thread_id"]
     except (KeyError, SQLAlchemyError) as e:

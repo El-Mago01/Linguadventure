@@ -10,6 +10,7 @@ class State(TypedDict):
     scene_info: dict
     goal_achieved: bool
     max_cycle_achieved: bool
+    attempt_ended: bool
     scene_completed: bool
     next_scene_unlocked: bool
     adventure_completed: bool

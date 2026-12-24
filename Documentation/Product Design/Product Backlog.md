@@ -1,6 +1,6 @@
 # LinguAdventure product backlog
 
-Last implementation review: **2026-12-22**
+Last implementation review: **2026-12-24**
 
 LinguAdventure has progressed from a proof of concept to a strong functional
 MVP candidate for local testing and a tightly controlled pilot. The complete
@@ -42,8 +42,8 @@ Status meanings:
 | P0-6 | PostgreSQL, schema migrations, and database constraints | Critical for many users — enables safe concurrent writes and repeatable upgrades | 🟠 SQLite with useful constraints and two explicit migrations | 28–45k |
 | P0-7 | Durable multi-worker conversation state | Critical for scaling — conversations must survive restarts and work across servers | 🔴 Active graph state remains in memory | 22–36k |
 | P0-8 | Production deployment baseline | Critical — secure HTTPS deployment, production WSGI server, health checks, and controlled configuration | 🔴 Missing | 20–32k |
-| P0-9 | Reliable isolated tests and CI pipeline | Critical — prevents broken or unsafe releases | 🟡 343 isolated Python tests and 9 frontend suites; CI/release gates missing | 28–45k |
-| P1-10 | LLM reliability, retries, timeouts, fallbacks, and cost limits | High — prevents hanging conversations, uncontrolled cost, and poor recovery | 🟠 Image boundary hardened; primary text flows incomplete | 20–34k |
+| P0-9 | Reliable isolated tests and CI pipeline | Critical — prevents broken or unsafe releases | 🟡 355 isolated Python tests and 9 frontend suites; CI/release gates missing | 28–45k |
+| P1-10 | LLM reliability, retries, timeouts, fallbacks, and cost limits | High — prevents hanging conversations, uncontrolled cost, and poor recovery | 🟠 Image and scene-closure boundaries hardened; primary text flows incomplete | 20–34k |
 | P1-11 | Observability, monitoring, and incident response | High — makes production problems detectable and diagnosable | 🟠 Langfuse, logs, and admin audit events exist; monitoring/alerts missing | 16–26k |
 | P1-12 | Backups and disaster recovery | High — protects learner progress and content | 🔴 No automated production backup/restore process | 12–20k |
 | P1-13 | Production image/audio storage | High — local files do not work reliably across multiple servers | 🟡 Local filesystem | 14–24k |
@@ -172,7 +172,7 @@ Flask explicitly says its built-in development server and debugger must not be u
 
 ### P0-9: Testing and delivery
 
-The current baseline is now **343 isolated Python tests and 9 frontend test
+The current baseline is now **355 isolated Python tests and 9 frontend test
 suites** in the latest local verification. Runtime `langfuse` and development
 `pytest` dependencies are declared in `pyproject.toml`. This materially improves
 the foundation, but does not replace the release controls below:
@@ -379,9 +379,16 @@ preconditions rather than administrator convention.
 - Learners can register, authenticate, select locale-appropriate published
   adventures, progress through ordered scenes, converse with personas, retake
   scenes, receive scene/adventure evaluation, and review their learning journey.
-- Scene completion now preserves the persona's final reply and audio, presents
-  an explicit completion notice, and waits for the learner to open the prepared
-  feedback before scrolling and moving keyboard focus to it.
+- Scene completion now classifies the learner contribution before generating a
+  response. Successful turns receive a validated declarative persona closure
+  that is included in evaluation and persistence; question-like output is
+  corrected once and then replaced by a target-locale fallback. The final reply
+  and audio remain visible above distinct scene/adventure notices, and detailed
+  feedback opens only on explicit learner action.
+- A turn-limit ending is an unsuccessful temporary attempt: it receives a
+  neutral closing and retry-oriented feedback, returns `attempt_ended: true`
+  with `scene_completed: false`, does not persist success or unlock progress,
+  and presents a Retake action.
 - Administrators can manage locale-aware personas and immutable adventure
   editions, generate images, create AI-assisted adventures, culturally localize
   published adventures, refine proposals, and save validated drafts.

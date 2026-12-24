@@ -73,7 +73,7 @@ function makeElement(id, handlers) {
     };
 }
 
-async function completeScene() {
+async function completeScene(turnOverrides = {}) {
     const handlers = new Map();
     const elements = new Map();
     const createdElements = [];
@@ -131,6 +131,7 @@ async function completeScene() {
                         next_scene_id: 3,
                         next_scene_unlocked: true,
                         feedback: {summary: 'You completed the scene.'},
+                        ...turnOverrides,
                     };
                 }
                 return {
@@ -371,6 +372,59 @@ test('a completing turn leaves the final persona reply visible until feedback is
     assert.equal(result.getElement('reflection').scrollCalls, 0);
     assert.equal(result.audioInstances.at(-1)?.playCalls, 1);
     assert.equal(result.audioInstances.at(-1)?.pauseCalls, 0);
+});
+
+test('ordinary completion notice appears beneath the final persona reply', async () => {
+    const result = await completeScene();
+    const transcript = result.getElement('transcript');
+    const notice = result.getElement('closed-note');
+
+    assert.equal(
+        result.getElement('closed-note-title').textContent,
+        'Scene complete. Continue when you are ready.',
+    );
+    assert.equal(notice.classList.contains('hidden'), false);
+    assert.ok(
+        result.createdElements.some(
+            element => element.textContent === 'Foi um prazer. Ate logo!',
+        ),
+    );
+    assert.ok(transcript.children.length > 0);
+});
+
+test('final-scene completion uses the adventure-complete notice', async () => {
+    const result = await completeScene({
+        adventure_completed: true,
+        next_scene_id: null,
+        next_scene_unlocked: false,
+    });
+
+    assert.equal(
+        result.getElement('closed-note-title').textContent,
+        'Adventure complete. The story has concluded.',
+    );
+});
+
+test('unsuccessful turn-limit ending offers a retake without claiming completion', async () => {
+    const result = await completeScene({
+        scene_completed: false,
+        adventure_completed: false,
+        attempt_ended: true,
+        next_scene_id: 3,
+        next_scene_unlocked: false,
+        feedback: {goal_achieved: false},
+    });
+
+    assert.equal(result.getElement('closed-note').classList.contains('hidden'), false);
+    assert.equal(result.getElement('closed-note-title').textContent, 'Attempt ended');
+    assert.equal(result.getElement('closed-retake-button').classList.contains('hidden'), false);
+    assert.equal(result.getElement('message-form').classList.contains('hidden'), true);
+    assert.equal(result.getElement('reflection-heading').textContent, 'Attempt ended');
+    assert.equal(
+        result.getElement('feedback-message').textContent,
+        'This attempt ended before the scene goal was reached.',
+    );
+    assert.doesNotMatch(result.getElement('closed-note-title').textContent, /complete/i);
 });
 
 test('the feedback action reveals, scrolls to, and focuses the scene feedback', async () => {

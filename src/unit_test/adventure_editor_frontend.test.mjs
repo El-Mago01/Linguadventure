@@ -3,6 +3,22 @@ import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
 
+const editorTemplate = readFileSync(
+    new URL('../../templates/admin/adventure_editor.html', import.meta.url),
+    'utf8',
+);
+
+test('ending field explains the declarative closure contract', () => {
+    const endingField = editorTemplate.match(
+        /<label for="sceneEnding">[\s\S]*?<\/div>/,
+    )?.[0] ?? '';
+
+    assert.match(endingField, /final declarative response/i);
+    assert.match(endingField, /next scene/i);
+    assert.match(endingField, /final scene/i);
+    assert.match(endingField, /must not ask a question/i);
+});
+
 const template = readFileSync(
     new URL('../../templates/admin/adventure_editor.html', import.meta.url),
     'utf8',
