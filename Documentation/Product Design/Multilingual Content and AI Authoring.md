@@ -228,20 +228,21 @@ These frontend files are not exact operational backups. Existing image paths
 still depend on the managed image directories, and exact recovery requires the
 SQLite database and managed images together.
 
-## Optional MC-5 boundary
+## MC-5 current-schema catalog recovery
 
-Generic current-schema v2 import/export and automated static reseeding are
-optional, deferred infrastructure. They become valuable when LinguAdventure
-needs repeatable catalog deployment across environments, version-controlled
-static catalogs, bulk transfer without manual correction, or independent
-distribution of locale bundles.
+MC-5A provides a current-schema, read-only catalog export that is separate from
+the historical v2 locale bundles. An administrator may download one validated
+`CatalogBackupV1` JSON document from `/api/admin/catalog-backup`. It preserves
+portable family, content, source, edition, lifecycle, scene, and persona
+relationships; embeds managed JPEG assets by SHA-256; and protects the complete
+payload with a deterministic content digest. SQL integer IDs are intentionally
+excluded.
 
-MC-5 is not a prerequisite for the AI creator or converter. AI output can use
-the existing structured contract for deterministic validation, then enter an
-administrator preview and be persisted through application services. A
-converter-specific service can explicitly preserve `family_id`, set
-`source_content_id`, and create the appropriate target-locale draft without a
-general-purpose bundle importer.
+MC-5B remains necessary before this file becomes a recovery mechanism: uploaded
+backup inspection, conflict reporting, staged image handling, and atomic
+restoration into an empty content catalog are not implemented yet. Until that
+slice is complete and round-trip verified, exact operational recovery still
+requires the SQLite database and managed image directories together.
 
 ## AI creator and converter boundary
 

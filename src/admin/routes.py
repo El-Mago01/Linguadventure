@@ -42,6 +42,7 @@ from src.adventures.image_generation import (
     ImageGenerationService,
     OpenAIImageGateway,
 )
+from src.adventures.catalog_backup import CatalogBackupError
 from src.adventures.ai_localizer import (
     LocalizationDraftRefinementRequest,
     LocalizationDraftRefinementService,
@@ -222,6 +223,51 @@ def create_adventure_with_ai():
         "admin/adventure_creator.html",
         student=current_user,
     )
+
+
+@admin.route("/api/admin/catalog-backup", methods=["GET"])
+@admin_required(api=True, user_getter=lambda: current_user)
+def download_catalog_backup():
+    """Download a validated, self-contained snapshot of the content catalog."""
+
+    try:
+        backup = dm.export_catalog_backup(
+            current_app.static_folder,
+            static_url_path=current_app.static_url_path or "/static",
+        )
+    except CatalogBackupError:
+        logger.warning(
+            "Catalog backup rejected inconsistent content actor_id=%s",
+            current_user.student_id,
+        )
+        record_admin_action(
+            actor_id=current_user.student_id,
+            action="catalog_backup.export",
+            target="catalog:all",
+            success=False,
+        )
+        return jsonify({
+            "message": (
+                "The catalog backup could not be created because stored "
+                "content or a managed image is inconsistent."
+            )
+        }), 409
+    record_admin_action(
+        actor_id=current_user.student_id,
+        action="catalog_backup.export",
+        target="catalog:all",
+        success=True,
+    )
+    timestamp = backup.exported_at.strftime("%Y%m%dT%H%M%SZ")
+    response = current_app.response_class(
+        backup.model_dump_json(indent=2) + "\n",
+        mimetype="application/json",
+    )
+    response.headers["Content-Disposition"] = (
+        "attachment; filename="
+        f"linguadventure-catalog-{timestamp}.json"
+    )
+    return response
 
 
 @admin.route(

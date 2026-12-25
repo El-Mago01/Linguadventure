@@ -7,6 +7,27 @@ suggests existing personas from the selected target locale, and keeps work in
 the browser until the final save. Saving creates the adventure, scenes, and any
 new personas together as drafts, then opens the normal Adventure Editor.
 
+### Download a catalog backup
+
+MC-5A provides a read-only, administrator-only download at
+`/api/admin/catalog-backup`. Opening that address while signed in as an
+administrator downloads one versioned JSON file containing all current
+adventure editions, scenes, personas, family and localization relationships,
+lifecycle states, and embedded managed JPEG images. Portable UUID references
+are preserved; database-specific integer IDs are not included.
+
+The download is validated before it is returned. Embedded images are
+deduplicated and SHA-256 checked, and a whole-catalog digest detects later
+changes to content or relationships. A missing or invalid managed image blocks
+the download instead of silently producing an incomplete backup.
+
+This is currently an export-only safety checkpoint. Upload inspection and
+atomic restoration into an empty catalog are planned for MC-5B. Do not delete a
+database or its managed images on the strength of the JSON download until that
+round-trip restore has been implemented and verified. The Adventure Editor's
+ordinary **Export JSON** remains a reusable single-adventure authoring template,
+not a catalog backup.
+
 ### 1. Start with an authoring brief
 
 The administrator opens “Create adventure with AI” and provides as much or as little information as available:

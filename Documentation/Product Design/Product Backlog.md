@@ -205,7 +205,7 @@ renumbered.
 | MC-2 | Static-content preservation | Update JSON export, generate and validate a v2 bundle for every populated locale, and inspect the result before deleting development data. | 🟢 Complete |
 | MC-3 | Locale-aware persistence and clean reset | Recreate the development database with adventure/persona families, localized variants, versions, source relationships, and lifecycle status. No legacy data migration is required. | 🟢 Complete |
 | MC-4 | Locale-aware administration and learner selection | Filter administration by locale, expose only same-locale personas to an adventure, enforce the rule server-side, and route learners to suitable content. | 🟢 Complete |
-| MC-5 | Optional v2 import/export and static reseeding | If operational scale requires it, import locale bundles atomically, map portable references to SQL IDs, export portable bundles, and reseed an environment. This is optional infrastructure rather than a prerequisite for AI authoring. | ⏸ Optional / deferred |
+| MC-5 | Current-schema catalog backup and restore | Export a self-contained, validated catalog backup, inspect it safely, map portable references to SQL IDs, and restore an empty content catalog atomically. | 🟡 MC-5A read-only catalog export complete; guarded restore remains |
 | MC-6 | AI adventure creator | Generate structured adventure/persona drafts from locale, intrinsic adventure complexity, learning objectives, scenario, duration, and safety constraints. Adapt persona language to the learner separately, and keep proficiency evaluation blind to both learner level and adventure complexity. Validate, preview, and store drafts through the application data managers before publication. | 🟡 MC-6a–c complete; MC-6d refinement substantial partial |
 | MC-7 | AI converter/localizer | Create related target-locale variants while preserving family lineage, pedagogical intent, narrative roles, and safety rules. Localization is the default; translation is optional. | 🟢 MC-7A–E complete |
 | MC-8 | Quality and publishing gates | Add linguistic, CEFR, continuity, safety, provenance, native-speaker review, versioning, and controlled publishing checks. | 🟡 Immutable versioning and controlled publishing implemented; formal readiness/quality gates remain |
@@ -248,7 +248,26 @@ renumbered.
 - Regenerated and validated the MC-2 checkpoint with 2 bundles, 4 adventures, 10 scenes, 8 personas, 3 derived-duration warnings, and 0 errors.
 - Recreated the full development database on 2026-12-11. Immediately after the reset, all account, progress, session, and content tables were empty; the pre-reset database remains in an ignored timestamped backup.
 
-### MC-5: Optional v2 import/export and static reseeding
+### MC-5: Current-schema catalog backup and restore
+
+- **MC-5A — read-only catalog export (complete).** Administrators can download a
+  versioned `CatalogBackupV1` JSON document from the admin-only
+  `/api/admin/catalog-backup` endpoint. It preserves current adventure and
+  persona families, portable content and source identities, locales, versions,
+  lifecycle states, every current content field, stable scene order and keys,
+  and portable scene-to-persona references without retaining SQL IDs. Managed
+  JPEGs are embedded, SHA-256 verified, and deduplicated. A whole-catalog
+  content digest detects metadata or relationship changes. Export validates
+  the complete result before download and records a structured audit event.
+- The current development catalog was exported read-only as 8 adventures, 32
+  scenes, 16 personas, and 21 distinct managed assets. The validated JSON is
+  approximately 7 MB. This verification did not modify the catalog.
+- **MC-5B remains:** inspect an uploaded backup, verify all constraints before
+  writing, and restore into an empty content catalog in one transaction with
+  staged-image cleanup and a semantic round-trip test.
+- A discoverable administration-page workflow and restoration report can be
+  added with MC-5B; MC-5A's authenticated download endpoint is already usable
+  directly in a browser.
 
 - The current frontend adventure and persona JSON workflow is the preferred
   prototype solution for reusing authored content. Its form-oriented files
@@ -258,16 +277,9 @@ renumbered.
   they are authoring templates, not an exact database restore mechanism.
 - Exact operational backup currently means preserving the SQLite database and
   the managed adventure/persona image directories together.
-- A generic v2 importer/exporter is not required before MC-6 or MC-7. AI drafts
-  may be validated with the existing structured contract, previewed in the
-  administration interface, and persisted through dedicated application
-  services that deliberately set family and source lineage.
-- Reconsider MC-5 when multiple deployment environments, a large catalog,
-  automated catalog deployment, version-controlled static content, or bulk
-  cross-installation transfer makes manual correction impractical.
-- If implemented later, the current-schema exporter must preserve existing
-  portable identities and version metadata. The MC-2 `static_export` command
-  remains a legacy checkpoint tool and must not be used on the current schema.
+- The historical MC-2 `static_export` command remains a legacy checkpoint tool
+  and must not be used on the current schema. `CatalogBackupV1` is deliberately
+  separate from that former v2 locale-bundle format.
 
 ### MC-6: AI adventure creator
 
