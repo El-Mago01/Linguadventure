@@ -286,14 +286,14 @@ renumbered.
   `linguadventure verify` validates safe paths, archive limits, SQLite
   integrity, foreign keys, schema fingerprint, table and administrator counts,
   exact members, and every byte hash without exposing identities or transcripts.
-- Confirmed restore requires the exact `RESTORE FULL APPLICATION` text, a
-  separate rollback path, and an offline SQLite target with no journal/WAL/SHM
-  sidecars. It stages and verifies all content, preserves the current targets
-  in a normal or raw forensic rollback archive, replaces the database and both
-  managed directories, verifies the installed result, and restores every
-  original target if publication fails. Active `InMemorySaver` conversations,
-  secrets, logs, caches, legacy image folders, scheduling, encryption, and
-  off-site retention remain out of scope.
+- Confirmed restore requires the exact `RESTORE FULL APPLICATION` text and an
+  offline SQLite target with no journal/WAL/SHM sidecars; the short command
+  chooses a protected rollback path automatically. It stages and verifies all
+  content, preserves the current targets in a normal or raw forensic rollback
+  archive, replaces the database and both managed directories, verifies the
+  installed result, and restores every original target if publication fails.
+  Active `InMemorySaver` conversations, secrets, logs, caches, legacy image
+  folders, scheduling, encryption, and off-site retention remain out of scope.
 - `linguadventure restore` verifies the selected or newest set, handles a
   deleted SQLite target, prompts for the exact confirmation text, and assigns a
   protected rollback path automatically. The installed command bootstraps its
@@ -301,11 +301,14 @@ renumbered.
   are required.
 - Unavailable backup output directories are reported as controlled CLI errors
   with the resolved path and permission guidance instead of raw tracebacks.
-- The operator runbook now provides a five-step, copy-paste procedure for an
-  isolated recovery drill, structural and browser verification, RPO/RTO
-  recording, protected backup automation, and recurring drills/PostgreSQL
-  planning. The procedure is documented but has not been executed against a
-  production deployment; operational approval and evidence remain P1-12 work.
+- The operator runbook now provides a complete procedure for an isolated
+  recovery drill, structural and browser verification, RPO/RTO recording,
+  protected backup automation, and recurring drills/PostgreSQL planning. It
+  distinguishes immediate automatic rollback, retained normal pre-restore
+  archives, raw forensic archives, and manual rollback restoration, including
+  retention and incident guidance. The procedure is documented but has not
+  been executed against a production deployment; operational approval and
+  evidence remain P1-12 work.
 
 - The current frontend adventure and persona JSON workflow is the preferred
   prototype solution for reusing authored content. Its form-oriented files

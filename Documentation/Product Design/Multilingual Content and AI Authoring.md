@@ -250,8 +250,12 @@ sets, validate them without exposing learner content, and perform a confirmed
 staged restore with an automatically retained pre-restore rollback archive.
 The application ZIP includes accounts and persisted learner history but not
 secrets, logs, caches, legacy image folders, or unfinished process-local
-LangGraph conversations. Scheduling, encryption, off-site retention, and
-production recovery drills remain operational work under P1-12.
+LangGraph conversations. Restore failures rename the original targets back
+automatically; a normal retained rollback ZIP can be verified and restored
+later, while a raw archive from a missing or corrupt former database is
+forensic evidence rather than a guaranteed automatic restore source.
+Scheduling, encryption, off-site retention, and production recovery drills
+remain operational work under P1-12.
 
 ## AI creator and converter boundary
 

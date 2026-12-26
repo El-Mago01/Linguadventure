@@ -21,6 +21,12 @@ deduplicated and SHA-256 checked, and a whole-catalog digest detects later
 changes to content or relationships. A missing or invalid managed image blocks
 the download instead of silently producing an incomplete backup.
 
+The browser normally saves this JSON in its configured Downloads directory. A
+website can suggest the timestamped filename but cannot silently select another
+directory on the administrator's computer. Server operators can instead use
+`linguadventure backup` to place the catalog JSON and full application ZIP
+together in one UTC-dated server-side backup directory.
+
 To recover catalog content:
 
 1. Select the catalog JSON file (maximum 64 MiB) and choose **Inspect backup**.
@@ -40,14 +46,78 @@ To recover catalog content:
 The restore is atomic: it rechecks the empty destination, rejects conflicting
 digest-named images, and removes newly created files if database or filesystem
 work fails. It never restores or deletes accounts or learner history. For a
-full application recovery—including learners, progress, sessions, and
-messages—use the offline operator workflow described in
-`Documentation/Operations/application_backup_and_restore.md`: `linguadventure
-backup`, `linguadventure verify`, and `linguadventure restore`. These archives
-contain sensitive account and transcript data and are intentionally unavailable
-in the browser. The
-Adventure Editor's ordinary **Export JSON** remains a reusable
+full application recovery—including learners, progress, sessions, messages,
+evaluations, SQL identities, catalog content, and managed images—use the
+offline operator workflow below. Application and rollback ZIPs contain
+sensitive account and transcript data and are intentionally unavailable in the
+browser. The Adventure Editor's ordinary **Export JSON** remains a reusable
 single-adventure authoring template, not a catalog backup.
+
+### Full application backup for server administrators
+
+These commands are for an administrator with access to the LinguAdventure
+server, not for ordinary learners or browser-only content authors.
+
+```bash
+linguadventure backup
+linguadventure verify
+linguadventure restore
+```
+
+`linguadventure backup` creates one directory under
+`secure/backup/<UTC timestamp>/` containing:
+
+- `linguadventure-catalog.json`, the portable catalog recovery file; and
+- `linguadventure-application.zip`, the complete persisted application state.
+
+The application ZIP includes accounts and password hashes, administrator roles,
+learner reservations and progress, sessions, messages, evaluations, all catalog
+rows, and managed adventure/persona images. It excludes `.env`, API keys, logs,
+caches, unrelated files, and unfinished in-memory conversations.
+
+`linguadventure verify` validates the newest backup set without writing
+application state. Supply a dated set directory to verify another set. Never
+restore a set that does not verify successfully.
+
+`linguadventure restore` verifies and restores the newest set by default. Stop
+all web and worker processes first. The command requires the exact confirmation
+text `RESTORE FULL APPLICATION`, replaces the complete persisted state, and can
+recover when the SQLite file was deleted. The application ZIP already contains
+the catalog, so do not import the catalog JSON first.
+
+### Restore rollback options
+
+Before replacing anything, every executing full restore creates a durable
+pre-restore ZIP under `secure/backup/rollbacks/`. It then stages and verifies
+the incoming database and images. If publication fails, the command
+automatically restores the temporarily preserved original targets.
+
+The two protections are different:
+
+- **Automatic rollback** runs immediately when the current restore fails.
+- **The pre-restore rollback ZIP** remains after a successful restore so an
+  administrator can later return to the former application state.
+
+To return to a normal pre-restore archive, keep the application offline and
+run:
+
+```bash
+linguadventure verify secure/backup/rollbacks/pre-restore-TIMESTAMP.zip
+linguadventure restore secure/backup/rollbacks/pre-restore-TIMESTAMP.zip
+```
+
+The rollback operation creates another safety archive before changing state.
+If the former SQLite database was missing or corrupt, the saved rollback may be
+a raw forensic archive rather than an automatically restorable backup. Preserve
+such an archive for controlled manual recovery; do not force it through the
+restore command.
+
+Keep every application or rollback ZIP protected until login, catalog, learner
+progress, completed sessions, feedback, and representative images have been
+verified. Rollback ZIPs are not automatically deleted or rotated. The complete
+operator procedure, exit codes, recovery drill, and retention requirements are
+documented in the
+[application backup and restore runbook](../Operations/application_backup_and_restore.md).
 
 ### 1. Start with an authoring brief
 

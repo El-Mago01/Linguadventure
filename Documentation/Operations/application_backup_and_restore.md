@@ -1,202 +1,282 @@
-# Persistent application backup and offline restore:
- A separate full-application backup/restore procedure is implemented for accounts and learner progress.
+# Application backup, verification, restore, and rollback
 
-The distinction is:
+This runbook is for administrators who operate the LinguAdventure server. An
+ordinary learner does not need to perform backup or recovery actions.
 
-| Backup | Format | Contains |
-|---|---|---|
-| Catalog backup | Downloaded JSON | Adventures, personas, scenes, images |
-| Application backup | Operator-created ZIP | Complete SQLite database plus managed images |
+All commands below use the installed `linguadventure` executable. They do not
+require `PYTHONPATH`, Flask application arguments, or direct database paths.
 
-The application ZIP includes:
+## Choose the correct recovery artifact
 
-- Accounts and password hashes
-- Administrator roles
-- Adventure reservations and learner progress
-- Sessions, messages and evaluations
-- Adventures, personas and scenes
-- Managed adventure/persona images
+| Artifact | Created by | Contains | Intended use |
+|---|---|---|---|
+| Catalog JSON | Adventure Administration download or `linguadventure backup` | Adventures, personas, scenes, lineage, lifecycle state, and embedded managed images | Portable catalog recovery into a strictly empty catalog |
+| Application ZIP | `linguadventure backup` | Exact SQLite state plus managed adventure/persona images | Full recovery of accounts, roles, progress, sessions, messages, evaluations, catalog content, SQL identities, and images |
+| Pre-restore rollback ZIP | Automatically created by `linguadventure restore` | The application state that existed immediately before that restore | Reversing a completed restore or preserving the former state for investigation |
 
-It deliberately excludes .env, API keys, logs and unfinished in-memory conversations.
+The browser catalog JSON does **not** contain accounts, password hashes,
+reservations, learner progress, sessions, messages, or evaluations. Do not use
+it when full application recovery is required.
 
-## Create the full backup
+Application and rollback ZIPs contain sensitive personal data, including
+password hashes and transcripts. Store and transfer them only through an
+approved encrypted, access-controlled channel.
+
+## What is and is not included
+
+The application ZIP contains the complete SQLite database and regular files
+under:
+
+- `static/images/adventures/`
+- `static/images/personas/`
+
+It does not contain `.env`, API keys, other secrets, logs, caches, unrelated
+static files, legacy image folders, or unfinished conversations held only in
+LangGraph's process-local `InMemorySaver`.
+
+## Quick command reference
+
+From any directory in the configured LinguAdventure environment:
+
+```bash
+linguadventure backup
+linguadventure verify
+linguadventure restore
+```
+
+`verify` and `restore` select the newest timestamped backup-set directory that
+contains an application archive when no target is supplied. Verification still
+has to succeed before restoration can continue. Pass a set directory or an
+application ZIP to use a specific artifact:
+
+```bash
+linguadventure verify secure/backup/20261226T153000Z
+linguadventure restore secure/backup/20261226T153000Z
+```
+
+The commands also accept `--root DIRECTORY`. For scheduled deployments, the
+same value can be supplied through `LINGUADVENTURE_BACKUP_ROOT`.
+
+## Create a dated backup set
+
+A short maintenance window is recommended so the database and managed images
+represent the same operational moment. Stop or quiesce application writes,
+then run:
+
+```bash
+linguadventure backup
+```
+
+The default result is:
+
+```text
+secure/backup/
+└── 20261226T153000Z/
+    ├── linguadventure-application.zip
+    └── linguadventure-catalog.json
+```
+
+The set is staged before publication. Its directory has mode `0700`; both
+artifacts have mode `0600`. The default backup root is Git-ignored, but Git
+ignore is not encryption or off-site protection.
+
+Backup creation:
+
+- uses SQLite's backup API for a consistent database snapshot;
+- validates SQLite integrity and foreign keys;
+- checks that every managed database image reference is captured;
+- hashes the database, assets, and manifests;
+- refuses to overwrite an existing set; and
+- removes an incomplete staging directory if creation fails.
+
+The browser's **Download catalog backup** action remains available for an
+ad-hoc portable catalog copy. A website can suggest a filename but cannot
+silently select a directory on the administrator's computer, so the browser
+uses its configured Downloads location or asks where to save the JSON.
+
+## Verify without changing application state
+
+Verify the newest set:
+
+```bash
+linguadventure verify
+```
+
+Verify a specific set:
+
+```bash
+linguadventure verify secure/backup/20261226T153000Z
+```
+
+Verify a standalone application or rollback ZIP:
+
+```bash
+linguadventure verify secure/backup/rollbacks/pre-restore-TIMESTAMP.zip
+```
+
+Verification is read-only. For a dated set it validates both artifacts. Checks
+include canonical archive paths, exact members, entry and expansion limits,
+compression-ratio protection, every byte hash, manifest digests, SQLite
+integrity, foreign keys, schema compatibility, table counts, administrator
+count, catalog portable references, and catalog embedded-image integrity.
+When the target is a standalone application or rollback ZIP, only that ZIP is
+verified; no catalog sidecar is expected.
+
+A successful command prints the verified location and content digests. It does
+not print account identities, password hashes, or transcripts.
+
+## Restore the complete application offline
+
+Restoration replaces the complete persisted application state. It is not a
+catalog merge.
+
+Before restoring:
+
+1. Use the same application/schema version that created the backup.
+2. Stop every LinguAdventure web and worker process.
+3. Ensure no SQLite `-journal`, `-wal`, or `-shm` sidecar remains from a running
+   process. Do not delete a sidecar belonging to an active process.
+4. Run `linguadventure verify` and resolve every blocker.
+
+Restore the newest set:
+
+```bash
+linguadventure restore
+```
+
+Or select one explicitly:
+
+```bash
+linguadventure restore secure/backup/20261226T153000Z
+```
+
+The command verifies the selected artifact again and prompts for this exact
+text:
+
+```text
+RESTORE FULL APPLICATION
+```
+
+It handles a completely deleted SQLite target by creating a protected
+placeholder for the guarded restore. The application ZIP already contains the
+catalog, so do not import the catalog JSON first.
+
+## How rollback protection works
+
+Every executing restore protects the current state before replacement.
+
+1. A durable pre-restore rollback ZIP is created.
+2. The incoming database and both managed image directories are extracted into
+   same-filesystem staging locations and verified.
+3. The current database and managed image directories are renamed to hidden
+   temporary locations.
+4. The staged targets are published and verified again.
+5. On success, the hidden temporary originals are removed; the durable rollback
+   ZIP remains.
+6. On failure after publication starts, newly published targets are removed and
+   the hidden originals are renamed back automatically.
+
+For a normal timestamped set, the durable archive is written under:
+
+```text
+secure/backup/rollbacks/pre-restore-TIMESTAMP.zip
+```
+
+The restore output prints the exact rollback path. Multiple restores create
+multiple archives; they are not automatically rotated or deleted.
+
+### Automatic rollback versus the rollback ZIP
+
+- **Automatic rollback** is the immediate rename-back operation used when the
+  current restore fails. It attempts to leave the application exactly as it was
+  before the command.
+- **The rollback ZIP** is a durable full-state snapshot retained even after a
+  successful restore. Use it if later login or functional checks show that the
+  restored state is unsuitable.
+
+If the former SQLite file is missing or too corrupt for a normal backup, the
+command creates a **raw forensic rollback ZIP** instead of discarding the
+available bytes and managed images. A raw forensic archive is evidence, not a
+validated `ApplicationBackupV1`, and may not be automatically verifiable or
+restorable. Preserve it for manual recovery or investigation. When the former
+database was completely absent, its raw placeholder does not represent a
+usable database.
+
+## Manually return to the pre-restore state
+
+Only a normal, successfully verified pre-restore ZIP can be restored
+automatically. Stop the application first, then run:
+
+```bash
+linguadventure verify secure/backup/rollbacks/pre-restore-TIMESTAMP.zip
+linguadventure restore secure/backup/rollbacks/pre-restore-TIMESTAMP.zip
+```
+
+Type `RESTORE FULL APPLICATION` when prompted. This rollback operation is
+itself a restore, so the command first creates another pre-restore safety
+archive and prints its location.
+
+If the former database was missing or corrupt, treat its rollback as
+potentially raw. If `linguadventure verify` rejects it as a normal application
+backup, do not force an automatic restore. Preserve the file and use a
+controlled manual recovery process.
+
+## Result and exit-code interpretation
+
+| Exit code | Meaning | Required action |
+|---:|---|---|
+| `0` | Operation succeeded | Record the result and continue verification |
+| `1` | General operator or configuration error | Read the displayed message; keep the application stopped until resolved |
+| `2` | Command or argument usage error | Correct the command syntax or target |
+| `3` | Backup verification failed | Do not restore; investigate or choose another artifact |
+| `4` | Backup creation or restore target/configuration failed | Correct paths, permissions, configuration, or confirmation |
+| `5` | Restore failed, but automatic rollback restored the original targets | Keep the service stopped, inspect logs and rollback artifacts |
+| `6` | Restore failed and automatic rollback needs operator attention | Treat as an incident; do not start the service until targets are reconciled |
+
+No non-zero result should be treated as a successful backup or restore.
+
+## Post-restore acceptance checks
+
+Keep the application offline until structural verification completes. The
+restore command verifies the installed database hashes, schema, table counts,
+SQLite integrity, foreign keys, and managed assets before reporting success.
+Retain the source-set verification output and run any additional incident
+checks required by the deployment runbook.
+
+Start the application and use only approved synthetic accounts for these five
+manual checks:
+
+1. **Authentication:** sign in and out as the synthetic learner and synthetic
+   administrator; confirm expected roles and invalid-credential rejection.
+2. **Administration catalog:** compare adventure/persona totals, locales,
+   lifecycle states, and a known adventure's scenes with the pre-restore record.
+3. **Learner journey:** confirm expected reserved, in-progress, and completed
+   adventures and scene progress.
+4. **Completed session:** open one known completed session and wrap-up; confirm
+   transcript, completion state, scene feedback, and adventure feedback. Do not
+   submit a new AI turn during recovery validation.
+5. **Managed images:** confirm a known adventure image and persona portrait load
+   in both administrator and learner views.
+
+Keep the pre-restore ZIP until these checks are signed off. If approved
+synthetic data does not exist, record the browser checks as blocked; do not use
+a real learner's credentials or transcript as a substitute.
+
+## Isolated recovery drill
+
+Never test restoration against the live development or production targets.
+Create a disposable application tree and explicit SQLite URI. This advanced
+drill is the one place where the underlying Flask command is used, because it
+must bind restore to the disposable database rather than the configured live
+database. Stop or quiesce the local application before copying its current
+database and static tree into the drill directory.
 
 From the repository root:
-
-```bash
-linguadventure backup
-```
-
-This creates `secure/backup/<UTC timestamp>/` containing both
-`linguadventure-application.zip` and `linguadventure-catalog.json`. The backup
-root is Git-ignored. Set `LINGUADVENTURE_BACKUP_ROOT` only when deployment uses
-a protected external backup volume.
-
-Validate it immediately:
-
-```bash
-linguadventure verify
-```
-
-This is currently an operator command, not a browser download and not an automatically scheduled backup.
-The archive contains personal information and must be encrypted and access-controlled.
-
-## Restore accounts and progress
-
-Use the same application version that created the backup. Stop every LinguAdventure process first, then inspect
-the archive:
-
-```bash
-linguadventure verify
-```
-
-Then restore:
-
-```bash
-linguadventure restore
-```
-
-Both commands select the newest timestamped set by default. Pass a set
-directory explicitly to select another one. Restore asks for the exact text
-`RESTORE FULL APPLICATION`, handles a missing SQLite target, and writes an
-automatic pre-restore archive under `secure/backup/rollbacks/`.
-
-The restore replaces the entire persisted state, so you do not need to import the catalog JSON first. Afterward,
-verify login, learner progress, completed sessions, catalog content and images before restarting normal service.
-
-The full procedure is documented in application_backup_and_restore.md.
-
-Most important limitation: the procedure only helps if an application ZIP was created before the database was lost.
-Existing catalog JSON files cannot reconstruct accounts or progress. Automatic scheduling, encryption and
-off-site retention are still operational work.
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-=======================================================================================
-
-# Persisted application backup and offline restore
-
-`CatalogBackupV1` is the portable browser workflow for content catalogs.
-`ApplicationBackupV1` is the operator workflow for the complete persisted
-SQLite state and the lowercase managed image directories. It includes account
-password hashes, learner profiles, progress, evaluations, sessions, and
-messages. Store every archive as sensitive personal data.
-
-It does not include `.env`, secrets, logs, caches, the legacy uppercase or copy
-image folders, unrelated static files, or unfinished LangGraph conversations
-held in `InMemorySaver`.
-
-## Create a backup
-
-From the repository root with the normal application environment configured:
-
-```bash
-linguadventure backup
-```
-
-The command uses SQLite's backup API, verifies database integrity and foreign
-keys, captures regular files under `static/images/adventures/` and
-`static/images/personas/`, checks database image references, and publishes the
-dated backup set atomically. The directory uses mode `0700`; both artifacts use
-mode `0600`.
-
-A short maintenance window is recommended so database and filesystem content
-represent the same operational moment. The command detects files that change
-while being copied and aborts without publishing a partial archive.
-
-## Inspect without writing
-
-```bash
-linguadventure verify
-```
-
-Pass a backup-set directory to verify a specific set. Inspection validates archive paths,
-member limits, hashes, the manifest digest, SQLite integrity, foreign keys,
-schema fingerprint, table counts, administrator count, and managed assets. It
-does not write application state or print learner identities or transcripts.
-CLI exit codes distinguish invalid archives (`3`), creation or target failures
-(`4`), restore failures that were rolled back successfully (`5`), and rollback
-failures requiring immediate operator attention (`6`). Click argument errors
-continue to use Click's standard exit code `2`.
-
-## Restore offline
-
-Stop every web and worker process first. Ensure the configured SQLite database
-has no `-journal`, `-wal`, or `-shm` sidecar. Then run:
-
-```bash
-linguadventure restore
-```
-
-Pass a backup-set directory to restore a specific set. Restore verifies both
-artifacts, requires the exact confirmation text, and chooses a protected,
-unique rollback path automatically.
-
-Before replacement, the command captures the current targets. If the current
-SQLite file is corrupt, it creates a raw forensic rollback archive rather than
-discarding the bytes. The incoming database and both managed directories are
-staged and verified, published by same-filesystem renames, and verified again.
-Any failure restores the original targets; a rollback failure is reported as
-requiring immediate operator attention.
-
-Keep the pre-restore archive until application login, catalog access, learner
-history, and a representative completed session have been checked. Restrict
-archive permissions and transfer it only through an approved encrypted storage
-channel.
-
-## Five-step production-readiness procedure
-
-These are operational steps. The first recovery drill is deliberately manual;
-backup creation, transfer, retention, and alerts should then be automated by
-the deployment platform. Run the following commands from the repository root.
-
-### 1. Run an isolated recovery drill
-
-Choose a maintenance window, stop all LinguAdventure web and worker processes,
-and record the start time. Do not copy `.env` into the drill. The commands below
-write only to a newly created directory under `/tmp`; the source backup command
-reads the configured application database and managed images.
 
 ```bash
 REPO_ROOT="$(pwd -P)"
 DRILL_ROOT="$(mktemp -d /tmp/linguadventure-recovery-drill.XXXXXX)"
 chmod 700 "$DRILL_ROOT"
-BACKUP="$DRILL_ROOT/source-application.zip"
-ROLLBACK="$DRILL_ROOT/pre-restore-rollback.zip"
-POST_RESTORE="$DRILL_ROOT/post-restore.zip"
-FLASK="$REPO_ROOT/.venv/bin/flask"
-PYTHON="$REPO_ROOT/.venv/bin/python"
-date -u +%FT%TZ > "$DRILL_ROOT/drill-started-at.txt"
-
-env PYTHONPATH=. LINGUADVENTURE_LOG_FILE="$DRILL_ROOT/source.log" \
-  "$FLASK" --app src.app application-backup create --output "$BACKUP"
-env PYTHONPATH=. LINGUADVENTURE_LOG_FILE="$DRILL_ROOT/source.log" \
-  "$FLASK" --app src.app application-backup inspect "$BACKUP"
-```
-
-Prepare an isolated application tree and a disposable target database. The
-database copy is required because restore refuses to target a missing database.
-If the deployment uses a non-default configured database path, copy that file
-instead of `data/linguadventure.sqlite`.
-
-```bash
 mkdir -p "$DRILL_ROOT/app/data"
 cp -a src templates static "$DRILL_ROOT/app/"
 cp data/linguadventure.sqlite "$DRILL_ROOT/app/data/drill.sqlite"
@@ -204,11 +284,13 @@ cp data/linguadventure.sqlite "$DRILL_ROOT/app/data/drill.sqlite"
 DRILL_DB="$DRILL_ROOT/app/data/drill.sqlite"
 DRILL_DB_URI="sqlite:///$DRILL_DB"
 DRILL_APP="src.app:create_app(database_uri='$DRILL_DB_URI')"
+FLASK="$REPO_ROOT/.venv/bin/flask"
+APPLICATION_ZIP="$REPO_ROOT/secure/backup/TIMESTAMP/linguadventure-application.zip"
+ROLLBACK="$DRILL_ROOT/pre-restore-rollback.zip"
 ```
 
-Check that no `drill.sqlite-journal`, `drill.sqlite-wal`, or
-`drill.sqlite-shm` file exists. Do not delete a sidecar belonging to a running
-application. Execute the restore only against the disposable app tree:
+Replace `TIMESTAMP` with the selected set directory. Do not copy `.env`. Verify
+and restore only inside the disposable tree:
 
 ```bash
 (
@@ -216,133 +298,39 @@ application. Execute the restore only against the disposable app tree:
   env PYTHONPATH="$DRILL_ROOT/app" \
     FLASK_SECRET_KEY="recovery-drill-only-secret" \
     LINGUADVENTURE_LOG_FILE="$DRILL_ROOT/drill.log" \
-    "$FLASK" --app "$DRILL_APP" application-backup inspect "$BACKUP"
+    "$FLASK" --app "$DRILL_APP" application-backup inspect "$APPLICATION_ZIP"
 
   env PYTHONPATH="$DRILL_ROOT/app" \
     FLASK_SECRET_KEY="recovery-drill-only-secret" \
     LINGUADVENTURE_LOG_FILE="$DRILL_ROOT/drill.log" \
-    "$FLASK" --app "$DRILL_APP" application-backup restore "$BACKUP" \
+    "$FLASK" --app "$DRILL_APP" application-backup restore "$APPLICATION_ZIP" \
       --execute \
       --confirm "RESTORE FULL APPLICATION" \
       --rollback-output "$ROLLBACK"
 )
 ```
 
-Any non-zero exit is a failed drill. Preserve the drill directory and logs for
-diagnosis. Exit `5` means the failed restore rolled back successfully; exit `6`
-means the rollback itself needs immediate operator attention.
+Run the post-restore checks against the isolated server on a non-production
+port. Record backup age, start and finish times, restore duration, archive size,
+verification results, and corrective actions. Product and operations owners
+must approve target recovery point (RPO) and recovery time (RTO) objectives.
 
-### 2. Verify the recovered state
-
-Create a second archive from the restored copy, inspect both recovery artifacts,
-and compare the source and recovered content digests and manifest counts:
-
-```bash
-(
-  cd "$DRILL_ROOT/app"
-  env PYTHONPATH="$DRILL_ROOT/app" \
-    FLASK_SECRET_KEY="recovery-drill-only-secret" \
-    LINGUADVENTURE_LOG_FILE="$DRILL_ROOT/drill.log" \
-    "$FLASK" --app "$DRILL_APP" application-backup create \
-      --output "$POST_RESTORE"
-
-  env PYTHONPATH="$DRILL_ROOT/app" \
-    FLASK_SECRET_KEY="recovery-drill-only-secret" \
-    LINGUADVENTURE_LOG_FILE="$DRILL_ROOT/drill.log" \
-    "$FLASK" --app "$DRILL_APP" application-backup inspect "$ROLLBACK"
-)
-
-env PYTHONPATH="$DRILL_ROOT/app" "$PYTHON" -c \
-  'import sys; from src.operations.application_backup import inspect_application_backup as inspect; source=inspect(sys.argv[1]); restored=inspect(sys.argv[2]); assert source.content_digest == restored.content_digest, "content digest differs"; assert source.table_counts == restored.table_counts, "table counts differ"; assert source.asset_count == restored.asset_count, "asset count differs"; print("Source and restored backup metadata match.")' \
-  "$BACKUP" "$POST_RESTORE"
-
-"$PYTHON" -c \
-  'import sqlite3, sys; connection=sqlite3.connect(sys.argv[1]); integrity=connection.execute("PRAGMA integrity_check").fetchall(); foreign_keys=connection.execute("PRAGMA foreign_key_check").fetchall(); connection.close(); assert integrity == [("ok",)], integrity; assert not foreign_keys, foreign_keys; print("SQLite integrity and foreign keys are valid.")' \
-  "$DRILL_DB"
-```
-
-Then start only the isolated copy on a different local port:
-
-```bash
-(
-  cd "$DRILL_ROOT/app"
-  env PYTHONPATH="$DRILL_ROOT/app" \
-    FLASK_SECRET_KEY="recovery-drill-only-secret" \
-    LINGUADVENTURE_LOG_FILE="$DRILL_ROOT/drill.log" \
-    "$FLASK" --app "$DRILL_APP" run --host 127.0.0.1 --port 5051
-)
-```
-
-Use only approved synthetic accounts that already existed when the backup was
-made; do not use a real learner's credentials. Complete these five manual
-checks and record pass/fail plus a screenshot or sanitized note for each:
-
-1. **Authentication:** sign in as the synthetic learner, sign out, then sign in
-   as the synthetic administrator. Confirm the expected account name and role
-   appear and that invalid credentials are still rejected.
-2. **Administration catalog:** open Adventure Administration and compare the
-   visible adventure/persona totals, locales, lifecycle states, and one known
-   adventure's scenes with the pre-drill record or source environment.
-3. **Learner journey:** sign in as the synthetic learner and confirm its
-   reserved/in-progress/completed adventures and scene progress are present in
-   the expected categories.
-4. **Completed session:** open one known completed session and its wrap-up.
-   Confirm the transcript, completion state, scene feedback, and adventure
-   feedback that existed at backup time can be read. Do not submit a new turn.
-5. **Managed images:** open at least one restored adventure image and one
-   restored persona portrait from the admin and learner views. Confirm the
-   expected images load, not a broken URL or unrelated placeholder.
-
-Do not start a live AI scene during this offline validation. Stop the drill
-server with `Ctrl-C`. If the source data has no approved synthetic learner,
-record the browser checks as blocked and arrange test data before accepting the
-recovery process; do not inspect a real learner's transcript as a substitute.
-
-### 3. Record and approve RPO and RTO
-
-Record the backup manifest creation time, drill start and finish times, archive
-size, restore duration, verification result, and any corrective action. The
-measured recovery time objective (RTO) is the interval from starting recovery
-to completing functional verification. The demonstrated recovery point
-objective (RPO) is the age of the restored backup at the simulated incident
-time. Product and operations owners must approve target RPO/RTO values; they
-cannot be inferred from repository tests.
-
-### 4. Automate protected backups and monitoring
-
-Configure the deployment scheduler to stop or quiesce application writes, run
-`application-backup create` to a new timestamped path, run `inspect`, encrypt
-the archive, and transfer it to approved off-site storage. The automation must:
-
-- run as a dedicated account with the minimum required read/write access;
-- never place encryption keys beside the archive or in the repository;
-- keep at least one independent/off-site copy and prevent silent overwrites;
-- enforce an owner-approved daily/weekly/monthly retention policy;
-- alert on every non-zero exit and on a missing expected backup;
-- periodically test that stored archives can be downloaded and inspected; and
-- avoid logging archive contents, learner data, secrets, or transcripts.
-
-The exact scheduler, encryption, storage, and retention commands depend on the
-hosting platform and must be documented in its protected operations runbook.
-
-### 5. Repeat drills and plan the database migration
-
-Repeat steps 1–3 at least quarterly and after schema, storage, deployment, or
-restore-code changes. Rotate the account used for the browser checks, record
-results, and track failures to closure. Keep the pre-restore rollback archive
-until verification is signed off; afterward move required evidence to approved
-encrypted storage and securely dispose of unneeded drill copies according to
-the retention policy. The printed `DRILL_ROOT` is the exact disposable scope;
-review it before deleting it.
-
-If production moves to PostgreSQL, do not reuse this SQLite workflow. Define
-and test native PostgreSQL backups, transaction-log archiving/point-in-time
-recovery, roles, encryption, retention, monitoring, and a coordinated restore
-of database state plus managed images before cutover.
-
-## Remaining production operations
+## Retention and remaining production controls
 
 The repository does not schedule backups, encrypt archives, upload them
-off-site, enforce retention, alert on failures, or run recurring restoration
-drills. Those controls remain P1-12 deployment and operations work. PostgreSQL
-will require a separate native backup and point-in-time recovery design.
+off-site, enforce retention, alert on missing backups, or run recurring drills.
+Deployment operations must provide those controls.
+
+At minimum:
+
+- keep an independent encrypted off-site copy;
+- prevent silent overwrites;
+- define daily, weekly, monthly, and rollback retention;
+- alert on every non-zero exit and missing expected backup;
+- test download, verification, and restoration at least quarterly and after
+  schema, storage, deployment, or restore-code changes; and
+- securely dispose of expired archives without deleting any artifact still
+  required for an incident, investigation, or signed-off rollback window.
+
+PostgreSQL requires a separate native backup and point-in-time recovery design;
+do not reuse this SQLite workflow after a database-platform migration.
