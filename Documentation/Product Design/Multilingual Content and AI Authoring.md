@@ -244,10 +244,11 @@ empty destination, and restore catalog rows and managed JPEGs atomically with
 round-trip verification.
 
 MC-5C adds a separate offline operator workflow for persisted application
-state. `flask application-backup` packages a consistent SQLite snapshot and the
-lowercase managed image directories, validates them without exposing learner
-content, and performs a confirmed staged restore with a retained pre-restore
-rollback archive. This includes accounts and persisted learner history but not
+state. The short `linguadventure backup`, `linguadventure verify`, and
+`linguadventure restore` commands create dated application-plus-catalog backup
+sets, validate them without exposing learner content, and perform a confirmed
+staged restore with an automatically retained pre-restore rollback archive.
+The application ZIP includes accounts and persisted learner history but not
 secrets, logs, caches, legacy image folders, or unfinished process-local
 LangGraph conversations. Scheduling, encryption, off-site retention, and
 production recovery drills remain operational work under P1-12.

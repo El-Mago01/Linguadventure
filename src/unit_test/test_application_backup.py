@@ -315,6 +315,35 @@ def test_application_backup_cli_creates_and_inspects_json_report(
     ]
 
 
+def test_cli_create_reports_unavailable_output_directory(tmp_path: Path):
+    cli = importlib.import_module("src.operations.application_backup_cli")
+    database_path = tmp_path / "linguadventure.sqlite"
+    static_root = tmp_path / "static"
+    app = Flask("backup-output-error", static_folder=str(static_root))
+    app.config.update(
+        SECRET_KEY="test-secret",
+        SQLALCHEMY_DATABASE_URI=f"sqlite:///{database_path}",
+    )
+    db.init_app(app)
+    app.cli.add_command(cli.application_backup_cli)
+    with app.app_context():
+        db.create_all()
+    unavailable_directory = tmp_path / "not-a-directory"
+    unavailable_directory.write_text("occupied by a file", encoding="utf-8")
+
+    result = app.test_cli_runner().invoke(args=[
+        "application-backup",
+        "create",
+        "--output",
+        str(unavailable_directory / "backup.zip"),
+    ])
+
+    assert result.exit_code == 4
+    assert "backup output directory is unavailable" in result.output
+    assert str(unavailable_directory.resolve()) in result.output
+    assert "Traceback" not in result.output
+
+
 def test_application_factory_registers_backup_cli(tmp_path: Path):
     from src.app import create_app
 
@@ -331,6 +360,21 @@ def test_application_factory_registers_backup_cli(tmp_path: Path):
     assert "create" in result.output
     assert "inspect" in result.output
     assert "restore" in result.output
+
+
+def test_default_app_resolves_backup_database_inside_repository_data():
+    from src.app import create_app
+    from src.operations.application_backup_cli import _configured_paths
+
+    repository_root = Path(__file__).resolve().parents[2]
+    app = create_app(config={"TESTING": True, "SECRET_KEY": "test-secret"})
+
+    with app.app_context():
+        database_path, _static_root = _configured_paths()
+
+    assert database_path == (
+        repository_root / "data" / "linguadventure.sqlite"
+    ).resolve()
 
 
 def test_cli_uses_distinct_exit_code_for_invalid_archive(tmp_path: Path):

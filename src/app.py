@@ -19,6 +19,9 @@ from flask import Flask
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
+DEFAULT_DATABASE_URI = (
+    f"sqlite:///{(PROJECT_ROOT / 'data' / 'linguadventure.sqlite').as_posix()}"
+)
 load_dotenv(dotenv_path=PROJECT_ROOT / ".env", override=False)
 
 configured_log_file = Path(
@@ -60,7 +63,7 @@ def create_app(database_uri=None, config=None):
     this_app = Flask(__name__, template_folder="../templates", static_folder="../static")
     this_app.config.from_mapping(
         SQLALCHEMY_DATABASE_URI=(
-            database_uri or "sqlite:///../../data/linguadventure.sqlite"
+            database_uri or DEFAULT_DATABASE_URI
         ),
         SECRET_KEY=os.getenv("FLASK_SECRET_KEY"),
         LOG_FILE=str(LOG_FILE_PATH),

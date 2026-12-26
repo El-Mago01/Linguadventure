@@ -42,7 +42,7 @@ Status meanings:
 | P0-6 | PostgreSQL, schema migrations, and database constraints | Critical for many users — enables safe concurrent writes and repeatable upgrades | 🟠 SQLite with useful constraints and two explicit migrations | 28–45k |
 | P0-7 | Durable multi-worker conversation state | Critical for scaling — conversations must survive restarts and work across servers | 🔴 Active graph state remains in memory | 22–36k |
 | P0-8 | Production deployment baseline | Critical — secure HTTPS deployment, production WSGI server, health checks, and controlled configuration | 🔴 Missing | 20–32k |
-| P0-9 | Reliable isolated tests and CI pipeline | Critical — prevents broken or unsafe releases | 🟡 409 isolated Python tests and 9 frontend suites; CI/release gates missing | 28–45k |
+| P0-9 | Reliable isolated tests and CI pipeline | Critical — prevents broken or unsafe releases | 🟡 416 isolated Python tests and 9 frontend suites; CI/release gates missing | 28–45k |
 | P1-10 | LLM reliability, retries, timeouts, fallbacks, and cost limits | High — prevents hanging conversations, uncontrolled cost, and poor recovery | 🟠 Image, ordinary-turn, and scene-closure boundaries hardened; primary text flows incomplete | 20–34k |
 | P1-11 | Observability, monitoring, and incident response | High — makes production problems detectable and diagnosable | 🟠 Langfuse, logs, and admin audit events exist; monitoring/alerts missing | 16–26k |
 | P1-12 | Backups and disaster recovery | High — protects learner progress and content | 🟠 Verified offline SQLite-plus-images backup/restore complete; scheduling, off-site retention, encryption, monitoring, and production drills remain | 12–20k |
@@ -172,7 +172,7 @@ Flask explicitly says its built-in development server and debugger must not be u
 
 ### P0-9: Testing and delivery
 
-The current baseline is now **409 isolated Python tests and 9 frontend test
+The current baseline is now **416 isolated Python tests and 9 frontend test
 suites** in the latest local verification. Runtime `langfuse` and development
 `pytest` dependencies are declared in `pyproject.toml`. This materially improves
 the foundation, but does not replace the release controls below:
@@ -279,12 +279,13 @@ renumbered.
   cleanup, browser token invalidation, and semantic export → restore → export
   digest equality.
 - **MC-5C — full persisted-application backup and offline recovery
-  (complete).** The `flask application-backup` CLI creates a mode-`0600`,
-  versioned ZIP containing a consistent SQLite snapshot, the lowercase managed
-  adventure/persona image directories, and a hash-protected manifest. Read-only
-  inspection validates safe paths, archive limits, SQLite integrity, foreign
-  keys, schema fingerprint, table and administrator counts, exact members, and
-  every byte hash without exposing identities or transcripts.
+  (complete).** The short `linguadventure backup` command creates a mode-`0700`
+  UTC-dated recovery set containing a mode-`0600` portable catalog JSON and a
+  versioned application ZIP with a consistent SQLite snapshot, the lowercase
+  managed adventure/persona image directories, and a hash-protected manifest.
+  `linguadventure verify` validates safe paths, archive limits, SQLite
+  integrity, foreign keys, schema fingerprint, table and administrator counts,
+  exact members, and every byte hash without exposing identities or transcripts.
 - Confirmed restore requires the exact `RESTORE FULL APPLICATION` text, a
   separate rollback path, and an offline SQLite target with no journal/WAL/SHM
   sidecars. It stages and verifies all content, preserves the current targets
@@ -293,6 +294,18 @@ renumbered.
   original target if publication fails. Active `InMemorySaver` conversations,
   secrets, logs, caches, legacy image folders, scheduling, encryption, and
   off-site retention remain out of scope.
+- `linguadventure restore` verifies the selected or newest set, handles a
+  deleted SQLite target, prompts for the exact confirmation text, and assigns a
+  protected rollback path automatically. The installed command bootstraps its
+  own project imports, so no manual `PYTHONPATH` or Flask application arguments
+  are required.
+- Unavailable backup output directories are reported as controlled CLI errors
+  with the resolved path and permission guidance instead of raw tracebacks.
+- The operator runbook now provides a five-step, copy-paste procedure for an
+  isolated recovery drill, structural and browser verification, RPO/RTO
+  recording, protected backup automation, and recurring drills/PostgreSQL
+  planning. The procedure is documented but has not been executed against a
+  production deployment; operational approval and evidence remain P1-12 work.
 
 - The current frontend adventure and persona JSON workflow is the preferred
   prototype solution for reusing authored content. Its form-oriented files

@@ -420,7 +420,13 @@ def create_application_backup(
         output_path.is_relative_to(root) for root in managed_roots
     ):
         raise ApplicationBackupCreationError("backup output path is unsafe")
-    output_path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+    except OSError as exc:
+        raise ApplicationBackupCreationError(
+            "backup output directory is unavailable: "
+            f"{output_path.parent} (check the path and write permissions)"
+        ) from exc
 
     temporary_archive: Path | None = None
     try:
