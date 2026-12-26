@@ -5,7 +5,7 @@ on:
 
 jobs:
   build:
-    runs-on:ubuntu-latest
+    runs-on: ubuntu-latest
     steps:
-      name: trigger_echo
+      - name: trigger_echo
       run: echo "THIS IS A MAGO TEST"
