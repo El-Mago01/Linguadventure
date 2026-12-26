@@ -66,6 +66,31 @@
                 </div>
             </div>
         </div>
+
+        <section class="mb-6 rounded-2xl border border-white/10 bg-slate-900/70 p-6" aria-labelledby="catalog-backup-heading">
+            <div class="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+                <div>
+                    <h2 id="catalog-backup-heading" class="text-lg font-semibold">Catalog backup and restore</h2>
+                    <p class="mt-1 max-w-3xl text-sm leading-relaxed text-slate-400">Download a self-contained catalog recovery file, or inspect a JSON backup before restoring it into a strictly empty catalog. This is separate from the single-adventure and persona templates used for authoring.</p>
+                </div>
+                <a href="/api/admin/catalog-backup" download class="inline-flex shrink-0 items-center justify-center rounded-xl border border-teal-400/40 px-4 py-2.5 text-sm font-semibold text-teal-200 transition hover:bg-teal-400/10">Download catalog backup</a>
+            </div>
+            <div class="mt-5 grid gap-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
+                <label class="block text-sm font-medium text-slate-200" for="catalog-backup-file">
+                    Catalog backup JSON (maximum 64 MiB)
+                    <input id="catalog-backup-file" type="file" accept="application/json,.json" class="mt-2 block w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2.5 text-sm text-slate-300 file:mr-4 file:rounded-lg file:border-0 file:bg-teal-400 file:px-3 file:py-2 file:font-semibold file:text-slate-950" />
+                </label>
+                <button id="catalog-backup-inspect" type="button" class="rounded-xl bg-sky-300 px-5 py-3 text-sm font-semibold text-slate-950 transition hover:bg-sky-200 disabled:cursor-not-allowed disabled:opacity-50">Inspect backup</button>
+            </div>
+            <div id="catalog-backup-report" role="status" aria-live="polite" class="mt-4 min-h-12 rounded-xl border border-white/10 bg-slate-950/70 px-4 py-3 text-sm leading-relaxed text-slate-300">Select a backup and inspect it. Inspection never writes catalog data.</div>
+            <div class="mt-5 grid gap-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
+                <label class="block text-sm font-medium text-slate-200" for="catalog-restore-confirmation">
+                    Type <span class="font-mono text-amber-300">RESTORE EMPTY CATALOG</span> to confirm
+                    <input id="catalog-restore-confirmation" type="text" autocomplete="off" class="mt-2 block w-full rounded-xl border border-white/10 bg-slate-950 px-4 py-2.5 text-sm text-white outline-none focus:border-amber-300" />
+                </label>
+                <button id="catalog-backup-restore" type="button" disabled class="rounded-xl bg-amber-300 px-5 py-3 text-sm font-semibold text-slate-950 transition hover:bg-amber-200 disabled:cursor-not-allowed disabled:opacity-50">Restore inspected backup</button>
+            </div>
+        </section>
         
         <section class="overflow-hidden rounded-2xl border border-white/10 bg-slate-900/70 shadow-2xl shadow-black/20" aria-label="Adventure list">
             <div class="flex flex-col gap-4 border-b border-white/10 p-5 sm:flex-row sm:items-center sm:justify-between">
@@ -134,8 +159,15 @@
         const dialog = document.getElementById('delete-dialog');
         const cancelDelete = document.getElementById('cancel-delete');
         const confirmDelete = document.getElementById('confirm-delete');
+        const catalogFile = document.getElementById('catalog-backup-file');
+        const catalogInspect = document.getElementById('catalog-backup-inspect');
+        const catalogReport = document.getElementById('catalog-backup-report');
+        const catalogConfirmation = document.getElementById('catalog-restore-confirmation');
+        const catalogRestore = document.getElementById('catalog-backup-restore');
         let adventures = [];
         let pendingDelete = null;
+        let catalogInspectionToken = null;
+        const MAX_CATALOG_BACKUP_BYTES = 64 * 1024 * 1024;
 
         function setCount(id, count) {
             document.getElementById(id).textContent = String(count);
@@ -145,6 +177,109 @@
             messageElement.textContent = message;
             messageElement.classList.remove('hidden');
 }
+        function catalogFileSelected() {
+            return catalogFile.files && catalogFile.files[0];
+        }
+        function updateCatalogRestoreState() {
+            catalogRestore.disabled = !catalogInspectionToken
+                || catalogConfirmation.value !== 'RESTORE EMPTY CATALOG';
+        }
+        function invalidateCatalogInspection(message) {
+            catalogInspectionToken = null;
+            catalogReport.textContent = message || 'Inspect the selected backup before restoring it.';
+            updateCatalogRestoreState();
+        }
+        async function responseMessage(response, fallback) {
+            try {
+                const payload = await response.json();
+                return payload.message || fallback;
+            } catch (_error) {
+                return fallback;
+            }
+        }
+        function showCatalogInspection(result) {
+            const counts = result.entity_counts || {};
+            const summary = `${counts.adventures || 0} adventures, ${counts.personas || 0} personas, ${counts.scenes || 0} scenes, ${counts.assets || 0} assets (${result.asset_bytes || 0} bytes).`;
+            const notes = [...(result.warnings || []), ...(result.blockers || [])];
+            catalogReport.textContent = `${summary} ${notes.join(' ')} ${result.can_restore ? 'Restoration is allowed.' : 'Restoration is blocked.'}`.trim();
+        }
+        catalogFile.addEventListener('change', () => {
+            invalidateCatalogInspection('The selected file has changed. Inspect it before restoring.');
+        });
+        catalogConfirmation.addEventListener('input', updateCatalogRestoreState);
+        updateCatalogRestoreState();
+        catalogInspect.addEventListener('click', async () => {
+            const file = catalogFileSelected();
+            if (!file) {
+                invalidateCatalogInspection('Select a catalog backup JSON file.');
+                return;
+            }
+            if (file.size > MAX_CATALOG_BACKUP_BYTES) {
+                invalidateCatalogInspection('The selected backup exceeds the 64 MiB limit.');
+                return;
+            }
+            catalogInspect.disabled = true;
+            catalogRestore.disabled = true;
+            catalogReport.textContent = 'Inspecting backup…';
+            const form = new FormData();
+            form.append('backup', file);
+            try {
+                const response = await fetch('/api/admin/catalog-backup/inspect', {
+                    method: 'POST',
+                    headers: {'Accept': 'application/json'},
+                    body: form,
+                });
+                if (!response.ok) {
+                    throw new Error(await responseMessage(response, `Inspection failed (HTTP ${response.status}).`));
+                }
+                const result = await response.json();
+                catalogInspectionToken = result.can_restore
+                    ? result.inspection_token || null
+                    : null;
+                showCatalogInspection(result);
+            } catch (error) {
+                invalidateCatalogInspection(error.message || 'The backup could not be inspected.');
+            } finally {
+                catalogInspect.disabled = false;
+                updateCatalogRestoreState();
+            }
+        });
+        catalogRestore.addEventListener('click', async () => {
+            const file = catalogFileSelected();
+            if (!file || !catalogInspectionToken
+                    || catalogConfirmation.value !== 'RESTORE EMPTY CATALOG') {
+                updateCatalogRestoreState();
+                return;
+            }
+            const form = new FormData();
+            form.append('backup', file);
+            form.append('inspection_token', catalogInspectionToken);
+            form.append('confirmation', catalogConfirmation.value);
+            catalogInspect.disabled = true;
+            catalogRestore.disabled = true;
+            try {
+                const response = await fetch('/api/admin/catalog-backup/restore', {
+                    method: 'POST',
+                    headers: {'Accept': 'application/json'},
+                    body: form,
+                });
+                if (!response.ok) {
+                    throw new Error(await responseMessage(response, `Restore failed (HTTP ${response.status}).`));
+                }
+                const result = await response.json();
+                const counts = result.restored_counts || {};
+                catalogInspectionToken = null;
+                catalogConfirmation.value = '';
+                catalogReport.textContent = `Restore complete: ${counts.adventures || 0} adventures and ${counts.personas || 0} personas restored.`;
+                showSuccessMessage('Catalog restored successfully.');
+                await loadAdventures();
+            } catch (error) {
+                invalidateCatalogInspection(`${error.message || 'The catalog could not be restored.'} Inspect the backup again.`);
+            } finally {
+                catalogInspect.disabled = false;
+                updateCatalogRestoreState();
+            }
+        });
         function showMessage(message) {
             tbody.replaceChildren();
             const row = document.createElement('tr');

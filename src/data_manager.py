@@ -12,7 +12,11 @@ from src.errors import StudentStorageError, AdventureStorageError
 #Note, seems both db and login_manager are not used. However, they are forwarded to app.py. Do not remove!
 from src.site_landing.data_manager import StudentDataManager
 from src.adventures.data_manager import AdventureDataManager, PersonaDataManager
-from src.adventures.catalog_backup import export_catalog_backup
+from src.adventures.catalog_backup import (
+    export_catalog_backup,
+    inspect_catalog_backup,
+    restore_catalog_backup,
+)
 from src.play.data_manager import SessionDataManager, MessageDataManager
 from typing import Any
 
@@ -85,6 +89,23 @@ class DataManager:
     @staticmethod
     def export_catalog_backup(static_root, *, static_url_path="/static"):
         return export_catalog_backup(
+            static_root,
+            static_url_path=static_url_path,
+        )
+
+    @staticmethod
+    def inspect_catalog_backup(backup):
+        return inspect_catalog_backup(backup)
+
+    @staticmethod
+    def restore_catalog_backup(
+        backup,
+        static_root,
+        *,
+        static_url_path="/static",
+    ):
+        return restore_catalog_backup(
+            backup,
             static_root,
             static_url_path=static_url_path,
         )

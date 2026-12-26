@@ -172,7 +172,7 @@ Flask explicitly says its built-in development server and debugger must not be u
 
 ### P0-9: Testing and delivery
 
-The current baseline is now **361 isolated Python tests and 9 frontend test
+The current baseline is now **394 isolated Python tests and 9 frontend test
 suites** in the latest local verification. Runtime `langfuse` and development
 `pytest` dependencies are declared in `pyproject.toml`. This materially improves
 the foundation, but does not replace the release controls below:
@@ -205,7 +205,7 @@ renumbered.
 | MC-2 | Static-content preservation | Update JSON export, generate and validate a v2 bundle for every populated locale, and inspect the result before deleting development data. | 🟢 Complete |
 | MC-3 | Locale-aware persistence and clean reset | Recreate the development database with adventure/persona families, localized variants, versions, source relationships, and lifecycle status. No legacy data migration is required. | 🟢 Complete |
 | MC-4 | Locale-aware administration and learner selection | Filter administration by locale, expose only same-locale personas to an adventure, enforce the rule server-side, and route learners to suitable content. | 🟢 Complete |
-| MC-5 | Current-schema catalog backup and restore | Export a self-contained, validated catalog backup, inspect it safely, map portable references to SQL IDs, and restore an empty content catalog atomically. | 🟡 MC-5A read-only catalog export complete; guarded restore remains |
+| MC-5 | Current-schema catalog backup and restore | Export a self-contained, validated catalog backup, inspect it safely, map portable references to SQL IDs, and restore an empty content catalog atomically. | 🟢 MC-5A–B complete |
 | MC-6 | AI adventure creator | Generate structured adventure/persona drafts from locale, intrinsic adventure complexity, learning objectives, scenario, duration, and safety constraints. Adapt persona language to the learner separately, and keep proficiency evaluation blind to both learner level and adventure complexity. Validate, preview, and store drafts through the application data managers before publication. | 🟡 MC-6a–c complete; MC-6d refinement substantial partial |
 | MC-7 | AI converter/localizer | Create related target-locale variants while preserving family lineage, pedagogical intent, narrative roles, and safety rules. Localization is the default; translation is optional. | 🟢 MC-7A–E complete |
 | MC-8 | Quality and publishing gates | Add linguistic, CEFR, continuity, safety, provenance, native-speaker review, versioning, and controlled publishing checks. | 🟡 Immutable versioning and controlled publishing implemented; formal readiness/quality gates remain |
@@ -262,12 +262,22 @@ renumbered.
 - The current development catalog was exported read-only as 8 adventures, 32
   scenes, 16 personas, and 21 distinct managed assets. The validated JSON is
   approximately 7 MB. This verification did not modify the catalog.
-- **MC-5B remains:** inspect an uploaded backup, verify all constraints before
-  writing, and restore into an empty content catalog in one transaction with
-  staged-image cleanup and a semantic round-trip test.
-- A discoverable administration-page workflow and restoration report can be
-  added with MC-5B; MC-5A's authenticated download endpoint is already usable
-  directly in a browser.
+- **MC-5B — guarded inspection and atomic restore (complete).** Adventure
+  Administration accepts catalog JSON files up to the 64 MiB request limit,
+  validates them without writing, reports sanitized content and destination
+  counts, and issues a signed 15-minute token only when every catalog and
+  learner-history table is empty. Restore requires the same digest-bound file,
+  token, and exact confirmation text, then rechecks emptiness inside the
+  transaction. It preserves portable identities, lineage, lifecycle states,
+  authored fields, family timestamps, scene/persona relationships, and exact
+  managed JPEG bytes while allocating database-local integer IDs.
+- Assets are staged and hash checked before publication. Digest-named files are
+  reused only when their bytes match; database or filesystem failures roll back
+  rows and remove only newly created final files. Inspection and restore record
+  structured audit outcomes without logging backup contents. Automated tests
+  cover validation, authorization, token binding, account survival, failure
+  cleanup, browser token invalidation, and semantic export → restore → export
+  digest equality.
 
 - The current frontend adventure and persona JSON workflow is the preferred
   prototype solution for reusing authored content. Its form-oriented files
@@ -275,8 +285,10 @@ renumbered.
   the required manual persona reassignment and corrections explicit.
 - Frontend imports intentionally create new content identities and families;
   they are authoring templates, not an exact database restore mechanism.
-- Exact operational backup currently means preserving the SQLite database and
-  the managed adventure/persona image directories together.
+- `CatalogBackupV1` is now the verified catalog-content recovery mechanism.
+  Full-application operational backup, including learner accounts, progress,
+  sessions, and messages, still means preserving the SQLite database and the
+  managed adventure/persona image directories together.
 - The historical MC-2 `static_export` command remains a legacy checkpoint tool
   and must not be used on the current schema. `CatalogBackupV1` is deliberately
   separate from that former v2 locale-bundle format.
@@ -438,10 +450,12 @@ conversation state, P0-8 production deployment, and P0-9 CI/release gates.
 ### Reset and legacy-data decision
 
 The MC-2 checkpoint enabled the completed MC-3 development-database reset. For
-the prototype, frontend JSON import/export now provides practical content reuse
-with manual correction, while an exact recovery copy consists of SQLite plus
-the managed image directories. Full v2 catalog import/export and automated
-static reseeding remain optional future infrastructure.
+the prototype, frontend JSON import/export provides practical authoring-template
+reuse with manual correction, while `CatalogBackupV1` provides verified catalog
+recovery. A full application recovery copy still consists of SQLite plus the
+managed image directories because catalog recovery intentionally excludes
+accounts and learner history. Automated static reseeding remains optional
+future infrastructure.
 
 ## Overall estimate
 

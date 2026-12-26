@@ -21,6 +21,7 @@ function makeElement(tag, id, handlers) {
         tag,
         id,
         value: id === 'status-filter' ? 'all' : '',
+        files: [],
         textContent: '',
         className: '',
         disabled: false,
@@ -71,6 +72,7 @@ async function loadAdmin() {
     const requests = [];
     const requestDetails = [];
     const confirmations = [];
+    const formDataEntries = [];
     const getElement = id => {
         if (!templateIds.has(id)) return null;
         if (!elements.has(id)) {
@@ -126,6 +128,11 @@ async function loadAdmin() {
             confirmations.push(message);
             return true;
         },
+        FormData: class {
+            append(name, value) {
+                formDataEntries.push({name, value});
+            }
+        },
         document: {
             getElementById: getElement,
             createElement: tag => makeElement(tag, '', handlers),
@@ -139,6 +146,49 @@ async function loadAdmin() {
                     status: 200,
                     async json() {
                         return {message: 'Adventure published.'};
+                    },
+                    async text() { return ''; },
+                };
+            }
+            if (url === '/api/admin/catalog-backup/inspect') {
+                return {
+                    ok: true,
+                    status: 200,
+                    async json() {
+                        return {
+                            content_digest: 'abc123',
+                            exported_at: '2026-12-25T10:00:00Z',
+                            entity_counts: {
+                                adventure_families: 1,
+                                persona_families: 1,
+                                adventures: 2,
+                                personas: 3,
+                                scenes: 4,
+                                assets: 1,
+                            },
+                            asset_bytes: 1200,
+                            destination_counts: {
+                                adventures: 0,
+                                personas: 0,
+                                scenes: 0,
+                            },
+                            warnings: ['Accounts are not restored.'],
+                            blockers: [],
+                            can_restore: true,
+                            inspection_token: 'signed-token',
+                        };
+                    },
+                    async text() { return ''; },
+                };
+            }
+            if (url === '/api/admin/catalog-backup/restore') {
+                return {
+                    ok: true,
+                    status: 200,
+                    async json() {
+                        return {
+                            restored_counts: {adventures: 2, personas: 3},
+                        };
                     },
                     async text() { return ''; },
                 };
@@ -176,6 +226,7 @@ async function loadAdmin() {
         requests,
         requestDetails,
         confirmations,
+        formDataEntries,
     };
 }
 
@@ -251,4 +302,61 @@ test('publishing a replacement warns that the current edition is retired', async
         request => request.options.method === 'PATCH'
     );
     assert.deepEqual(JSON.parse(patchRequest.options.body), {is_active: true});
+});
+
+test('catalog restore requires a fresh inspection and exact confirmation', async () => {
+    const page = await loadAdmin();
+    const fileInput = page.getElement('catalog-backup-file');
+    const inspectButton = page.getElement('catalog-backup-inspect');
+    const restoreButton = page.getElement('catalog-backup-restore');
+    const confirmation = page.getElement('catalog-restore-confirmation');
+    const report = page.getElement('catalog-backup-report');
+
+    assert.ok(fileInput);
+    assert.equal(restoreButton.disabled, true);
+    fileInput.files = [{name: 'catalog.json', size: 2048}];
+    await page.handlers.get('catalog-backup-file:change')();
+    await inspectButton.click();
+
+    assert.ok(page.requests.includes('/api/admin/catalog-backup/inspect'));
+    assert.match(visibleText(report), /2 adventures/);
+    assert.match(visibleText(report), /3 personas/);
+    assert.equal(restoreButton.disabled, true);
+
+    confirmation.value = 'RESTORE EMPTY CATALOG';
+    await page.handlers.get('catalog-restore-confirmation:input')();
+    assert.equal(restoreButton.disabled, false);
+
+    await restoreButton.click();
+    assert.ok(page.requests.includes('/api/admin/catalog-backup/restore'));
+    assert.ok(page.formDataEntries.some(
+        entry => entry.name === 'inspection_token'
+            && entry.value === 'signed-token'
+    ));
+    assert.ok(page.requests.filter(url => url === '/api/adventures').length >= 2);
+});
+
+test('changing or oversizing the selected backup invalidates inspection', async () => {
+    const page = await loadAdmin();
+    const fileInput = page.getElement('catalog-backup-file');
+    const inspectButton = page.getElement('catalog-backup-inspect');
+    const restoreButton = page.getElement('catalog-backup-restore');
+    const report = page.getElement('catalog-backup-report');
+
+    fileInput.files = [{name: 'catalog.json', size: 1024}];
+    await page.handlers.get('catalog-backup-file:change')();
+    await inspectButton.click();
+    assert.match(visibleText(report), /Restoration is allowed/);
+
+    fileInput.files = [{name: 'other.json', size: 1024}];
+    await page.handlers.get('catalog-backup-file:change')();
+    assert.equal(restoreButton.disabled, true);
+    assert.doesNotMatch(visibleText(report), /Restoration is allowed/);
+
+    const requestCount = page.requests.length;
+    fileInput.files = [{name: 'huge.json', size: 64 * 1024 * 1024 + 1}];
+    await page.handlers.get('catalog-backup-file:change')();
+    await inspectButton.click();
+    assert.equal(page.requests.length, requestCount);
+    assert.match(visibleText(report), /64 MiB/);
 });

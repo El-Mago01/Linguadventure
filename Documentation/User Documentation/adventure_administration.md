@@ -7,11 +7,11 @@ suggests existing personas from the selected target locale, and keeps work in
 the browser until the final save. Saving creates the adventure, scenes, and any
 new personas together as drafts, then opens the normal Adventure Editor.
 
-### Download a catalog backup
+### Catalog backup and restore
 
-MC-5A provides a read-only, administrator-only download at
-`/api/admin/catalog-backup`. Opening that address while signed in as an
-administrator downloads one versioned JSON file containing all current
+Adventure Administration provides an administrator-only **Catalog backup and
+restore** panel. **Download catalog backup** retrieves one versioned JSON file
+containing all current
 adventure editions, scenes, personas, family and localization relationships,
 lifecycle states, and embedded managed JPEG images. Portable UUID references
 are preserved; database-specific integer IDs are not included.
@@ -21,12 +21,29 @@ deduplicated and SHA-256 checked, and a whole-catalog digest detects later
 changes to content or relationships. A missing or invalid managed image blocks
 the download instead of silently producing an incomplete backup.
 
-This is currently an export-only safety checkpoint. Upload inspection and
-atomic restoration into an empty catalog are planned for MC-5B. Do not delete a
-database or its managed images on the strength of the JSON download until that
-round-trip restore has been implemented and verified. The Adventure Editor's
-ordinary **Export JSON** remains a reusable single-adventure authoring template,
-not a catalog backup.
+To recover catalog content:
+
+1. Select the catalog JSON file (maximum 64 MiB) and choose **Inspect backup**.
+   Inspection validates the complete file without writing data and reports its
+   digest, export time, entity and asset counts, destination-table counts,
+   warnings, and blockers.
+2. Restoration is offered only when adventure/persona families, adventures,
+   personas, scenes, learner reservations, sessions, and messages are all
+   empty. Existing student and administrator accounts may remain.
+3. Type `RESTORE EMPTY CATALOG` exactly and choose **Restore inspected backup**
+   within 15 minutes. Selecting a different file invalidates the inspection.
+4. After success, the page refreshes the adventure catalog and reports restored
+   counts. Portable identities, versions, statuses, lineage, scene/persona
+   relationships, timestamps, authored fields, and exact managed image bytes
+   are preserved; database integer IDs are newly allocated.
+
+The restore is atomic: it rechecks the empty destination, rejects conflicting
+digest-named images, and removes newly created files if database or filesystem
+work fails. It never restores or deletes accounts or learner history. For a
+full application recovery—including learners, progress, sessions, and
+messages—back up SQLite and the managed image directories together. The
+Adventure Editor's ordinary **Export JSON** remains a reusable
+single-adventure authoring template, not a catalog backup.
 
 ### 1. Start with an authoring brief
 

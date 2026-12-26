@@ -20,6 +20,7 @@ from pydantic import ValidationError
 from src.data_manager import DataManager as dm
 from helper_functions import is_valid_email_address
 from flask_login import current_user
+from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 from src.authorization import admin_required
 from src.adventures.ai_creator import (
     AdventureOutlineService,
@@ -42,7 +43,12 @@ from src.adventures.image_generation import (
     ImageGenerationService,
     OpenAIImageGateway,
 )
-from src.adventures.catalog_backup import CatalogBackupError
+from src.adventures.catalog_backup import (
+    CatalogBackupError,
+    CatalogBackupV1,
+    CatalogRestoreBlockedError,
+    CatalogRestoreError,
+)
 from src.adventures.ai_localizer import (
     LocalizationDraftRefinementRequest,
     LocalizationDraftRefinementService,
@@ -62,6 +68,11 @@ from src.adventures.ai_localizer import (
 from src.security_audit import record_admin_action
 admin = Blueprint("admin", __name__)
 logger = logging.getLogger(__name__)
+
+
+MAX_CATALOG_BACKUP_REQUEST_BYTES = 64 * 1024 * 1024
+CATALOG_RESTORE_CONFIRMATION = "RESTORE EMPTY CATALOG"
+CATALOG_INSPECTION_TOKEN_MAX_AGE = 15 * 60
 
 
 ADVENTURE_WRITE_STATUS = {
@@ -268,6 +279,195 @@ def download_catalog_backup():
         f"linguadventure-catalog-{timestamp}.json"
     )
     return response
+
+
+def _catalog_inspection_serializer() -> URLSafeTimedSerializer:
+    return URLSafeTimedSerializer(
+        current_app.secret_key,
+        salt="linguadventure-catalog-inspection-v1",
+    )
+
+
+def _catalog_request_limit_failure():
+    configured_limit = current_app.config.get("MAX_CONTENT_LENGTH")
+    request_limit = min(
+        MAX_CATALOG_BACKUP_REQUEST_BYTES,
+        int(configured_limit or MAX_CATALOG_BACKUP_REQUEST_BYTES),
+    )
+    if (
+        request.content_length is not None
+        and request.content_length > request_limit
+    ):
+        return (
+            jsonify({
+                "message": "Catalog backup uploads may not exceed 64 MiB."
+            }),
+            413,
+        )
+    return None
+
+
+def _catalog_upload():
+    limit_failure = _catalog_request_limit_failure()
+    if limit_failure is not None:
+        return None, limit_failure
+    uploaded = request.files.get("backup")
+    if uploaded is None or not uploaded.filename:
+        return None, (
+            jsonify({"message": "Select a catalog backup JSON file."}),
+            400,
+        )
+    if not uploaded.filename.casefold().endswith(".json"):
+        return None, (
+            jsonify({"message": "The catalog backup must be a JSON file."}),
+            400,
+        )
+    payload = uploaded.stream.read(MAX_CATALOG_BACKUP_REQUEST_BYTES + 1)
+    if len(payload) > MAX_CATALOG_BACKUP_REQUEST_BYTES:
+        return None, (
+            jsonify({
+                "message": "Catalog backup uploads may not exceed 64 MiB."
+            }),
+            413,
+        )
+    try:
+        return CatalogBackupV1.model_validate_json(payload), None
+    except (ValidationError, ValueError):
+        return None, (
+            jsonify({
+                "message": "The selected file is not a valid catalog backup."
+            }),
+            400,
+        )
+
+
+def _record_catalog_action(action: str, success: bool, digest=None) -> None:
+    record_admin_action(
+        actor_id=current_user.student_id,
+        action=action,
+        target=f"catalog:{digest or 'upload'}",
+        success=success,
+    )
+
+
+@admin.route("/api/admin/catalog-backup/inspect", methods=["POST"])
+@admin_required(api=True, user_getter=lambda: current_user)
+def inspect_uploaded_catalog_backup():
+    backup, failure = _catalog_upload()
+    if failure is not None:
+        _record_catalog_action("catalog_backup.inspect", False)
+        return failure
+
+    report = dm.inspect_catalog_backup(backup)
+    payload = report.model_dump(mode="json")
+    if report.can_restore:
+        payload["inspection_token"] = (
+            _catalog_inspection_serializer().dumps({
+                "content_digest": backup.content_digest,
+                "schema_version": backup.schema_version,
+            })
+        )
+    _record_catalog_action(
+        "catalog_backup.inspect",
+        True,
+        backup.content_digest,
+    )
+    return jsonify(payload)
+
+
+@admin.route("/api/admin/catalog-backup/restore", methods=["POST"])
+@admin_required(api=True, user_getter=lambda: current_user)
+def restore_uploaded_catalog_backup():
+    limit_failure = _catalog_request_limit_failure()
+    if limit_failure is not None:
+        _record_catalog_action("catalog_backup.restore", False)
+        return limit_failure
+    if request.form.get("confirmation", "") != CATALOG_RESTORE_CONFIRMATION:
+        _record_catalog_action("catalog_backup.restore", False)
+        return jsonify({
+            "message": (
+                "Enter RESTORE EMPTY CATALOG exactly to confirm restoration."
+            )
+        }), 400
+
+    backup, failure = _catalog_upload()
+    if failure is not None:
+        _record_catalog_action("catalog_backup.restore", False)
+        return failure
+
+    token = request.form.get("inspection_token", "")
+    try:
+        inspected = _catalog_inspection_serializer().loads(
+            token,
+            max_age=CATALOG_INSPECTION_TOKEN_MAX_AGE,
+        )
+    except (BadSignature, SignatureExpired):
+        _record_catalog_action(
+            "catalog_backup.restore",
+            False,
+            backup.content_digest,
+        )
+        return jsonify({
+            "message": (
+                "The inspection token is missing, invalid, or expired. "
+                "Inspect the backup again."
+            )
+        }), 409
+    if (
+        inspected.get("content_digest") != backup.content_digest
+        or inspected.get("schema_version") != backup.schema_version
+    ):
+        _record_catalog_action(
+            "catalog_backup.restore",
+            False,
+            backup.content_digest,
+        )
+        return jsonify({
+            "message": (
+                "The uploaded backup does not match the inspected backup. "
+                "Inspect it again."
+            )
+        }), 409
+
+    try:
+        result = dm.restore_catalog_backup(
+            backup,
+            current_app.static_folder,
+            static_url_path=current_app.static_url_path or "/static",
+        )
+    except CatalogRestoreBlockedError as exc:
+        logger.warning(
+            "Catalog restore blocked actor_id=%s digest=%s",
+            current_user.student_id,
+            backup.content_digest,
+        )
+        _record_catalog_action(
+            "catalog_backup.restore",
+            False,
+            backup.content_digest,
+        )
+        return jsonify({"message": str(exc)}), 409
+    except CatalogRestoreError:
+        logger.exception(
+            "Catalog restore rolled back actor_id=%s digest=%s",
+            current_user.student_id,
+            backup.content_digest,
+        )
+        _record_catalog_action(
+            "catalog_backup.restore",
+            False,
+            backup.content_digest,
+        )
+        return jsonify({
+            "message": "The catalog restore failed and was rolled back."
+        }), 500
+
+    _record_catalog_action(
+        "catalog_backup.restore",
+        True,
+        backup.content_digest,
+    )
+    return jsonify(result.model_dump(mode="json"))
 
 
 @admin.route(
