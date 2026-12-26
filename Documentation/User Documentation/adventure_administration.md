@@ -41,7 +41,10 @@ The restore is atomic: it rechecks the empty destination, rejects conflicting
 digest-named images, and removes newly created files if database or filesystem
 work fails. It never restores or deletes accounts or learner history. For a
 full application recovery—including learners, progress, sessions, and
-messages—back up SQLite and the managed image directories together. The
+messages—use the offline `flask application-backup` operator workflow described
+in `Documentation/Operations/application_backup_and_restore.md`. These archives
+contain sensitive account and transcript data and are intentionally unavailable
+in the browser. The
 Adventure Editor's ordinary **Export JSON** remains a reusable
 single-adventure authoring template, not a catalog backup.
 

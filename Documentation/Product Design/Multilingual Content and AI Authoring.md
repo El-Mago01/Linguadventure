@@ -238,11 +238,19 @@ relationships; embeds managed JPEG assets by SHA-256; and protects the complete
 payload with a deterministic content digest. SQL integer IDs are intentionally
 excluded.
 
-MC-5B remains necessary before this file becomes a recovery mechanism: uploaded
-backup inspection, conflict reporting, staged image handling, and atomic
-restoration into an empty content catalog are not implemented yet. Until that
-slice is complete and round-trip verified, exact operational recovery still
-requires the SQLite database and managed image directories together.
+MC-5B completes guarded browser recovery for this file: uploaded backups are
+validated without writes, receive a short-lived digest-bound token only for an
+empty destination, and restore catalog rows and managed JPEGs atomically with
+round-trip verification.
+
+MC-5C adds a separate offline operator workflow for persisted application
+state. `flask application-backup` packages a consistent SQLite snapshot and the
+lowercase managed image directories, validates them without exposing learner
+content, and performs a confirmed staged restore with a retained pre-restore
+rollback archive. This includes accounts and persisted learner history but not
+secrets, logs, caches, legacy image folders, or unfinished process-local
+LangGraph conversations. Scheduling, encryption, off-site retention, and
+production recovery drills remain operational work under P1-12.
 
 ## AI creator and converter boundary
 

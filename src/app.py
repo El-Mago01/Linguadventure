@@ -45,6 +45,7 @@ from src.learning import learning
 from src.wrapup import wrapup
 from src.errors import register_error_handlers
 from src.admin_cli import promote_admin_command
+from src.operations.application_backup_cli import application_backup_cli
 
 
 dm = DataManager()
@@ -93,6 +94,7 @@ def create_app(database_uri=None, config=None):
     this_app.register_blueprint(learning)
     this_app.register_blueprint(admin)
     this_app.cli.add_command(promote_admin_command)
+    this_app.cli.add_command(application_backup_cli)
 
     register_error_handlers(this_app)
     return this_app

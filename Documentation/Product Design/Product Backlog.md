@@ -42,10 +42,10 @@ Status meanings:
 | P0-6 | PostgreSQL, schema migrations, and database constraints | Critical for many users — enables safe concurrent writes and repeatable upgrades | 🟠 SQLite with useful constraints and two explicit migrations | 28–45k |
 | P0-7 | Durable multi-worker conversation state | Critical for scaling — conversations must survive restarts and work across servers | 🔴 Active graph state remains in memory | 22–36k |
 | P0-8 | Production deployment baseline | Critical — secure HTTPS deployment, production WSGI server, health checks, and controlled configuration | 🔴 Missing | 20–32k |
-| P0-9 | Reliable isolated tests and CI pipeline | Critical — prevents broken or unsafe releases | 🟡 361 isolated Python tests and 9 frontend suites; CI/release gates missing | 28–45k |
+| P0-9 | Reliable isolated tests and CI pipeline | Critical — prevents broken or unsafe releases | 🟡 409 isolated Python tests and 9 frontend suites; CI/release gates missing | 28–45k |
 | P1-10 | LLM reliability, retries, timeouts, fallbacks, and cost limits | High — prevents hanging conversations, uncontrolled cost, and poor recovery | 🟠 Image, ordinary-turn, and scene-closure boundaries hardened; primary text flows incomplete | 20–34k |
 | P1-11 | Observability, monitoring, and incident response | High — makes production problems detectable and diagnosable | 🟠 Langfuse, logs, and admin audit events exist; monitoring/alerts missing | 16–26k |
-| P1-12 | Backups and disaster recovery | High — protects learner progress and content | 🔴 No automated production backup/restore process | 12–20k |
+| P1-12 | Backups and disaster recovery | High — protects learner progress and content | 🟠 Verified offline SQLite-plus-images backup/restore complete; scheduling, off-site retention, encryption, monitoring, and production drills remain | 12–20k |
 | P1-13 | Production image/audio storage | High — local files do not work reliably across multiple servers | 🟡 Local filesystem | 14–24k |
 | P1-14 | Complete account lifecycle | High — verification, password reset, session revocation, and admin MFA | 🟠 Login/profile/deletion exist; verification, reset, revocation, and MFA missing | 22–36k |
 | P1-15 | Performance, pagination, caching, and query optimization | High at scale — prevents slow pages and excessive database/AI work | 🔴 Not scale-tested; no pagination or cache strategy | 18–30k |
@@ -172,7 +172,7 @@ Flask explicitly says its built-in development server and debugger must not be u
 
 ### P0-9: Testing and delivery
 
-The current baseline is now **394 isolated Python tests and 9 frontend test
+The current baseline is now **409 isolated Python tests and 9 frontend test
 suites** in the latest local verification. Runtime `langfuse` and development
 `pytest` dependencies are declared in `pyproject.toml`. This materially improves
 the foundation, but does not replace the release controls below:
@@ -205,7 +205,7 @@ renumbered.
 | MC-2 | Static-content preservation | Update JSON export, generate and validate a v2 bundle for every populated locale, and inspect the result before deleting development data. | 🟢 Complete |
 | MC-3 | Locale-aware persistence and clean reset | Recreate the development database with adventure/persona families, localized variants, versions, source relationships, and lifecycle status. No legacy data migration is required. | 🟢 Complete |
 | MC-4 | Locale-aware administration and learner selection | Filter administration by locale, expose only same-locale personas to an adventure, enforce the rule server-side, and route learners to suitable content. | 🟢 Complete |
-| MC-5 | Current-schema catalog backup and restore | Export a self-contained, validated catalog backup, inspect it safely, map portable references to SQL IDs, and restore an empty content catalog atomically. | 🟢 MC-5A–B complete |
+| MC-5 | Current-schema catalog and persisted-application recovery | Export and atomically restore portable catalog content, and provide guarded offline recovery for SQLite plus managed images. | 🟢 MC-5A–C complete |
 | MC-6 | AI adventure creator | Generate structured adventure/persona drafts from locale, intrinsic adventure complexity, learning objectives, scenario, duration, and safety constraints. Adapt persona language to the learner separately, and keep proficiency evaluation blind to both learner level and adventure complexity. Validate, preview, and store drafts through the application data managers before publication. | 🟡 MC-6a–c complete; MC-6d refinement substantial partial |
 | MC-7 | AI converter/localizer | Create related target-locale variants while preserving family lineage, pedagogical intent, narrative roles, and safety rules. Localization is the default; translation is optional. | 🟢 MC-7A–E complete |
 | MC-8 | Quality and publishing gates | Add linguistic, CEFR, continuity, safety, provenance, native-speaker review, versioning, and controlled publishing checks. | 🟡 Immutable versioning and controlled publishing implemented; formal readiness/quality gates remain |
@@ -278,6 +278,21 @@ renumbered.
   cover validation, authorization, token binding, account survival, failure
   cleanup, browser token invalidation, and semantic export → restore → export
   digest equality.
+- **MC-5C — full persisted-application backup and offline recovery
+  (complete).** The `flask application-backup` CLI creates a mode-`0600`,
+  versioned ZIP containing a consistent SQLite snapshot, the lowercase managed
+  adventure/persona image directories, and a hash-protected manifest. Read-only
+  inspection validates safe paths, archive limits, SQLite integrity, foreign
+  keys, schema fingerprint, table and administrator counts, exact members, and
+  every byte hash without exposing identities or transcripts.
+- Confirmed restore requires the exact `RESTORE FULL APPLICATION` text, a
+  separate rollback path, and an offline SQLite target with no journal/WAL/SHM
+  sidecars. It stages and verifies all content, preserves the current targets
+  in a normal or raw forensic rollback archive, replaces the database and both
+  managed directories, verifies the installed result, and restores every
+  original target if publication fails. Active `InMemorySaver` conversations,
+  secrets, logs, caches, legacy image folders, scheduling, encryption, and
+  off-site retention remain out of scope.
 
 - The current frontend adventure and persona JSON workflow is the preferred
   prototype solution for reusing authored content. Its form-oriented files
@@ -285,10 +300,10 @@ renumbered.
   the required manual persona reassignment and corrections explicit.
 - Frontend imports intentionally create new content identities and families;
   they are authoring templates, not an exact database restore mechanism.
-- `CatalogBackupV1` is now the verified catalog-content recovery mechanism.
-  Full-application operational backup, including learner accounts, progress,
-  sessions, and messages, still means preserving the SQLite database and the
-  managed adventure/persona image directories together.
+- `CatalogBackupV1` is the portable catalog-content recovery mechanism.
+  `ApplicationBackupV1` is the offline persisted-state mechanism for learner
+  accounts, progress, sessions, messages, SQL identities, and managed images.
+  Production automation and retention remain P1-12 operational work.
 - The historical MC-2 `static_export` command remains a legacy checkpoint tool
   and must not be used on the current schema. `CatalogBackupV1` is deliberately
   separate from that former v2 locale-bundle format.
@@ -451,11 +466,10 @@ conversation state, P0-8 production deployment, and P0-9 CI/release gates.
 
 The MC-2 checkpoint enabled the completed MC-3 development-database reset. For
 the prototype, frontend JSON import/export provides practical authoring-template
-reuse with manual correction, while `CatalogBackupV1` provides verified catalog
-recovery. A full application recovery copy still consists of SQLite plus the
-managed image directories because catalog recovery intentionally excludes
-accounts and learner history. Automated static reseeding remains optional
-future infrastructure.
+reuse with manual correction, `CatalogBackupV1` provides portable catalog
+recovery, and `ApplicationBackupV1` packages SQLite plus managed images for
+guarded offline persisted-state recovery. Automated static reseeding remains
+optional future infrastructure.
 
 ## Overall estimate
 
