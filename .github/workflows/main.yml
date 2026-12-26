@@ -8,4 +8,4 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: trigger_echo
-      run: echo "THIS IS A MAGO TEST"
+        run: echo "THIS IS A MAGO TEST"
