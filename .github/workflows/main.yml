@@ -1,3 +1,4 @@
+name: Continuous Integration LinguAdventure
 on:
   push:
     branches:
@@ -24,7 +25,6 @@ env:
   LANGFUSE_SECRET_KEY: ci-only-secret-key
   LANGFUSE_BASE_URL: http://127.0.0.1:9
   LANGFUSE_TRACING_ENABLED: "false"
-  LINGUADVENTURE_LOG_FILE: ${{ runner.temp }}/linguadventure-ci.log
   PYTHONPATH: .
 
 jobs:
@@ -36,6 +36,10 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
+
+      - name: Configure temporary log file
+        run: |
+          echo "LINGUADVENTURE_LOG_FILE=${RUNNER_TEMP}/linguadventure-ci.log" >> "$GITHUB_ENV"
 
       - name: Set up Python
         uses: actions/setup-python@v7
