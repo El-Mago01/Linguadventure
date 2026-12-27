@@ -1850,6 +1850,50 @@ def fetch_adventure(adventure_id:int):
             }), 404
 
 
+@admin.route("/api/adventures/<int:adventure_id>/readiness", methods=["GET"])
+@admin_required(api=True, user_getter=lambda: current_user)
+def adventure_readiness(adventure_id: int):
+    report = dm.get_authoring_readiness(adventure_id)
+    if report is None:
+        return jsonify({"message": "Adventure not found."}), 404
+    return jsonify(report.as_dict())
+
+
+@admin.route(
+    "/api/adventures/<int:adventure_id>/submit-review",
+    methods=["POST"],
+)
+@admin_required(api=True, user_getter=lambda: current_user)
+def submit_adventure_for_review(adventure_id: int):
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        return jsonify({"message": "A JSON request body is required."}), 400
+    adventure, report, message, error_kind = dm.submit_adventure_for_review(
+        adventure_id,
+        content_fingerprint=payload.get("content_fingerprint"),
+        warning_acceptances=payload.get("warning_acceptances"),
+        administrator_id=current_user.student_id,
+    )
+    success = bool(adventure)
+    record_admin_action(
+        actor_id=current_user.student_id,
+        action="adventure.submit_review",
+        target=f"adventure:{adventure_id}",
+        success=success,
+    )
+    if not success:
+        body = {"message": message}
+        if report is not None:
+            body["readiness"] = report.as_dict()
+        return jsonify(body), ADVENTURE_WRITE_STATUS.get(error_kind, 500)
+    return jsonify({
+        "id": adventure.adventure_id,
+        "status": adventure.status,
+        "message": message,
+        "readiness": report.as_dict(),
+    })
+
+
 @admin.route("/api/adventures/<adventure_id>", methods=["PATCH"])
 @admin_required(api=True, user_getter=lambda: current_user)
 def act_deact_adventure(adventure_id:str):
@@ -1875,8 +1919,23 @@ def act_deact_adventure(adventure_id:str):
                 "message": "wrong act_deact value received"
             }), 404
 
+    current = dm.get_adventure(adventure_id)
+    if current is None:
+        return jsonify({
+            "id": adventure_id,
+            "message": "Adventure not found",
+        }), 404
+    expected_status = "review" if act_deact_order else "published"
+    if current.get("status") != expected_status:
+        message = (
+            "Only an adventure in review can be published."
+            if act_deact_order
+            else "Only a published adventure can be retired."
+        )
+        return jsonify({"id": adventure_id, "message": message}), 409
+
     adventure = dm.act_deact_adventure(adventure_id, act_deact_order)
-    success = adventure is not None
+    success = bool(adventure)
     record_admin_action(
         actor_id=current_user.student_id,
         action="adventure.activation_update",

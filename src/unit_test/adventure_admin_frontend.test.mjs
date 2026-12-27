@@ -97,11 +97,11 @@ async function loadAdmin() {
         {
             adventure_id: 2,
             family_id: 'family-lisbon',
-            title: 'Inactive Porto',
-            description: 'A hidden adventure.',
+            title: 'Porto in Review',
+            description: 'An adventure ready for publishing.',
             language: 'Portuguese',
             target_locale: 'pt-PT',
-            status: 'draft',
+            status: 'review',
             version: 3,
             complexity: 'complex',
             is_active: false,
@@ -117,6 +117,19 @@ async function loadAdmin() {
             status: 'retired',
             version: 3,
             complexity: 'moderate',
+            is_active: false,
+            scenes: [],
+        },
+        {
+            adventure_id: 4,
+            family_id: 'family-coimbra',
+            title: 'Draft Coimbra',
+            description: 'A draft that still needs readiness checks.',
+            language: 'Portuguese',
+            target_locale: 'pt-PT',
+            status: 'draft',
+            version: 1,
+            complexity: 'simple',
             is_active: false,
             scenes: [],
         },
@@ -235,13 +248,15 @@ test('admin counters and row badges use content lifecycle metadata', async () =>
     const tableText = visibleText(page.getElement('adventure-table-body'));
 
     assert.equal(page.getElement('active-count')?.textContent, '1');
-    assert.equal(page.getElement('inactive-count')?.textContent, '2');
+    assert.equal(page.getElement('inactive-count')?.textContent, '3');
     assert.match(tableText, /Active Lisbon/);
-    assert.match(tableText, /Inactive Porto/);
+    assert.match(tableText, /Porto in Review/);
     assert.match(tableText, /Retired Bologna/);
+    assert.match(tableText, /Draft Coimbra/);
     assert.match(tableText, /Published · v2/);
-    assert.match(tableText, /Draft · v3/);
+    assert.match(tableText, /Review · v3/);
     assert.match(tableText, /Retired · v3/);
+    assert.match(tableText, /Draft · v1/);
 });
 
 test('admin defaults to the complete adventure catalog', async () => {
@@ -273,12 +288,13 @@ test('only published adventure rows offer AI localization', async () => {
     assert.equal(localizationLinks[0].href, '/admin/adventures/1/localize');
 });
 
-test('lifecycle actions are named publish and retire', async () => {
+test('only review editions can be published and drafts return to the editor', async () => {
     const page = await loadAdmin();
     const nodes = descendants(page.getElement('adventure-table-body'));
 
     assert.equal(nodes.filter(node => node.textContent === 'Retire').length, 1);
-    assert.equal(nodes.filter(node => node.textContent === 'Publish').length, 2);
+    assert.equal(nodes.filter(node => node.textContent === 'Publish').length, 1);
+    assert.equal(nodes.filter(node => node.textContent === 'Check readiness').length, 1);
     assert.equal(nodes.filter(node => node.textContent === 'Activate').length, 0);
     assert.equal(nodes.filter(node => node.textContent === 'Deactivate').length, 0);
 });
@@ -287,12 +303,12 @@ test('publishing a replacement warns that the current edition is retired', async
     const page = await loadAdmin();
     const nodes = descendants(page.getElement('adventure-table-body'));
     const publishButtons = nodes.filter(node => node.textContent === 'Publish');
-    assert.equal(publishButtons.length, 2);
+    assert.equal(publishButtons.length, 1);
 
     await publishButtons[0].click();
 
     assert.equal(page.confirmations.length, 1);
-    assert.match(page.confirmations[0], /Inactive Porto/);
+    assert.match(page.confirmations[0], /Porto in Review/);
     assert.match(page.confirmations[0], /v3/);
     assert.match(page.confirmations[0], /Published v2/);
     assert.match(page.confirmations[0], /retired/);

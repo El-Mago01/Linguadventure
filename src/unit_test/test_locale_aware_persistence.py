@@ -383,7 +383,7 @@ def test_referenced_draft_persona_cannot_be_deleted(locale_database):
     assert models.db.session.get(models.Persona, persona.persona_id) is not None
 
 
-def test_legacy_activation_endpoint_maps_to_lifecycle(locale_database):
+def test_legacy_activation_endpoint_enforces_review_before_publish(locale_database):
     adventure = models.Adventure(
         title="Lost Backpack",
         complexity="simple",
@@ -393,6 +393,12 @@ def test_legacy_activation_endpoint_maps_to_lifecycle(locale_database):
     models.db.session.add(adventure)
     models.db.session.commit()
 
+    assert AdventureDataManager.act_deact_adventure(
+        adventure.adventure_id, True
+    ) is False
+    assert adventure.status == "draft"
+    adventure.status = "review"
+    models.db.session.commit()
     assert AdventureDataManager.act_deact_adventure(
         adventure.adventure_id, True
     ) is True
@@ -421,7 +427,7 @@ def test_publishing_new_version_retires_only_the_previous_family_locale_edition(
         title="Draft Portuguese v2",
         target_locale="pt-PT",
         version=2,
-        status="draft",
+        status="review",
         complexity="simple",
         minutes=10,
     )
@@ -497,7 +503,7 @@ def test_publishing_replacement_moves_unstarted_reservation_to_new_edition(
         title="Batac v2",
         target_locale="fil-PH",
         version=2,
-        status="draft",
+        status="review",
         complexity="simple",
         minutes=10,
     )

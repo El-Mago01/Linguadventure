@@ -337,7 +337,10 @@ modified.
 
 AI output is untrusted. It is saved as `draft`, retains source lineage, and
 requires validation and human review before publication. Prompt and model
-provenance is persisted for accepted creator/localizer revisions. Deterministic
-readiness and broader quality evidence remain future work. Test suites mock the
-model boundary and never make live OpenAI or Langfuse calls.
+provenance is persisted for accepted creator/localizer revisions. The ordinary
+editor now enforces deterministic authoring readiness and the transition from
+draft to review, saving written acceptance for subjective warnings. Broader
+automated linguistic, continuity, safety, and native-speaker quality evidence
+remains future work. Test suites mock the model boundary and never make live
+OpenAI or Langfuse calls.
 

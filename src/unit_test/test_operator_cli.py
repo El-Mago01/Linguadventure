@@ -300,3 +300,38 @@ def test_operator_migrate_authoring_history_is_idempotent_and_preserves_data(
     assert inaccessible.exit_code == 4
     assert "migration failed" in inaccessible.output.lower()
     assert "could not inspect the configured database" in inaccessible.output
+
+
+def test_operator_migrate_authoring_readiness_is_idempotent_and_preserves_data(
+    tmp_path: Path,
+    monkeypatch,
+):
+    import src.linguadventure as operator_cli
+    from src.models import AdventureReadinessReview
+
+    app = _operator_app(tmp_path)
+    monkeypatch.setattr(operator_cli, "_create_app", lambda: app)
+    with app.app_context():
+        db.session.add(Student(
+            first_name="Existing",
+            last_name="Administrator",
+            email="readiness-existing@example.com",
+            password_hash="not-a-real-password-hash",
+            is_admin=True,
+        ))
+        db.session.commit()
+        AdventureReadinessReview.__table__.drop(db.engine)
+
+    runner = CliRunner()
+    first = runner.invoke(operator_cli.main, ["migrate-authoring-readiness"])
+    second = runner.invoke(operator_cli.main, ["migrate-authoring-readiness"])
+
+    assert first.exit_code == 0, first.output
+    assert "Migration applied" in first.output
+    assert second.exit_code == 0, second.output
+    assert "already current" in second.output
+    with app.app_context():
+        assert "adventure_readiness_review" in inspect(db.engine).get_table_names()
+        assert db.session.scalar(
+            db.select(db.func.count(Student.student_id))
+        ) == 1

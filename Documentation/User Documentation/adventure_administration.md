@@ -8,15 +8,16 @@ the browser until the final save. Saving creates the adventure, scenes, and any
 new personas together as drafts, then opens the normal Adventure Editor.
 
 For an existing installation, the person who manages the server must stop the
-application and run this repeatable database upgrade before using authoring
-history:
+application and run these repeatable database upgrades before using authoring
+history and readiness submission:
 
 ```bash
 linguadventure migrate-authoring-history
+linguadventure migrate-authoring-readiness
 ```
 
-The command reports whether it added the table or the database was already
-current. It does not change existing adventures.
+Each command reports whether it added its table or the database was already
+current. The commands do not change existing adventures.
 
 ### Catalog backup and restore
 
@@ -44,9 +45,9 @@ To recover catalog content:
    digital fingerprint, export time, content and image counts, current database
    counts, warnings, and reasons why a restore may be blocked.
 2. Restoration is offered only when adventure/persona families, adventures,
-   personas, scenes, AI authoring revisions, learner reservations, sessions,
-   and messages are all empty. Existing student and administrator accounts may
-   remain.
+   personas, scenes, AI authoring revisions, readiness-review evidence,
+   learner reservations, sessions, and messages are all empty. Existing
+   student and administrator accounts may remain.
 3. Type `RESTORE EMPTY CATALOG` exactly and choose **Restore inspected backup**
    within 15 minutes. Selecting a different file invalidates the inspection.
 4. After success, the page refreshes the adventure catalog and reports restored
@@ -351,17 +352,34 @@ following the versioning rules already implemented.
 
 ### 7. Mark it ready for review
 
-When satisfied, the administrator selects “Submit for review.”
+When the saved draft is ready, open it in the ordinary Adventure Editor and
+select **Check readiness**. The report always uses the currently saved database
+content, not unsaved browser changes.
+
+The server checks supported locale, required overview and scene fields, scene
+keys and order, persona availability and locale, declarative endings, and exact
+contradictions between required and prohibited outcomes. Missing visual
+guidance is a warning. Difficulty fit, story coherence, duration, and safety or
+cultural suitability require human judgment, so the report shows them as
+warnings rather than pretending to decide them automatically.
+
+Fix every blocking problem. For each warning, write a short reason explaining
+why it is acceptable. Then select **Submit for review**.
 
 That changes:
 
 draft → review
 
-Before allowing this, the system should run deterministic readiness checks.
+The server repeats the checks during submission. If content changed after the
+report was created, submission is refused and the administrator must run the
+checks again. A successful submission saves the report, warning reasons,
+administrator, content fingerprint, and time together with the status change.
+Editing the content while it is in review returns it to draft. Only an edition
+in review can be published.
 
 ## Readiness checks
 
-The AI can help explain problems, but objective rules should be checked by application code:
+The AI can help explain problems, but objective rules are checked by application code:
 
 - Target locale is supported.
 - All personas use the adventure’s target locale.
@@ -369,25 +387,25 @@ The AI can help explain problems, but objective rules should be checked by appli
 - Required fields are complete.
 - Scene keys and ordering are valid.
 - Each scene has a clear goal and exit condition.
-- The selected complexity matches the story and task structure.
-- Required facts do not contradict prohibited outcomes.
-- Story progression is coherent.
-- The final scene resolves or deliberately continues the story.
-- Estimated duration roughly matches the amount of content.
-- Images and alt text are present where required.
+- The selected complexity is present and valid. Its fit with the story and task
+  structure remains a human-review warning.
+- No exact required-fact line also appears as a prohibited outcome.
+- Story progression and the final resolution or deliberate continuation are
+  human-review warnings.
+- Duration fit is a human-review warning.
+- The adventure has a poster and visual direction. Each used persona has an
+  image or portrait description. Missing visual information is a warning.
 - Safety and cultural-review warnings have been addressed.
 
-The administrator should receive a report such as:
+The administrator receives a report such as:
 
 Ready for review: 8 checks passed, 2 warnings
 
-Warning:
-Scene 3 requires the learner to track four independent clues, which may exceed Moderate complexity.
+Warning: Difficulty fit still needs an administrator decision.
 
-Warning:
-The adventure is estimated at 28 minutes rather than the requested 15.
+Warning: Duration fit still needs an administrator decision.
 
-Warnings may be accepted with a reason; structural errors must be fixed.
+Warnings must be accepted with a reason; structural errors must be fixed.
 
 ## Image generation
 

@@ -261,6 +261,15 @@
                         <p id="ai-authoring-history-note" class="mt-1 text-sm text-slate-400">This saved history is read-only. Later manual editor changes are not included.</p>
                         <div id="ai-authoring-history-list" class="mt-4 grid gap-3"></div>
                     </section>
+                    <section id="readiness-panel" class="hidden mt-6 rounded-2xl border border-teal-300/20 bg-slate-950/60 p-5">
+                        <h2 class="text-lg font-semibold">Ready for review?</h2>
+                        <p class="mt-1 text-sm leading-relaxed text-slate-400">Run the saved-content checks. Fix blocking problems and give a short reason when accepting each warning.</p>
+                        <div class="mt-4 flex flex-wrap gap-2">
+                            <button class="btn btn-ghost" id="checkReadinessBtn" type="button">Check readiness</button>
+                            <button class="btn btn-primary" id="submitReviewBtn" type="button" disabled>Submit for review</button>
+                        </div>
+                        <div id="readiness-report" class="mt-4 grid gap-3" aria-live="polite"></div>
+                    </section>
                 </div>
             </div>
         </div>
@@ -567,12 +576,16 @@
     let imageChanged = false;
     let posterCandidate = null;
     let posterCandidateWarnings = [];
+    let readinessReport = null;
+    let readinessAcceptanceInputs = new Map();
     // Editor routes: /admin/adventures/new and /admin/adventures/<id>/edit.
     const editRouteMatch = window.location.pathname.match(/^\/admin\/adventures\/([^/]+)\/edit\/?$/);
     const editingId = editRouteMatch ? decodeURIComponent(editRouteMatch[1]) : null;
 
     function renderLifecycleState() {
         const published = data.status === 'published';
+        const draft = data.status === 'draft';
+        const review = data.status === 'review';
         const notice = el('immutable-publishing-notice');
         notice.classList.toggle('hidden', !published);
         notice.textContent = published
@@ -581,7 +594,122 @@
         el('saveAdventureBtn').textContent = savedAdventureId === null
             ? 'Save Adventure'
             : (published ? 'Create Draft Version' : 'Update Adventure');
+        const readinessPanel = el('readiness-panel');
+        readinessPanel.classList.toggle(
+            'hidden',
+            savedAdventureId === null || (!draft && !review),
+        );
+        el('checkReadinessBtn').disabled = !draft;
+        if (review) {
+            el('readiness-report').textContent = (
+                'This edition is in review. Saving a content change returns it to draft.'
+            );
+        }
+        updateSubmitReviewState();
     }
+
+    function updateSubmitReviewState() {
+        const warningsAccepted = readinessReport?.checks
+            ?.filter(check => check.status === 'warning')
+            .every(check => String(
+                readinessAcceptanceInputs.get(check.code)?.value || ''
+            ).trim()) ?? false;
+        el('submitReviewBtn').disabled = !(
+            data.status === 'draft'
+            && readinessReport?.ready_for_review
+            && warningsAccepted
+        );
+    }
+
+    function renderReadinessReport(report) {
+        readinessAcceptanceInputs = new Map();
+        const summary = document.createElement('p');
+        summary.className = 'text-sm font-semibold text-slate-200';
+        summary.textContent = report.ready_for_review
+            ? `No blockers: ${report.passed_count} checks passed and ${report.warning_count} warnings need acceptance.`
+            : `${report.blocking_count} blocking checks must be fixed; ${report.warning_count} warnings also need review.`;
+        const cards = report.checks.map(check => {
+            const card = document.createElement('div');
+            card.className = 'rounded-xl border border-white/10 p-3 text-sm text-slate-300';
+            const message = document.createElement('p');
+            message.textContent = `${check.status.toUpperCase()} · ${check.title}: ${check.message}`;
+            card.append(message);
+            if (check.status === 'warning') {
+                const reason = document.createElement('textarea');
+                reason.className = 'field mt-3';
+                reason.rows = 2;
+                reason.maxLength = 1000;
+                reason.placeholder = 'Why is this warning acceptable for review?';
+                reason.addEventListener('input', updateSubmitReviewState);
+                readinessAcceptanceInputs.set(check.code, reason);
+                card.append(reason);
+            }
+            return card;
+        });
+        el('readiness-report').replaceChildren(summary, ...cards);
+        updateSubmitReviewState();
+    }
+
+    async function checkReadiness() {
+        if (savedAdventureId === null || data.status !== 'draft') return;
+        el('checkReadinessBtn').disabled = true;
+        el('status').textContent = 'Checking the saved adventure...';
+        try {
+            const response = await fetch(
+                `${ADVENTURE_API_URL}/${encodeURIComponent(savedAdventureId)}/readiness`,
+                {headers: {'Accept': 'application/json'}},
+            );
+            if (!response.ok) throw new Error(await responseErrorMessage(response));
+            readinessReport = await response.json();
+            renderReadinessReport(readinessReport);
+            el('status').textContent = readinessReport.ready_for_review
+                ? 'The saved draft has no blocking readiness problems. Review and accept its warnings.'
+                : 'The saved draft still has blocking readiness problems.';
+        } catch (error) {
+            console.error('Could not check readiness:', error);
+            el('status').textContent = error.message;
+        } finally {
+            el('checkReadinessBtn').disabled = data.status !== 'draft';
+        }
+    }
+
+    async function submitForReview() {
+        if (!readinessReport || el('submitReviewBtn').disabled) return;
+        const warning_acceptances = Object.fromEntries(
+            [...readinessAcceptanceInputs.entries()].map(([code, input]) => [
+                code, String(input.value || '').trim(),
+            ]),
+        );
+        el('submitReviewBtn').disabled = true;
+        el('status').textContent = 'Submitting the saved draft for review...';
+        try {
+            const response = await fetch(
+                `${ADVENTURE_API_URL}/${encodeURIComponent(savedAdventureId)}/submit-review`,
+                {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({
+                        content_fingerprint: readinessReport.content_fingerprint,
+                        warning_acceptances,
+                    }),
+                },
+            );
+            if (!response.ok) throw new Error(await responseErrorMessage(response));
+            const result = await response.json();
+            data.status = result.status;
+            el('contentLifecycle').textContent = `Review · v${data.version ?? 1}`;
+            readinessReport = null;
+            renderLifecycleState();
+            el('status').textContent = result.message || 'Adventure submitted for review.';
+        } catch (error) {
+            console.error('Could not submit for review:', error);
+            el('status').textContent = error.message;
+            updateSubmitReviewState();
+        }
+    }
+
+    el('checkReadinessBtn').addEventListener('click', checkReadiness);
+    el('submitReviewBtn').addEventListener('click', submitForReview);
 
     async function generatePoster() {
         capture();
@@ -768,6 +896,9 @@
                     `${lifecycle.charAt(0).toUpperCase()}${lifecycle.slice(1)} · v${result.version ?? data.version ?? 1}`;
             }
             imageChanged = false;
+            readinessReport = null;
+            readinessAcceptanceInputs = new Map();
+            el('readiness-report').replaceChildren();
             if (savedAdventureId === null) {
                 // Avoid creating duplicate records if a successful POST omitted the ID.
                 saveWithoutId = true;

@@ -26,12 +26,17 @@ from src.adventures.locale_registry import (
     legacy_language_for_locale,
     normalize_content_locale,
 )
+from src.adventures.readiness import (
+    inspect_authoring_readiness,
+    validate_warning_acceptances,
+)
 from src.support_functions import calculate_progress_percent
 
 from src.models import (
     ADVENTURE_COMPLEXITIES,
     db,
     Adventure,
+    AdventureReadinessReview,
     AuthoringRevision,
     Student,
     Student_Adventure,
@@ -549,10 +554,7 @@ class AdventureDataManager:
                 authoring_locale=normalize_content_locale(
                     adventure.get("authoring_locale", "en-GB")
                 ),
-                status=(
-                    adventure.get("status")
-                    or ("published" if adventure.get("is_active") else "draft")
-                ),
+                status="draft",
                 complexity=str(adventure.get("complexity", "")).lower(),
                 minutes = adventure.get("minutes"),
                 setting = adventure.get("setting",""),
@@ -565,7 +567,6 @@ class AdventureDataManager:
                     adventure.get("poster_visual_direction") or ""
                 ).strip(),
                 image_url = saved_image_link,
-                is_active = adventure.get("is_active", False)
             )
 
             db.session.add(new_adventure)
@@ -715,6 +716,109 @@ class AdventureDataManager:
             } if row.provenance_available else None),
         }
         return result
+
+    @staticmethod
+    def get_authoring_readiness(adventure_id: int):
+        """Build the current readiness report from persisted authoring data."""
+        adventure = db.session.get(Adventure, adventure_id)
+        if adventure is None:
+            return None
+        scenes = db.session.execute(
+            db.select(Scene)
+            .where(Scene.adventure_id == adventure_id)
+            .order_by(Scene.scene_order_nr)
+        ).scalars().all()
+        persona_ids = {scene.persona_id for scene in scenes if scene.persona_id}
+        personas = {}
+        if persona_ids:
+            personas = {
+                persona.persona_id: persona
+                for persona in db.session.execute(
+                    db.select(Persona).where(Persona.persona_id.in_(persona_ids))
+                ).scalars()
+            }
+        return inspect_authoring_readiness(adventure, scenes, personas)
+
+    @staticmethod
+    def submit_adventure_for_review(
+        adventure_id: int,
+        *,
+        content_fingerprint: object,
+        warning_acceptances: object,
+        administrator_id: int | None,
+    ):
+        """Atomically save readiness evidence and move a draft to review."""
+        try:
+            adventure = db.session.get(Adventure, adventure_id)
+            if adventure is None:
+                return None, None, "Adventure not found.", "not_found"
+            if adventure.status != "draft":
+                return (
+                    None,
+                    None,
+                    "Only a draft adventure can be submitted for review.",
+                    "conflict",
+                )
+            report = AdventureDataManager.get_authoring_readiness(adventure_id)
+            if str(content_fingerprint or "") != report.content_fingerprint:
+                return (
+                    None,
+                    report,
+                    "The adventure changed after this readiness report. Run the checks again.",
+                    "conflict",
+                )
+            if not report.ready_for_review:
+                return (
+                    None,
+                    report,
+                    "Resolve all blocking readiness checks before submitting for review.",
+                    "conflict",
+                )
+            try:
+                accepted = validate_warning_acceptances(
+                    {item.code for item in report.warnings},
+                    warning_acceptances,
+                )
+            except ValueError as exc:
+                return None, report, str(exc), "validation"
+
+            transition = db.session.execute(
+                db.update(Adventure)
+                .where(
+                    Adventure.adventure_id == adventure_id,
+                    Adventure.status == "draft",
+                )
+                .values(status="review")
+            )
+            if transition.rowcount != 1:
+                db.session.rollback()
+                return (
+                    None,
+                    report,
+                    "The adventure status changed. Reload it before submitting for review.",
+                    "conflict",
+                )
+            db.session.add(AdventureReadinessReview(
+                adventure_id=adventure_id,
+                content_fingerprint=report.content_fingerprint,
+                report_json=report.as_dict(),
+                warning_acceptances_json=accepted,
+                administrator_id=administrator_id,
+            ))
+            db.session.commit()
+            db.session.refresh(adventure)
+            return adventure, report, "Adventure submitted for review.", None
+        except SQLAlchemyError:
+            db.session.rollback()
+            logging.exception(
+                "Could not submit adventure %s for review", adventure_id
+            )
+            return (
+                None,
+                None,
+                "The readiness submission could not be saved. Try again.",
+                "storage",
+            )
 
     @staticmethod
     def save_generated_adventure_draft(
@@ -1631,6 +1735,9 @@ class AdventureDataManager:
                 if scene.scene_id not in retained_scene_ids:
                     db.session.delete(scene)
 
+            if adventure_to_update.status == "review":
+                adventure_to_update.status = "draft"
+
             db.session.commit()
             return (
                 adventure_to_update,
@@ -1764,6 +1871,8 @@ class AdventureDataManager:
             if not selected_adventure:
                 return False
             if act_deact:
+                if selected_adventure.status != "review":
+                    return False
                 previously_published = db.session.execute(
                     db.select(Adventure).where(
                         Adventure.family_id == selected_adventure.family_id,
@@ -1790,6 +1899,8 @@ class AdventureDataManager:
                         )
                 selected_adventure.status = "published"
             else:
+                if selected_adventure.status != "published":
+                    return False
                 selected_adventure.status = "retired"
             db.session.commit()
             return True
@@ -1841,6 +1952,11 @@ class AdventureDataManager:
             db.session.execute(
                 db.delete(AuthoringRevision).where(
                     AuthoringRevision.adventure_id == adventure_id
+                )
+            )
+            db.session.execute(
+                db.delete(AdventureReadinessReview).where(
+                    AdventureReadinessReview.adventure_id == adventure_id
                 )
             )
             db.session.delete(adventure_to_delete)

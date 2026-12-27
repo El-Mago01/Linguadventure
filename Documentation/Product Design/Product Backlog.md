@@ -39,10 +39,10 @@ Status meanings:
 | P0-3 | CSRF, rate limiting, security headers, and request limits | Critical — prevents forged actions, brute force, and resource exhaustion | 🔴 Missing | 16–24k |
 | P0-4 | Privacy, consent, retention, and minors policy | Critical — required for handling profiles, transcripts, evaluations, and possibly audio | 🟠 Account deletion exists; policy and lifecycle controls missing | 22–38k |
 | P0-5 | AI safety and educational guardrails | Critical — reduces harmful, inappropriate, misleading, or manipulated AI responses | 🟠 Structured validation and human review exist; runtime text safety missing | 20–32k |
-| P0-6 | PostgreSQL, schema migrations, and database constraints | Critical for many users — enables safe concurrent writes and repeatable upgrades | 🟠 SQLite with useful constraints and three explicit migrations | 28–45k |
+| P0-6 | PostgreSQL, schema migrations, and database constraints | Critical for many users — enables safe concurrent writes and repeatable upgrades | 🟠 SQLite with useful constraints and four explicit migrations | 28–45k |
 | P0-7 | Durable multi-worker conversation state | Critical for scaling — conversations must survive restarts and work across servers | 🔴 Active graph state remains in memory | 22–36k |
 | P0-8 | Production deployment baseline | Critical — secure HTTPS deployment, production WSGI server, health checks, and controlled configuration | 🔴 Missing | 20–32k |
-| P0-9 | Reliable isolated tests and CI pipeline | Critical — prevents broken or unsafe releases | 🟡 430 isolated Python tests and 9 frontend suites; CI/release gates missing | 28–45k |
+| P0-9 | Reliable isolated tests and CI pipeline | Critical — prevents broken or unsafe releases | 🟡 456 isolated Python tests and 9 frontend suites; main/release test CI implemented, broader gates remain | 28–45k |
 | P1-10 | LLM reliability, retries, timeouts, fallbacks, and cost limits | High — prevents hanging conversations, uncontrolled cost, and poor recovery | 🟠 Image, ordinary-turn, and scene-closure boundaries hardened; primary text flows incomplete | 20–34k |
 | P1-11 | Observability, monitoring, and incident response | High — makes production problems detectable and diagnosable | 🟠 Langfuse, logs, and admin audit events exist; monitoring/alerts missing | 16–26k |
 | P1-12 | Backups and disaster recovery | High — protects learner progress and content | 🟠 Verified offline SQLite-plus-images backup/restore complete; scheduling, off-site retention, encryption, monitoring, and production drills remain | 12–20k |
@@ -51,7 +51,7 @@ Status meanings:
 | P1-15 | Performance, pagination, caching, and query optimization | High at scale — prevents slow pages and excessive database/AI work | 🔴 Not scale-tested; no pagination or cache strategy | 18–30k |
 | P1-16 | Explicit API schemas and service boundaries | High maintainability — prevents frontend/backend contract drift | 🟠 Strong AI contracts; ordinary HTTP APIs remain ad hoc | 20–34k |
 | P2-17 | Accessibility, mobile UX, and production audio experience | Medium–High — determines whether the learning experience is broadly usable | 🟠 Responsive/ARIA/browser speech and staged scene-completion UX; backend audio and formal accessibility testing missing | 28–50k |
-| P2-18 | Adventure publishing, versioning, and content QA | Medium–High — prevents broken content from affecting active learners | 🟡 Immutable versioning and lifecycle complete; formal QA gates missing | 18–30k |
+| P2-18 | Adventure publishing, versioning, and content QA | Medium–High — prevents broken content from affecting active learners | 🟡 Immutable versioning and authoring-readiness gate complete; broader formal QA remains | 18–30k |
 | P2-19 | Product analytics, support tools, and operational administration | Medium — supports product decisions and user assistance | 🔴 Missing | 16–28k |
 | P2-20 | Billing, subscriptions, and entitlements | Commercial impact — required only for a paid product | 🔴 Missing/optional | 28–45k |
 
@@ -151,9 +151,10 @@ The application currently uses SQLite and LangGraph’s InMemorySaver in session
 - Make scene completion idempotent so retries cannot create duplicate progress.
 
 The current schema has useful locale, lifecycle, version, order, and uniqueness
-constraints, plus explicit migrations for session completion timestamps and
-expanded locale constraints. These are valuable foundations, but they are not
-yet a managed PostgreSQL/Alembic migration history. Successful attempts are
+constraints, plus explicit migrations for session completion timestamps,
+expanded locale constraints, AI authoring history, and saved readiness-review
+evidence. These are valuable foundations, but they are not yet a managed
+PostgreSQL/Alembic migration history. Successful attempts are
 persisted; active LangGraph checkpoints remain process-local.
 
 ### P0-8: Production deployment
@@ -172,12 +173,15 @@ Flask explicitly says its built-in development server and debugger must not be u
 
 ### P0-9: Testing and delivery
 
-The current baseline is now **430 isolated Python tests and 9 frontend test
+The current baseline is now **456 isolated Python tests and 9 frontend test
 suites** in the latest local verification. Runtime `langfuse` and development
-`pytest` dependencies are declared in `pyproject.toml`. This materially improves
-the foundation, but does not replace the release controls below:
+`pytest` dependencies are declared in `pyproject.toml`. GitHub Actions checks
+the lock file, creates a fresh `uv` environment, and runs all Python and
+frontend tests for pushes to `main`, published releases, and manual runs. This
+materially improves the foundation, but does not replace the remaining release
+controls below:
 
-- A CI pipeline for every change.
+- Add pull-request CI before changes reach `main`.
 - Isolated PostgreSQL integration tests.
 - CSRF tests and a CI-enforced final authorization route inventory.
 - End-to-end registration, login, adventure, retake, evaluation, and deletion tests.
@@ -188,9 +192,9 @@ the foundation, but does not replace the release controls below:
 - Load tests for concurrent scene conversations.
 - A staging deployment gate.
 
-Additional legacy tests under `tests/` remain outside the configured default
-Python test path, and a clean-environment installation plus test run has not yet
-been established as a CI release gate.
+The CI command includes both `src/unit_test` and the additional tests under
+`tests/`. Dependency, security, staging, deployment, and rollback gates remain
+outside this test-only workflow.
 
 ## Multilingual content and AI authoring initiative
 
@@ -206,9 +210,9 @@ renumbered.
 | MC-3 | Locale-aware persistence and clean reset | Recreate the development database with adventure/persona families, localized variants, versions, source relationships, and lifecycle status. No legacy data migration is required. | 🟢 Complete |
 | MC-4 | Locale-aware administration and learner selection | Filter administration by locale, expose only same-locale personas to an adventure, enforce the rule server-side, and route learners to suitable content. | 🟢 Complete |
 | MC-5 | Catalog and full-application recovery | Back up and restore catalog content, accounts, learner progress, conversations, and managed images. | 🟢 MC-5A–C complete |
-| MC-6 | AI adventure creator | Generate structured adventure/persona drafts from locale, intrinsic adventure complexity, learning objectives, scenario, duration, and safety constraints. Adapt persona language to the learner separately, and keep proficiency evaluation blind to both learner level and adventure complexity. Validate, preview, and store drafts through the application data managers before publication. | 🟡 MC-6a–c and MC-6d history/provenance complete; readiness workflow remains |
+| MC-6 | AI adventure creator | Generate structured adventure/persona drafts from locale, intrinsic adventure complexity, learning objectives, scenario, duration, and safety constraints. Adapt persona language to the learner separately, and keep proficiency evaluation blind to both learner level and adventure complexity. Validate, preview, and store drafts through the application data managers before publication. | 🟢 MC-6a–d complete; post-save revision restore intentionally deferred |
 | MC-7 | AI converter/localizer | Create related target-locale variants while preserving family lineage, pedagogical intent, narrative roles, and safety rules. Localization is the default; translation is optional. | 🟢 MC-7A–E complete |
-| MC-8 | Quality and publishing gates | Add linguistic, CEFR, continuity, safety, provenance, native-speaker review, versioning, and controlled publishing checks. | 🟡 Immutable versioning and controlled publishing implemented; formal readiness/quality gates remain |
+| MC-8 | Quality and publishing gates | Add linguistic, CEFR, continuity, safety, provenance, native-speaker review, versioning, and controlled publishing checks. | 🟡 Deterministic authoring readiness and controlled publishing implemented; broader quality evidence remains |
 
 ### MC-1: Multilingual content contract
 
@@ -339,7 +343,7 @@ MC-6 is split into independently testable increments:
    the complete validated adventure, and show a read-only final preview on the
    dedicated creator page. One save transaction creates the adventure, its
    scenes, and any new draft personas before redirecting to the normal editor.
-4. **MC-6d — controlled refinement and readiness (substantial partial).** Section-level
+4. **MC-6d — controlled refinement and readiness (complete).** Section-level
    refinement is implemented for the adventure overview, one scene, or one new
    persona at a time. Structural refinement can also add, remove, reorder, or
    reassign scenes and persona proposals, deliberately clearing downstream
@@ -347,8 +351,11 @@ MC-6 is split into independently testable increments:
    validated before/after proposal and applies or discards it. Shared creator
    and localizer revision history, pre-save restore, signed provenance, atomic
    history persistence, migration, backups, and read-only editor history are
-   implemented. Post-save restore is intentionally deferred. Deterministic
-   readiness checks and the enforced transition from draft to review remain.
+   implemented. Post-save restore is intentionally deferred. The ordinary
+   editor now reports server-owned objective checks, requires a written reason
+   for each subjective warning, rejects stale reports, and atomically saves the
+   evidence while moving `draft` to `review`. Editing review content returns it
+   to draft, and only review content can be published.
 
 Adventure complexity compares adventures with each other. It describes the
 story and task structure—such as the number of dependencies, ambiguity,
@@ -390,8 +397,9 @@ Localization remains cultural adaptation rather than literal translation.
 Source images are never copied: reused target personas retain their existing
 portraits, while new personas and localized adventures begin with empty image
 fields for later work in the ordinary editors. Native-speaker review and
-readiness gates remain future quality
-work; ordinary immutable versioning and controlled publishing are implemented.
+broader automated linguistic, continuity, and safety evidence remain future
+quality work. Deterministic authoring readiness, immutable versioning, and
+controlled publishing are implemented.
 Trusted source preparation also preserves legacy published descriptions up to
 2,000 characters, so portable pre-MC-7 content is not incorrectly rejected as
 incomplete merely because it exceeds the newer generated-draft description
@@ -418,10 +426,14 @@ MC-8 is now a substantial partial rather than wholly planned:
 - **Implemented:** accepted AI authoring states have signed prompt/model/result
   provenance, canonical revision fingerprints, atomic persistence, and a
   read-only saved-history view.
-- **Remaining:** deterministic authoring readiness criteria, prompt and model
-  provenance for non-authoring AI paths, automated
+- **Implemented:** the server recomputes readiness from saved content, reports
+  structural blockers and explicit human-review warnings, requires written
+  warning acceptance, rejects stale reports, stores submission evidence, and
+  enforces `draft → review → published`. Content edits from review return the
+  edition to draft.
+- **Remaining:** prompt and model provenance for non-authoring AI paths, automated
   linguistic/CEFR/continuity/safety evaluation, native-speaker review state and
-  sign-off, quality evidence in the publish action, and a release/audit view
+  sign-off, richer quality evidence in the publish action, and a release/audit view
   that explains why an edition is safe to publish.
 
 Publishing must not be treated as the quality gate merely because lifecycle
@@ -453,7 +465,9 @@ preconditions rather than administrator convention.
   and presents a Retake action.
 - Administrators can manage locale-aware personas and immutable adventure
   editions, generate images, create AI-assisted adventures, culturally localize
-  published adventures, refine proposals, and save validated drafts.
+  published adventures, refine proposals, save validated drafts, resolve a
+  deterministic readiness report, and submit reviewed evidence before
+  publishing.
 - This is sufficient for local product discovery and a tightly controlled pilot
   where operators accept single-process limitations and manually supervise
   content and users.
@@ -463,7 +477,8 @@ preconditions rather than administrator convention.
 The repository is **not ready for unrestricted customer deployment**. The
 blocking path is P0-2/P0-3 security hardening, P0-4 privacy and age decisions,
 P0-5 runtime AI safety, P0-6 PostgreSQL and managed migrations, P0-7 durable
-conversation state, P0-8 production deployment, and P0-9 CI/release gates.
+conversation state, P0-8 production deployment, and the remaining P0-9
+security/release gates.
 
 ### Documentation consistency notes
 

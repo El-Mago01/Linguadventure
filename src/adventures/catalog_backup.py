@@ -22,6 +22,7 @@ from src.adventures.locale_registry import SUPPORTED_CONTENT_LOCALES
 from src.models import (
     Adventure,
     AdventureFamily,
+    AdventureReadinessReview,
     AuthoringRevision,
     Persona,
     PersonaFamily,
@@ -661,6 +662,7 @@ _DESTINATION_MODELS = {
     "sessions": Session,
     "messages": Message,
     "authoring_revisions": AuthoringRevision,
+    "readiness_reviews": AdventureReadinessReview,
 }
 
 

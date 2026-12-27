@@ -213,6 +213,25 @@ class DataManager:
         )
 
     @staticmethod
+    def get_authoring_readiness(adventure_id: int):
+        return AdventureDataManager.get_authoring_readiness(adventure_id)
+
+    @staticmethod
+    def submit_adventure_for_review(
+        adventure_id: int,
+        *,
+        content_fingerprint,
+        warning_acceptances,
+        administrator_id,
+    ):
+        return AdventureDataManager.submit_adventure_for_review(
+            adventure_id,
+            content_fingerprint=content_fingerprint,
+            warning_acceptances=warning_acceptances,
+            administrator_id=administrator_id,
+        )
+
+    @staticmethod
     def validate_adventure_payload(
         adventure: dict,
         *,

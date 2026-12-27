@@ -644,6 +644,23 @@ def test_catalog_empty_gate_counts_authoring_history(catalog_app):
 
         assert catalog_destination_counts()["authoring_revisions"] == 1
 
+
+def test_catalog_empty_gate_counts_readiness_evidence(catalog_app):
+    from src.adventures.catalog_backup import catalog_destination_counts
+    from src.models import AdventureReadinessReview
+
+    app, _static_root = catalog_app
+    with app.app_context():
+        db.session.add(AdventureReadinessReview(
+            adventure_id=999,
+            content_fingerprint="b" * 64,
+            report_json={"ready_for_review": True},
+            warning_acceptances_json={"duration_fit": "Reviewed."},
+        ))
+        db.session.commit()
+
+        assert catalog_destination_counts()["readiness_reviews"] == 1
+
 def test_restore_round_trip_preserves_catalog_assets_and_accounts(catalog_app):
     from src.adventures.catalog_backup import (
         export_catalog_backup,
@@ -848,6 +865,7 @@ def test_admin_inspects_and_restores_the_exact_uploaded_backup(
             "messages": 0,
             "persona_families": 0,
             "personas": 0,
+                "readiness_reviews": 0,
             "scenes": 0,
             "sessions": 0,
         }

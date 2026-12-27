@@ -89,6 +89,41 @@ def migrate_authoring_history_command() -> None:
     )
 
 
+@main.command("migrate-authoring-readiness")
+def migrate_authoring_readiness_command() -> None:
+    """Add saved readiness-review evidence to the configured database."""
+    from src.migrations.add_adventure_readiness_review import (
+        AuthoringReadinessMigrationError,
+        upgrade,
+    )
+    from src.models import db
+
+    try:
+        app = _create_app()
+        with app.app_context():
+            changed = upgrade(db.engine)
+    except (AuthoringReadinessMigrationError, OSError, RuntimeError) as exc:
+        _record_operator_action(
+            "authoring_readiness.migrate",
+            "database:configured",
+            False,
+        )
+        raise OperatorCliError(
+            f"Authoring readiness migration failed: {exc}",
+            4,
+        ) from exc
+    _record_operator_action(
+        "authoring_readiness.migrate",
+        "database:configured",
+        True,
+    )
+    click.echo(
+        "Migration applied."
+        if changed
+        else "Authoring readiness schema is already current."
+    )
+
+
 @main.command("backup")
 @click.option(
     "--root",

@@ -361,6 +361,44 @@ class AuthoringRevision(db.Model):
         ),
     )
 
+
+class AdventureReadinessReview(db.Model):
+    """Evidence saved when an administrator submits a draft for review."""
+
+    __tablename__ = "adventure_readiness_review"
+
+    review_id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    adventure_id = db.Column(
+        db.Integer,
+        db.ForeignKey("adventure.adventure_id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    content_fingerprint = db.Column(db.String(64), nullable=False)
+    report_json = db.Column(db.JSON, nullable=False)
+    warning_acceptances_json = db.Column(db.JSON, nullable=False)
+    administrator_id = db.Column(
+        db.Integer,
+        db.ForeignKey("student.student_id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    submitted_at = db.Column(
+        db.DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.datetime.now(datetime.UTC),
+    )
+
+    adventure = db.relationship(
+        "Adventure",
+        backref=db.backref(
+            "readiness_reviews",
+            cascade="all, delete-orphan",
+            passive_deletes=True,
+            order_by="AdventureReadinessReview.review_id",
+        ),
+    )
+
 class Student_Adventure(db.Model):
     """
     Student_Adventure model. This table embodies the N:N relationship between Student and Adventure.

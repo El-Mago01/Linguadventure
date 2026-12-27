@@ -19,6 +19,17 @@ test('ending field explains the declarative closure contract', () => {
     assert.match(endingField, /must not ask a question/i);
 });
 
+test('editor exposes the server readiness report and review submission controls', () => {
+    assert.ok(templateIds.has('readiness-panel'));
+    assert.ok(templateIds.has('checkReadinessBtn'));
+    assert.ok(templateIds.has('readiness-report'));
+    assert.ok(templateIds.has('submitReviewBtn'));
+    assert.match(editorScript, /\/readiness/);
+    assert.match(editorScript, /\/submit-review/);
+    assert.match(editorScript, /warning_acceptances/);
+    assert.match(editorScript, /content_fingerprint/);
+});
+
 const template = readFileSync(
     new URL('../../templates/admin/adventure_editor.html', import.meta.url),
     'utf8',
@@ -76,7 +87,11 @@ function response(status, body) {
     };
 }
 
-async function loadEditor({sceneSteps = 'Ask for directions.', saveResponse}) {
+async function loadEditor({
+    sceneSteps = 'Ask for directions.',
+    saveResponse,
+    adventureStatus = 'published',
+}) {
     const handlers = new Map();
     const elements = new Map();
     const requests = [];
@@ -91,7 +106,7 @@ async function loadEditor({sceneSteps = 'Ask for directions.', saveResponse}) {
         title: 'Lisbon Adventure',
         language: 'Portuguese',
         target_locale: 'pt-PT',
-        status: 'published',
+        status: adventureStatus,
         version: 2,
         complexity: 'moderate',
         minutes: 10,
@@ -133,6 +148,24 @@ async function loadEditor({sceneSteps = 'Ask for directions.', saveResponse}) {
         },
         fetch: async (url, options = {}) => {
             requests.push({url, options});
+            if (url.endsWith('/readiness')) return response(200, {
+                ready_for_review: true,
+                content_fingerprint: 'a'.repeat(64),
+                passed_count: 7,
+                warning_count: 1,
+                blocking_count: 0,
+                checks: [{
+                    code: 'duration_fit',
+                    title: 'Duration fit',
+                    status: 'warning',
+                    message: 'Confirm the planned duration.',
+                }],
+            });
+            if (url.endsWith('/submit-review')) return response(200, {
+                id: 5,
+                status: 'review',
+                message: 'Adventure submitted for review.',
+            });
             if (url.endsWith('/authoring-revisions')) return response(200, [{
                 revision_number: 1,
                 operation: 'generate_draft',
@@ -163,6 +196,38 @@ async function loadEditor({sceneSteps = 'Ask for directions.', saveResponse}) {
     await new Promise(resolve => setImmediate(resolve));
     return {elements, getElement, handlers, requests, replacedUrls};
 }
+
+test('draft readiness warnings require a reason before review submission', async () => {
+    const page = await loadEditor({
+        adventureStatus: 'draft',
+        saveResponse: response(200, {id: 5}),
+    });
+
+    await page.handlers.get('checkReadinessBtn:click')();
+    const reportNodes = page.getElement('readiness-report').children;
+    const warningInput = reportNodes[1].children[1];
+
+    assert.equal(page.getElement('submitReviewBtn').disabled, true);
+    warningInput.value = 'Reviewed against the complete dialogue plan.';
+    page.handlers.get('textarea:input')();
+    assert.equal(page.getElement('submitReviewBtn').disabled, false);
+
+    await page.handlers.get('submitReviewBtn:click')();
+    const submission = page.requests.find(
+        request => request.url === '/api/adventures/5/submit-review',
+    );
+    assert.deepEqual(JSON.parse(submission.options.body), {
+        content_fingerprint: 'a'.repeat(64),
+        warning_acceptances: {
+            duration_fit: 'Reviewed against the complete dialogue plan.',
+        },
+    });
+    assert.equal(page.getElement('contentLifecycle').textContent, 'Review · v2');
+    assert.equal(
+        page.getElement('status').textContent,
+        'Adventure submitted for review.',
+    );
+});
 
 test('editor shows saved AI history as read only and explains its boundary', async () => {
     const page = await loadEditor({saveResponse: response(200, {id: 5})});
