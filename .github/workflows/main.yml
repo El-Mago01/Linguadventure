@@ -3,9 +3,65 @@ on:
     branches:
       - main
 
+  release:
+    types:
+      - published
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Test-only values. Do not use production credentials here.
+  FLASK_SECRET_KEY: ci-only-flask-secret
+  OPENAI_API_KEY: ci-only-openai-key
+  LANGFUSE_PUBLIC_KEY: ci-only-public-key
+  LANGFUSE_SECRET_KEY: ci-only-secret-key
+  LANGFUSE_BASE_URL: http://127.0.0.1:9
+  LANGFUSE_TRACING_ENABLED: "false"
+  LINGUADVENTURE_LOG_FILE: ${{ runner.temp }}/linguadventure-ci.log
+  PYTHONPATH: .
+
 jobs:
-  build:
+  test:
+    name: Python and frontend tests
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+
     steps:
-      - name: trigger_echo
-        run: echo "THIS IS A MAGO TEST"
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version-file: .python-version
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v10
+        with:
+          version: latest-known
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+
+      - name: Check dependency lock
+        run: uv lock --check
+
+      - name: Create virtual environment and install dependencies
+        run: uv sync --locked --group dev
+
+      - name: Run all Python tests
+        run: uv run --no-sync pytest -q src/unit_test tests
+
+      - name: Run all frontend tests
+        run: node --test src/unit_test/*.test.mjs tests/*.test.mjs
