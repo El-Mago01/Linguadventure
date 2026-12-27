@@ -203,11 +203,12 @@ moved to another locale, and adventure scenes may reference only non-retired
 personas from the same locale.
 
 Learner discovery returns only `published` adventures in the learner's current
-locale. Continuing an adventure is edition-specific: a reserved edition in the
-current locale remains playable after that edition is retired. Changing target
-locale hides other-locale reservations from Continue without deleting their
-progress or removing them from the all-locale learning history. Direct scene
-access applies the same current-locale and exact-reservation checks.
+locale. When a replacement edition is published, a reservation with no started
+activity moves to that replacement. A learner who genuinely started keeps the
+exact retired edition, sessions, and progress and may continue it. Changing
+target locale hides other-locale reservations from Continue without deleting
+their progress or removing them from the all-locale learning history. Direct
+scene access applies the same current-locale and exact-reservation checks.
 
 Content lifecycle status is returned separately as `content_status` whenever
 learner progress also supplies a `status` field. This prevents values such as

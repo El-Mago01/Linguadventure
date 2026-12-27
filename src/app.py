@@ -52,6 +52,15 @@ from src.operations.application_backup_cli import application_backup_cli
 
 
 dm = DataManager()
+
+
+def _environment_flag(name: str, *, default: bool) -> bool:
+    value = os.getenv(name)
+    if value is None:
+        return default
+    return value.strip().casefold() not in {"0", "false", "no", "off"}
+
+
 def create_app(database_uri=None, config=None):
     """
     This turns the app creation into an app-factory. E.g. For testing you'd like to use a different database
@@ -69,9 +78,27 @@ def create_app(database_uri=None, config=None):
         LOG_FILE=str(LOG_FILE_PATH),
         MAX_CONTENT_LENGTH=64 * 1024 * 1024,
         DEBUG=False,
+        AI_CONVERSATION_MODEL=os.getenv(
+            "OPENAI_CONVERSATION_MODEL", "gpt-4.1-mini"
+        ),
+        AI_AUTHORING_MODEL=os.getenv(
+            "OPENAI_AUTHORING_MODEL", "gpt-4.1-mini"
+        ),
         AI_IMAGE_MODEL=os.getenv("OPENAI_IMAGE_MODEL", "gpt-image-2.6-flare"),
         AI_IMAGE_QUALITY=os.getenv("OPENAI_IMAGE_QUALITY", "medium"),
         AI_IMAGE_MODERATION=os.getenv("OPENAI_IMAGE_MODERATION", "auto"),
+        LANGFUSE_CONFIGURED=all(
+            os.getenv(name)
+            for name in (
+                "LANGFUSE_PUBLIC_KEY",
+                "LANGFUSE_SECRET_KEY",
+                "LANGFUSE_BASE_URL",
+            )
+        ),
+        LANGFUSE_TRACING_ENABLED=_environment_flag(
+            "LANGFUSE_TRACING_ENABLED", default=True
+        ),
+        LANGFUSE_BASE_URL_PUBLIC=os.getenv("LANGFUSE_BASE_URL", ""),
     )
     if config:
         this_app.config.update(config)

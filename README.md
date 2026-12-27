@@ -18,16 +18,20 @@ not because the application sends a reminder.**
 LinguAdventure explores how generative AI, speech technology, persistent memory, and adaptive learner modelling can be combined to 
 create an engaging spoken-language learning experience.
 
-The first version focuses on:
+The current prototype focuses on:
 
-- **Support language:** English
-- **Target language:** Portuguese
+- **Administration/support language:** English
+- **Target locales:** English (`en-GB`), Dutch (`nl-NL`), German (`de-DE`),
+  Filipino (`fil-PH`), Portuguese (`pt-PT`), Spanish (`es-ES`), Italian
+  (`it-IT`), and Polish (`pl-PL`)
 - **Interaction:** primarily spoken conversation
 - **Format:** adventures consisting of approximately 4–8 scenes per adventure
 - **Session length:** short runs of roughly five minutes
 - **Adaptation:** future interactions are influenced by the learner's previous performance
 
-The architecture is intended to support additional languages and adventures later.
+Portuguese was the first target language, but it is no longer the only one.
+Administrators create locale-specific content and learners select one of the
+registered target locales.
 
 ---
 
@@ -390,7 +394,7 @@ The MVP is complete when a learner can:
 2. start an adventure;
 3. enter and complete a scene/run;
 4. communicate verbally with an AI-controlled persona;
-5. receive spoken responses in Portuguese;
+5. receive spoken responses in the selected target locale;
 6. experience language adapted to their ability;
 7. receive useful language feedback;
 8. complete a short learning run;

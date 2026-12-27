@@ -2,7 +2,8 @@
 
 This guide explains how LinguAdventure sends information about its LangGraph runs to Langfuse. It is written for someone who understands basic Python but does not need to be an expert in LangChain, LangGraph, or observability.
 
-The examples reflect the current implementation in `src/play/session.py` and Langfuse Python SDK 5.2.0, which is installed in the project's virtual environment.
+The examples reflect the current implementation in `src/play/session.py` and
+the locked Langfuse Python SDK 3.15.0.
 
 ## 1. What problem does Langfuse solve?
 
@@ -184,8 +185,10 @@ def build_config(
             "scene_id": scene_id,
             "target_language": target_language,
             "feature": "scene_player",
+            "model_name": CONVERSATION_MODEL_NAME,
+            "model_purpose": "conversation_and_evaluation",
         },
-        "tags": ["linguAdventure-walkthrough"],
+        "tags": ["linguadventure", "scene-player"],
     }
 ```
 
@@ -252,6 +255,8 @@ These keys must contain strings. LinguAdventure therefore changes the numeric st
 "scene_id": scene_id,
 "target_language": target_language,
 "feature": "scene_player",
+"model_name": CONVERSATION_MODEL_NAME,
+"model_purpose": "conversation_and_evaluation",
 ```
 
 These fields provide business context. They make it possible to find, for example:
@@ -266,7 +271,7 @@ Metadata should be small and useful for filtering. Avoid storing secrets, passwo
 ### Tags
 
 ```python
-"tags": ["langfuse-walkthrough"]
+"tags": ["linguadventure", "scene-player"]
 ```
 
 Tags provide another way to categorize traces. They are useful for broad categories such as:
@@ -279,7 +284,8 @@ evaluation
 experiment-v2
 ```
 
-The current tag `langfuse-walkthrough` appears to describe the initial integration. A more permanent project tag can be chosen later.
+LinguAdventure uses one product tag and one feature tag. This makes it easier
+to find all application traces or only scene-player traces.
 
 ## 6. How `build_config()` is used
 
@@ -503,15 +509,31 @@ This is not a Langfuse problem. The graph currently uses `InMemorySaver`, so che
 
 ## 13. Current project maintenance notes
 
-At the time this guide was written:
+Current verified state:
 
-- Langfuse 5.2.0 is installed in `.venv`.
-- The `langfuse` package is not declared in `pyproject.toml`.
-- A fresh installation may therefore fail to import Langfuse even though the current development environment works.
-- The project uses both `@observe` and `CallbackHandler`, which can produce a detailed but noisy trace hierarchy.
-- `InMemorySaver` does not provide persistent conversation checkpoints across process restarts.
+- `langfuse>=3,<4` is declared in `pyproject.toml`; the lock file and local
+  environment currently use 3.15.0.
+- `pytest>=9,<10` is declared in the development dependency group; the lock
+  file and local environment currently use 9.2.0.
+- Scene-player graph runs use both `@observe` and `CallbackHandler`. This gives
+  detailed nested records, but the hierarchy can be noisy.
+- Trace metadata identifies the pseudonymous learner, conversation, adventure,
+  scene, target language, configured conversation model, and model purpose.
+- Creator and localizer calls are not sent through this Langfuse callback path.
+  Accepted and saved authoring revisions instead retain local model and prompt
+  provenance. Failed, discarded, and unsaved authoring attempts are not part of
+  that local count.
+- Image generation has administrator audit/error logging but no durable local
+  request, token, or cost counter.
+- Administrators can open **AI models and usage** from Adventure Administration
+  for a plain-language explanation of this coverage and the locally stored
+  accepted-authoring summary.
+- `InMemorySaver` does not provide persistent conversation checkpoints across
+  process restarts.
 
-Before deployment, Langfuse should be added as an explicit project dependency and the desired observation hierarchy should be reviewed.
+Before deployment, the trace hierarchy, prompt/output privacy, retention,
+unified token and cost accounting, alerts, and incident-response ownership
+still need explicit decisions.
 
 ## 14. Summary
 

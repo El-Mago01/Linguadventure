@@ -718,6 +718,53 @@ class AdventureDataManager:
         return result
 
     @staticmethod
+    def get_ai_authoring_usage_summary() -> dict:
+        """Summarize accepted authoring revisions without claiming call totals."""
+        rows = db.session.execute(
+            db.select(
+                AuthoringRevision.model_name,
+                AuthoringRevision.workflow,
+                AuthoringRevision.operation,
+                AuthoringRevision.created_at,
+            )
+        ).all()
+        groups: dict[tuple[str, str, str], dict] = {}
+        for model_name, workflow, operation, created_at in rows:
+            key = (
+                str(model_name or "Unavailable (legacy)"),
+                str(workflow),
+                str(operation),
+            )
+            group = groups.setdefault(key, {
+                "model_name": key[0],
+                "workflow": key[1],
+                "operation": key[2],
+                "accepted_revisions": 0,
+                "last_accepted_at": None,
+            })
+            group["accepted_revisions"] += 1
+            if created_at is not None and (
+                group["last_accepted_at"] is None
+                or created_at > group["last_accepted_at"]
+            ):
+                group["last_accepted_at"] = created_at
+
+        result_groups = []
+        for key in sorted(groups):
+            group = groups[key]
+            created_at = group["last_accepted_at"]
+            result_groups.append({
+                **group,
+                "last_accepted_at": (
+                    created_at.isoformat() if created_at is not None else None
+                ),
+            })
+        return {
+            "total_accepted_revisions": len(rows),
+            "groups": result_groups,
+        }
+
+    @staticmethod
     def get_authoring_readiness(adventure_id: int):
         """Build the current readiness report from persisted authoring data."""
         adventure = db.session.get(Adventure, adventure_id)

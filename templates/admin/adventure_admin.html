@@ -27,6 +27,9 @@
                 <a href="/admin/adventures/ai/new" class="inline-flex items-center justify-center gap-2 rounded-xl border border-teal-400/50 px-5 py-3 font-semibold text-teal-200 transition hover:bg-teal-400/10">
                     <span aria-hidden="true">✦</span> Create with AI
                 </a>
+                <a href="{{ url_for('admin.ai_observability') }}" class="inline-flex items-center justify-center gap-2 rounded-xl border border-sky-300/40 px-5 py-3 font-semibold text-sky-200 transition hover:bg-sky-300/10">
+                    AI models and usage
+                </a>
 
                 <form method="GET" action="/admin/personas/new">
                     {# Add CSRF token here when enabled, e.g. <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"> #}

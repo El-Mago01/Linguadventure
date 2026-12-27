@@ -81,7 +81,10 @@ from src.adventures.ai_localizer import (
     LocalizationSaveRequest,
     localization_persona_reuse_suggestions,
 )
+from src.ai_observability import build_ai_observability_report
 from src.security_audit import record_admin_action
+
+
 admin = Blueprint("admin", __name__)
 logger = logging.getLogger(__name__)
 
@@ -260,6 +263,20 @@ def adventure_admin():
             return render_template("/admin/adventure_admin.html", adventures=adventures, student=student)
 
     abort(404, description="Invalid email address") #XXXX FIND THE RIGHT ERROR CODE
+
+
+@admin.route("/admin/ai-observability", methods=["GET"])
+@admin_required(user_getter=lambda: current_user)
+def ai_observability():
+    report = build_ai_observability_report(
+        current_app.config,
+        dm.get_ai_authoring_usage_summary(),
+    )
+    return render_template(
+        "admin/ai_observability.html",
+        report=report,
+        student=current_user,
+    )
 
 
 @admin.route("/admin/adventures/new", methods=["GET"])

@@ -19,6 +19,40 @@ linguadventure migrate-authoring-readiness
 Each command reports whether it added its table or the database was already
 current. The commands do not change existing adventures.
 
+### AI models and usage
+
+Choose **AI models and usage** in Adventure Administration to see a
+plain-language overview of the application's three AI jobs:
+
+- talking with learners and evaluating conversations;
+- helping administrators create and localize adventures; and
+- creating persona portraits and adventure posters.
+
+The page shows the configured model name for each job and explains where its
+activity can be checked. It also explains these terms:
+
+- A **trace** is a detailed record of one AI-assisted action and its steps.
+- An **accepted revision** is authoring work that an administrator accepted and
+  saved. It is not the same as one AI request.
+
+Scene-player traces are available in Langfuse only when its settings are
+complete, tracing is switched on, and the service can be reached. The page
+reports the configuration status, but it does not make a test request to
+Langfuse. The local accepted-revision count covers
+saved creator and localizer history only. It excludes failed, discarded, and
+unsaved attempts. Image generation currently has audit and error logs but no
+durable local usage count. The page therefore does not present a combined call,
+token, cost, or billing total that the application cannot prove.
+
+The page never shows API keys, Langfuse keys, prompts, learner messages, or
+model output.
+
+Speech input is different from the three server-side models. The learner's
+browser recognizes speech. LinguAdventure does not choose the browser
+provider's model or receive its request, token, or cost totals, so the page
+explains this separately instead of presenting an unreliable model name or
+usage count.
+
 ### Catalog backup and restore
 
 Adventure Administration provides an administrator-only **Catalog backup and

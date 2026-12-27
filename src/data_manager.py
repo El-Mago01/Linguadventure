@@ -213,6 +213,10 @@ class DataManager:
         )
 
     @staticmethod
+    def get_ai_authoring_usage_summary() -> dict:
+        return AdventureDataManager.get_ai_authoring_usage_summary()
+
+    @staticmethod
     def get_authoring_readiness(adventure_id: int):
         return AdventureDataManager.get_authoring_readiness(adventure_id)
 

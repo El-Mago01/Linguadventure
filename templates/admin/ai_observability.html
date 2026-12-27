@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>AI models and usage · LinguAdventure</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="min-h-screen bg-slate-950 text-slate-100">
+<main class="mx-auto max-w-7xl px-5 py-10 sm:px-8">
+    <header class="mb-9 flex flex-wrap items-end justify-between gap-5">
+        <div>
+            <p class="mb-2 text-xs font-semibold uppercase tracking-[0.2em] text-teal-400">Administration · AI operations</p>
+            <h1 class="text-3xl font-bold tracking-tight sm:text-4xl">AI models and usage</h1>
+            <p class="mt-3 max-w-3xl text-slate-400">This page explains which AI services LinguAdventure uses, why each one is used, and where you can inspect its activity. It also says clearly when the application does not have a reliable usage number.</p>
+        </div>
+        <a href="{{ url_for('admin.adventure_admin') }}" class="rounded-xl border border-white/15 px-4 py-2.5 text-sm font-semibold hover:bg-white/5">← Adventure administration</a>
+    </header>
+
+    <section class="mb-7 rounded-2xl border border-white/10 bg-slate-900/70 p-6">
+        <h2 class="text-xl font-semibold">How to read this page</h2>
+        <dl class="mt-4 grid gap-4 text-sm leading-relaxed md:grid-cols-3">
+            <div><dt class="font-semibold text-teal-200">AI model</dt><dd class="mt-1 text-slate-400">The named AI program that receives an instruction and produces text or an image.</dd></div>
+            <div><dt class="font-semibold text-teal-200">Trace</dt><dd class="mt-1 text-slate-400">A detailed record of one AI-assisted action and its steps. LinguAdventure sends scene-player traces to Langfuse when tracing is active.</dd></div>
+            <div><dt class="font-semibold text-teal-200">Accepted revision</dt><dd class="mt-1 text-slate-400">An AI-assisted authoring result that an administrator accepted and saved with an adventure. It is not the same as one AI request.</dd></div>
+        </dl>
+        <p class="mt-4 rounded-xl bg-slate-950 px-4 py-3 text-sm text-slate-300"><strong>“Usage” on this page means available evidence of use.</strong> It is not a provider bill and it is not a complete count of every AI request.</p>
+    </section>
+
+    <section class="mb-7 rounded-2xl border p-5 {% if report.langfuse.status == 'enabled' %}border-teal-400/30 bg-teal-400/10{% else %}border-amber-300/30 bg-amber-300/10{% endif %}">
+        <h2 class="text-lg font-semibold">Where detailed scene-player records go</h2>
+        {% if report.langfuse.status == 'enabled' %}
+            <p class="mt-2 text-sm leading-relaxed text-teal-100">The required Langfuse settings are present and tracing is switched on. If the Langfuse service is reachable, new learner conversations should create detailed records there, including the separate AI steps inside one learner turn.</p>
+            {% if report.langfuse.base_url %}<a href="{{ report.langfuse.base_url }}" target="_blank" rel="noopener noreferrer" class="mt-3 inline-flex text-sm font-semibold text-teal-200 underline">Open configured Langfuse project host ↗</a>{% endif %}
+        {% elif report.langfuse.status == 'disabled' %}
+            <p class="mt-2 text-sm leading-relaxed text-amber-100">The Langfuse connection settings are present, but tracing is switched off. The application can still run, but it should not send new learner-conversation records to Langfuse.</p>
+        {% else %}
+            <p class="mt-2 text-sm leading-relaxed text-amber-100">Langfuse tracing is not active because one or more connection settings are missing. The application can still run, but an administrator cannot inspect detailed learner-conversation usage in Langfuse.</p>
+        {% endif %}
+        <p class="mt-3 text-xs text-slate-300">This status checks the application settings. It does not test whether the Langfuse service is currently reachable.</p>
+        <p class="mt-3 text-xs text-slate-300">This page never displays Langfuse keys, the OpenAI key, prompts, learner messages, or model output.</p>
+    </section>
+
+    <h2 class="mb-4 text-2xl font-semibold">The three jobs performed by AI</h2>
+    <section class="mb-8 grid gap-5 lg:grid-cols-3" aria-label="Configured AI models">
+        {% for item in report.models %}
+        <article class="rounded-2xl border border-white/10 bg-slate-900/70 p-6">
+            <p class="text-xs font-semibold uppercase tracking-wider text-teal-300">{{ item.coverage }}</p>
+            <h2 class="mt-2 text-xl font-semibold">{{ item.feature }}</h2>
+            <p class="mt-3 text-xs font-semibold uppercase tracking-wider text-slate-500">Configured model name</p>
+            <p class="mt-1 break-all rounded-lg bg-slate-950 px-3 py-2 font-mono text-sm text-sky-200">{{ item.model }}</p>
+            <h3 class="mt-5 text-sm font-semibold text-slate-200">What it is used for</h3>
+            <p class="mt-1 text-sm leading-relaxed text-slate-400">{{ item.purpose }}</p>
+            <h3 class="mt-4 text-sm font-semibold text-slate-200">Where its activity can be checked</h3>
+            <p class="mt-1 text-sm leading-relaxed text-slate-400">{{ item.observation }}</p>
+        </article>
+        {% endfor %}
+    </section>
+
+    <aside class="mb-8 rounded-2xl border border-sky-300/25 bg-sky-300/5 px-5 py-4 text-sm leading-relaxed text-slate-300">
+        <strong class="text-sky-100">What about speech input?</strong>
+        {{ report.browser_speech_note }}
+    </aside>
+
+    <section class="mb-8 rounded-2xl border border-white/10 bg-slate-900/70 p-6">
+        <div class="flex flex-wrap items-end justify-between gap-3">
+            <div>
+                <h2 class="text-xl font-semibold">Saved AI-assisted authoring work</h2>
+                <p class="mt-1 text-sm text-slate-400">{{ report.accepted_authoring.total_accepted_revisions }} accepted revisions are stored. This tells you how many accepted authoring states were saved—not how many times the AI was called.</p>
+                <p class="mt-1 text-sm text-slate-400">This is not a total of all authoring calls. Attempts that failed, were discarded, or were never saved are not included.</p>
+                <p class="mt-1 text-sm text-slate-400">Workflow means the authoring tool used. Operation means the action that produced the saved result.</p>
+            </div>
+        </div>
+        {% if report.accepted_authoring.groups %}
+        <div class="mt-5 overflow-x-auto">
+            <table class="w-full min-w-[720px] text-left text-sm">
+                <thead class="text-xs uppercase tracking-wider text-slate-400"><tr><th class="pb-3">Model</th><th class="pb-3">Workflow</th><th class="pb-3">Operation</th><th class="pb-3">Accepted revisions</th><th class="pb-3">Latest accepted</th></tr></thead>
+                <tbody class="divide-y divide-white/10">
+                {% for group in report.accepted_authoring.groups %}
+                    <tr><td class="py-3 pr-4 font-mono text-sky-200">{{ group.model_name }}</td><td class="py-3 pr-4">{{ group.workflow|replace('_', ' ')|title }}</td><td class="py-3 pr-4">{{ group.operation|replace('_', ' ')|title }}</td><td class="py-3 pr-4">{{ group.accepted_revisions }}</td><td class="py-3 text-slate-400">{{ group.last_accepted_at or 'Unavailable' }}</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+            <p class="mt-5 rounded-xl border border-white/10 bg-slate-950 px-4 py-3 text-sm text-slate-400">No accepted creator or localizer revisions are stored yet.</p>
+        {% endif %}
+    </section>
+
+    <section class="rounded-2xl border border-amber-300/25 bg-amber-300/5 p-6">
+        <h2 class="text-xl font-semibold text-amber-100">Current measurement limits</h2>
+        <ul class="mt-4 list-disc space-y-2 pl-5 text-sm leading-relaxed text-slate-300">
+            {% for limitation in report.limitations %}<li>{{ limitation }}</li>{% endfor %}
+        </ul>
+    </section>
+</main>
+</body>
+</html>

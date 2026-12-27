@@ -1,6 +1,6 @@
 # LinguAdventure product backlog
 
-Last implementation review: **2026-12-27**
+Last implementation review: **2026-12-28**
 
 LinguAdventure has progressed from a proof of concept to a strong functional
 MVP candidate for local testing and a tightly controlled pilot. The complete
@@ -42,9 +42,9 @@ Status meanings:
 | P0-6 | PostgreSQL, schema migrations, and database constraints | Critical for many users — enables safe concurrent writes and repeatable upgrades | 🟠 SQLite with useful constraints and four explicit migrations | 28–45k |
 | P0-7 | Durable multi-worker conversation state | Critical for scaling — conversations must survive restarts and work across servers | 🔴 Active graph state remains in memory | 22–36k |
 | P0-8 | Production deployment baseline | Critical — secure HTTPS deployment, production WSGI server, health checks, and controlled configuration | 🔴 Missing | 20–32k |
-| P0-9 | Reliable isolated tests and CI pipeline | Critical — prevents broken or unsafe releases | 🟡 456 isolated Python tests and 9 frontend suites; main/release test CI implemented, broader gates remain | 28–45k |
+| P0-9 | Reliable isolated tests and CI pipeline | Critical — prevents broken or unsafe releases | 🟡 461 isolated Python tests and 9 frontend suites; main/release test CI implemented, broader gates remain | 28–45k |
 | P1-10 | LLM reliability, retries, timeouts, fallbacks, and cost limits | High — prevents hanging conversations, uncontrolled cost, and poor recovery | 🟠 Image, ordinary-turn, and scene-closure boundaries hardened; primary text flows incomplete | 20–34k |
-| P1-11 | Observability, monitoring, and incident response | High — makes production problems detectable and diagnosable | 🟠 Langfuse, logs, and admin audit events exist; monitoring/alerts missing | 16–26k |
+| P1-11 | Observability, monitoring, and incident response | High — makes production problems detectable and diagnosable | 🟠 Early partial — admin model/coverage view, Langfuse scene traces, logs, and audit events exist; unified usage, monitoring, and alerts missing | 16–26k |
 | P1-12 | Backups and disaster recovery | High — protects learner progress and content | 🟠 Verified offline SQLite-plus-images backup/restore complete; scheduling, off-site retention, encryption, monitoring, and production drills remain | 12–20k |
 | P1-13 | Production image/audio storage | High — local files do not work reliably across multiple servers | 🟡 Local filesystem | 14–24k |
 | P1-14 | Complete account lifecycle | High — verification, password reset, session revocation, and admin MFA | 🟠 Login/profile/deletion exist; verification, reset, revocation, and MFA missing | 22–36k |
@@ -173,7 +173,7 @@ Flask explicitly says its built-in development server and debugger must not be u
 
 ### P0-9: Testing and delivery
 
-The current baseline is now **456 isolated Python tests and 9 frontend test
+The current baseline is now **461 isolated Python tests and 9 frontend test
 suites** in the latest local verification. Runtime `langfuse` and development
 `pytest` dependencies are declared in `pyproject.toml`. GitHub Actions checks
 the lock file, creates a fresh `uv` environment, and runs all Python and
@@ -195,6 +195,28 @@ controls below:
 The CI command includes both `src/unit_test` and the additional tests under
 `tests/`. Dependency, security, staging, deployment, and rollback gates remain
 outside this test-only workflow.
+
+### P1-11: AI observability and administration
+
+Administrators now have a plain-language **AI models and usage** page. It lists
+the configured conversation, authoring, and image models; explains what each
+model does; shows whether Langfuse scene-player tracing is configured and
+enabled; and summarizes accepted creator/localizer revisions by model,
+workflow, and operation. Conversation traces now include stable product and
+feature tags plus the configured model name and purpose.
+
+The page deliberately does not claim a combined AI-call, token, cost, or
+billing total. Langfuse provides detailed scene-player evidence when enabled;
+the local authoring count includes only accepted and saved revisions; and image
+generation has audit/error logs without a durable local usage counter. Failed,
+discarded, and unsaved authoring calls are therefore absent from the local
+summary. Browser speech recognition is identified separately because the
+application neither chooses its underlying model nor receives its usage data.
+
+Still remaining are unified request/token/cost accounting, authoring and image
+trace coverage, dashboards over time, budgets and anomaly alerts, service
+health monitoring, incident notification and ownership, privacy/retention
+decisions for prompts and outputs, and tested operational response procedures.
 
 ## Multilingual content and AI authoring initiative
 
@@ -480,19 +502,20 @@ P0-5 runtime AI safety, P0-6 PostgreSQL and managed migrations, P0-7 durable
 conversation state, P0-8 production deployment, and the remaining P0-9
 security/release gates.
 
-### Documentation consistency notes
+### Documentation consistency review
 
-- The README still describes Portuguese as the initial target even though the
-  canonical locale registry and administration now support multiple locales,
-  including Filipino (`fil-PH`).
-- The detailed multilingual design document still describes all retired
-  reservations as edition-specific; it should use the current rule that only
-  started progress remains on the exact retired edition while unstarted
-  reservations follow the published replacement.
-- Older guidance claiming `langfuse` and `pytest` are undeclared is obsolete;
-  both are present in `pyproject.toml`.
-- The legacy MC-2 exporter targets the pre-MC-3 schema and remains unsuitable
-  for current-schema recovery.
+The previously listed inconsistencies are resolved:
+
+- The README now distinguishes Portuguese as the first target from the current
+  registered target locales, including Filipino (`fil-PH`).
+- The multilingual design now uses the implemented replacement rule: unstarted
+  reservations move to the replacement, while genuinely started progress stays
+  on its exact retired edition.
+- The Langfuse guide now records the declared `langfuse` and `pytest`
+  dependencies and the currently locked versions.
+- The legacy MC-2 exporter remains explicitly labelled as a historical,
+  pre-MC-3 tool that must not be used for current-schema recovery. Current
+  recovery uses `CatalogBackupV1` or `ApplicationBackupV1`.
 
 ### Reset and legacy-data decision
 

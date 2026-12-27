@@ -31,8 +31,10 @@ TRACE_PROJECT = "LinguAdventure"
 api_key = os.environ.get("OPENAI_API_KEY")
 MAX_CYCLE = 15
 
-# llm=init_chat_model(model="gpt-4o-mini", temperature=0.4)
-llm=init_chat_model(model="gpt-4.1-mini", temperature=0.4)
+CONVERSATION_MODEL_NAME = os.getenv(
+    "OPENAI_CONVERSATION_MODEL", "gpt-4.1-mini"
+)
+llm=init_chat_model(model=CONVERSATION_MODEL_NAME, temperature=0.4)
 
 # llm=init_chat_model(model="gpt-5-mini", temperature=0.3)
 REQUIRED = [
@@ -91,8 +93,10 @@ def build_config(
             "scene_id": scene_id,
             "target_language": target_language,
             "feature": "scene_player",
+            "model_name": CONVERSATION_MODEL_NAME,
+            "model_purpose": "conversation_and_evaluation",
         },
-        "tags": ["langfuse-walkthrough"],
+        "tags": ["linguadventure", "scene-player"],
     }
 
 langfuse = get_client()
