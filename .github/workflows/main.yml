@@ -1,3 +1,12 @@
+# The complete flow is:
+# Fresh Ubuntu runner
+#  → download repository
+#  → select Python 3.12
+#  → install uv
+#  → validate uv.lock
+#  → create .venv and install dependencies
+#  → run tests inside .venv
+
 name: Continuous Integration LinguAdventure
 on:
   push:
@@ -19,6 +28,10 @@ concurrency:
 
 env:
   # Test-only values. Do not use production credentials here.
+  # The .env file is not needed here. In LinguAdventure src code we use load_dotenv(..., override=False):
+  # as override = False, once OPENAI_API_KEY is set here below, The key set here will not be overwriten. 
+  # I.e. the CI values take precedence.
+  
   FLASK_SECRET_KEY: ci-only-flask-secret
   OPENAI_API_KEY: ci-only-openai-key
   LANGFUSE_PUBLIC_KEY: ci-only-public-key
@@ -34,18 +47,70 @@ jobs:
     timeout-minutes: 20
 
     steps:
+    # GitHub Actions uses this general syntax:
+    # uses: owner/repository@version
+    # Therefore:
+    # uses: actions/checkout@v7
+    # means:
+    #  - actions — the GitHub organization that maintains the action.
+    #  - checkout — the action’s repository.
+    #  - @v7 — use major version 7 of that action.
+    
       - name: Check out repository
         uses: actions/checkout@v7
+    # The runner initially has an empty working directory. 
+    # checkout downloads the commit that triggered the workflow and places it in $GITHUB_WORKSPACE.
+    # Without checkout, later steps would not find:
+    #    pyproject.toml
+    #    uv.lock
+    #    src/
+    #    tests/
+    #    .python-version
+    #
+    # For a push, it checks out the pushed commit. For a release, it checks out the commit associated 
+    # with the release tag. 
+    # By default, checkout retrieves only the history needed for that commit rather than 
+    # cloning the full Git history
 
+      
       - name: Configure temporary log file
         run: |
           echo "LINGUADVENTURE_LOG_FILE=${RUNNER_TEMP}/linguadventure-ci.log" >> "$GITHUB_ENV"
 
+      # What does actions/setup-python@v7 mean?
+      #  This action below:
+      # 1. Reads .python-version.
+      # 2. Finds that LinguAdventure requests Python 3.12.
+      # 3. Looks for Python 3.12 in the runner’s tool cache.
+      # 4. Downloads it if necessary.
+      # 5. Adds the selected Python executable to PATH.
+      # After this step, commands such as these use the selected version:
+      #    python --version
+      #    python -m pytest
+      #   Importantly, setup-python selects the Python interpreter, but it does not create LinguAdventure’s 
+      #   virtual environment and does not install the project dependencies. 
+      #   That work is performed by uv
+      # @v7 means version 7 of the setup action—not Python 7. The Python version comes from .python-version.
       - name: Set up Python
         uses: actions/setup-python@v7
         with:
           python-version-file: .python-version
 
+      # How does setup-uv work?
+      # There are two different versions involved here:
+      # - v10.4.2 is the version of the GitHub Action.
+      # - version: latest-known selects the actual uv command-line program installed by that action.
+      # The action:
+      # - Downloads and verifies uv.
+      # - Adds the uv command to PATH.
+      # - Optionally restores cached Python packages from an earlier workflow run.
+      # - Uses uv.lock as part of the cache key.
+      # If uv.lock changes, the cache key changes, so GitHub does not incorrectly reuse a cache for the old 
+      # dependencies.
+      # require-checksums: true means the uv download must match a known checksum. 
+      # This protects against a corrupted or unexpectedly modified download.
+      # The setup action installs only the uv tool. It does not install LinguAdventure’s dependencies; 
+      # uv sync does that. 
       - name: Set up uv
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
@@ -59,8 +124,115 @@ jobs:
         with:
           node-version: "22"
 
+      # There are two important dependency files:
+      # pyproject.toml  → describes acceptable dependency ranges
+      # uv.lock         → records the exact resolved dependency set
+      # For example, pyproject.toml says:
+      # pytest>=9,<10
+      # That allows multiple pytest 9 releases. The lockfile records the exact selected version, plus the exact versions of its indirect dependencies.
+      # This makes CI reproducible: a developer machine and a GitHub runner install the same resolved package set.
+      #
+      # What does uv lock --check do?
+      #  uv lock --check
+      # It checks whether uv.lock is still consistent with pyproject.toml.
+      # For example, suppose someone changes:
+      # dependencies = [
+      #      "some-new-package",
+      # ]
+      # but forgets to regenerate and commit uv.lock. The check fails.
+      # It does not intentionally update the lockfile. In CI, that is desirable: 
+      # the pipeline should report a stale lockfile, not silently repair and hide the mistake.
+      # Conceptually:
+      # Does uv.lock correctly represent pyproject.toml?
+      #  yes → continue
+      #  no  → fail the pipeline
+      # 
       - name: Check dependency lock
         run: uv lock --check
+
+      
+      # What does uv sync --locked --group dev do?
+      # uv sync --locked --group dev
+      # Breaking it apart:
+      # uv sync   -- > Synchronizes the project environment with the lockfile.
+      # If .venv does not exist, uv creates it:
+      # Linguadventure/
+      # └── .venv/
+      # It then installs:
+      #
+      # - LinguAdventure itself.
+      # - Runtime dependencies such as Flask, SQLAlchemy and Pydantic.
+      # - The selected dependency groups.
+      # - All required indirect dependencies.
+      #
+      # The sync is “exact”: packages not declared by the project may be removed from the virtual environment.
+      ### --locked  --> This says: Use the committed lockfile and fail if it needs to be changed.
+    
+      # Without --locked, uv may update uv.lock when it detects that the project metadata changed. 
+      # That is useful during development, but undesirable in CI.
+
+      ### --group dev  --> This includes the development dependency group from pyproject.toml:
+      # [dependency-groups]
+      # dev = [
+      #    "pytest>=9,<10",
+      # ]
+      # Without the development dependencies, pytest might not be available.
+      # The dev group is currently included by default by uv, so --group dev is technically redundant here. 
+      # Keeping it makes the workflow’s intention explicit: 
+      #     the CI environment needs development/testing dependencies.
+
+      ### What does uv run --no-sync do?
+      # The complete command is:
+      # uv run --no-sync pytest -q src/unit_test tests
+      ### uv run --> Executes the following command inside the project’s .venv.
+      # Therefore:
+      # uv run pytest
+      # effectively means: --> Run the pytest installed in LinguAdventure’s virtual environment, 
+      # not an arbitrary global pytest installation.
+      # You do not need to activate the environment manually with:
+      # source .venv/bin/activate
+      ### --no-sync
+      # Normally, uv run first checks the project and synchronizes .venv before starting the 
+      # requested command.
+      # But the workflow has already done this explicitly:
+      # uv sync --locked --group dev
+      # Therefore:
+      # uv run --no-sync ...
+      # means: > Use the environment exactly as it is now. Do not resolve, install, remove or update 
+      # anything before running the tests.
+      # This separates the pipeline into two clear phases:
+      # Prepare environment:
+      # uv sync --locked --group dev
+      # Execute without changing it:
+      # uv run --no-sync pytest ...
+      # If pytest were missing from .venv, --no-sync would not install it automatically; 
+      # the command would fail. That is useful because it proves the preceding synchronization step really 
+      # created a complete environment.
+      # The alternative shorter form would be:
+      # uv run --locked pytest -q src/unit_test tests
+      # That asks uv to validate the lockfile, synchronize the environment if necessary, and then run pytest. 
+      # Your current version is more explicit and works well when several commands will use the same 
+      # prepared environment. uv locking and syncing (https://docs.astral.sh/uv/concepts/projects/sync/)
+
+      ## Why does it work without .env?
+      # The workflow has values such as:
+      # env:
+      #  FLASK_SECRET_KEY: ci-only-flask-secret
+      #  OPENAI_API_KEY: ci-only-openai-key
+
+      # GitHub exports those values into the test process environment. Python sees them through:
+      # os.getenv("FLASK_SECRET_KEY")
+      # That is the same interface used for values loaded from .env.
+      # The keys are intentionally fake because the automated tests mock the OpenAI and Langfuse 
+      # boundaries and must not make real network calls. 
+      # The Flask application requires a secret key to initialize, but tests do not need the 
+      # production secret.
+      # So:
+      # Local development: .env → operating-system environment → application
+      # GitHub Actions:
+      # workflow env: → operating-system environment → application
+      # The application does not care where the environment variable originally came from.
+
 
       - name: Create virtual environment and install dependencies
         run: uv sync --locked --group dev
