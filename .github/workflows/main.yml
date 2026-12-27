@@ -6,6 +6,7 @@
 #  → validate uv.lock
 #  → create .venv and install dependencies
 #  → run tests inside .venv
+# The test will run for both ubuntu-latest and windows-latest, and for python version 3.9, 3.10, 3.11, 3.12, 3.13, 3.14
 
 name: Continuous Integration LinguAdventure
 on:
@@ -42,8 +43,12 @@ env:
 
 jobs:
   test:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python-version: [3.9, 3.10, 3.11, 3.12, 3.13, 3.14]
     name: Python and frontend tests
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 20
 
     steps:
@@ -72,7 +77,6 @@ jobs:
     # By default, checkout retrieves only the history needed for that commit rather than 
     # cloning the full Git history
 
-      
       - name: Configure temporary log file
         run: |
           echo "LINGUADVENTURE_LOG_FILE=${RUNNER_TEMP}/linguadventure-ci.log" >> "$GITHUB_ENV"
@@ -94,8 +98,8 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v7
         with:
-          python-version-file: .python-version
-
+          # python-version-file: .python-version
+          python-version: ${{ matrix.python-version }}
       # How does setup-uv work?
       # There are two different versions involved here:
       # - v10.4.2 is the version of the GitHub Action.
