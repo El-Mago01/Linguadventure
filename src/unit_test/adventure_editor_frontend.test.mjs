@@ -133,6 +133,14 @@ async function loadEditor({sceneSteps = 'Ask for directions.', saveResponse}) {
         },
         fetch: async (url, options = {}) => {
             requests.push({url, options});
+            if (url.endsWith('/authoring-revisions')) return response(200, [{
+                revision_number: 1,
+                operation: 'generate_draft',
+                summary: 'Generated the complete draft.',
+                created_at: '2026-12-27T12:00:00Z',
+                changed_fields: ['draft'],
+                provenance_available: true,
+            }]);
             if (url.startsWith('/api/personas')) return response(200, [{
                 persona_id: 2,
                 first_name: 'Miguel',
@@ -155,6 +163,27 @@ async function loadEditor({sceneSteps = 'Ask for directions.', saveResponse}) {
     await new Promise(resolve => setImmediate(resolve));
     return {elements, getElement, handlers, requests, replacedUrls};
 }
+
+test('editor shows saved AI history as read only and explains its boundary', async () => {
+    const page = await loadEditor({saveResponse: response(200, {id: 5})});
+
+    assert.ok(page.requests.some(
+        request => request.url === '/api/adventures/5/authoring-revisions'
+    ));
+    assert.equal(
+        page.getElement('ai-authoring-history').classList.contains('hidden'),
+        false,
+    );
+    assert.match(
+        page.getElement('ai-authoring-history-note').textContent,
+        /manual editor changes are not included/i,
+    );
+    assert.match(
+        page.getElement('ai-authoring-history-list').children[0].textContent,
+        /Generated the complete draft/,
+    );
+    assert.equal(template.includes('restore-authoring-revision'), false);
+});
 
 test('existing adventure locks its locale and loads matching personas', async () => {
     const page = await loadEditor({

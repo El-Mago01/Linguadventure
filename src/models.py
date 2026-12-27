@@ -294,6 +294,73 @@ class Adventure(db.Model):
         adventure["is_active"] = self.is_active
         return adventure
 
+
+class AuthoringRevision(db.Model):
+    """One accepted browser-local AI authoring state saved with an adventure."""
+
+    __tablename__ = "authoring_revision"
+
+    revision_id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    adventure_id = db.Column(
+        db.Integer,
+        db.ForeignKey("adventure.adventure_id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    revision_number = db.Column(db.Integer, nullable=False)
+    workflow = db.Column(db.String(20), nullable=False)
+    stage = db.Column(db.String(20), nullable=False)
+    operation = db.Column(db.String(40), nullable=False)
+    snapshot_json = db.Column(db.JSON, nullable=False)
+    change_json = db.Column(db.JSON, nullable=False, default=list)
+    summary = db.Column(db.String(500), nullable=False)
+    administrator_feedback = db.Column(db.String(2000))
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False)
+    content_fingerprint = db.Column(db.String(64), nullable=False)
+    administrator_id = db.Column(
+        db.Integer,
+        db.ForeignKey("student.student_id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    parent_revision_number = db.Column(db.Integer)
+    restored_revision_number = db.Column(db.Integer)
+    provenance_available = db.Column(db.Boolean, nullable=False, default=True)
+    model_name = db.Column(db.String(200))
+    model_temperature = db.Column(db.Float)
+    prompt_identifier = db.Column(db.String(200))
+    prompt_fingerprint = db.Column(db.String(64))
+    request_fingerprint = db.Column(db.String(64))
+    result_fingerprint = db.Column(db.String(64))
+    provenance_receipt = db.Column(db.Text)
+    source_content_id = db.Column(db.Uuid(as_uuid=True))
+
+    adventure = db.relationship(
+        "Adventure",
+        backref=db.backref(
+            "authoring_revisions",
+            cascade="all, delete-orphan",
+            passive_deletes=True,
+            order_by="AuthoringRevision.revision_number",
+        ),
+    )
+
+    __table_args__ = (
+        db.UniqueConstraint(
+            "adventure_id",
+            "revision_number",
+            name="uq_authoring_revision_adventure_number",
+        ),
+        db.CheckConstraint(
+            "revision_number >= 1 AND revision_number <= 100",
+            name="ck_authoring_revision_number",
+        ),
+        db.CheckConstraint(
+            "workflow IN ('creator', 'localizer')",
+            name="ck_authoring_revision_workflow",
+        ),
+    )
+
 class Student_Adventure(db.Model):
     """
     Student_Adventure model. This table embodies the N:N relationship between Student and Adventure.

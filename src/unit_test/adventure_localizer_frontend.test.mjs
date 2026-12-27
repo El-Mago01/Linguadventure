@@ -13,6 +13,18 @@ function response(status, body) {
 }
 
 
+function provenance(operation) {
+    return {
+        actor_id: 1, workflow: 'localizer', operation, model_name: 'test-model',
+        temperature: 0.3, prompt_identifier: `localizer.${operation}.v1`,
+        prompt_fingerprint: 'a'.repeat(64), request_fingerprint: 'b'.repeat(64),
+        result_fingerprint: 'c'.repeat(64), issued_at: '2026-12-27T12:00:00Z',
+        source_content_id: sourceSnapshot().content_id,
+        receipt: `signed-localizer-${operation}`,
+    };
+}
+
+
 function sourceSnapshot() {
     return {
         content_id: '20000000-0000-4000-8000-000000000001',
@@ -227,6 +239,7 @@ test('localizer generates a plan and stores it under the exact source edition', 
             status: 'plan_ready',
             plan: localizationPlan(),
             persona_reuse_suggestions: {},
+            authoring_provenance: provenance('generate_outline'),
         }),
     ]});
     page.elements.get('target_locale').value = 'it-IT';
@@ -258,6 +271,10 @@ test('localizer generates a plan and stores it under the exact source edition', 
         key === `linguadventure_ai_localizer_v1:${sourceSnapshot().content_id}`
         && value.includes('The Missing Torta Order')
     )));
+    const stored = JSON.parse(page.writes.at(-1)[1]);
+    assert.deepEqual(stored.revision_history.revisions.map(item => item.operation), [
+        'generate_outline',
+    ]);
 });
 
 
@@ -421,6 +438,8 @@ test('localizer generates and renders the complete localized draft', async () =>
         false,
     );
     assert.equal(page.elements.get('draft-title').textContent, 'The Missing Torta Order');
+    const generatedState = JSON.parse(page.writes.at(-1)[1]);
+    assert.equal(generatedState.revision_history.revisions.at(-1).operation, 'generate_draft');
 });
 
 
@@ -469,6 +488,7 @@ test('scoped refinement is proposed before it can replace the browser draft', as
     const state = JSON.parse(page.writes.at(-1)[1]);
     assert.equal(state.full_draft.scenes[0].goal, revised.scenes[0].goal);
     assert.equal(state.refinement_proposal, null);
+    assert.equal(state.revision_history.revisions.at(-1).operation, 'apply_section_refinement');
 });
 
 
@@ -516,6 +536,7 @@ test('applying a structural proposal clears decisions and returns to plan review
     assert.equal(state.approved, false);
     assert.deepEqual(state.persona_resolutions, []);
     assert.equal(state.full_draft, null);
+    assert.equal(state.revision_history.revisions.at(-1).operation, 'apply_structural_refinement');
 });
 
 
@@ -562,6 +583,7 @@ test('plan refinement stays pending until the administrator applies it', async (
         'The market closes after the final scene.',
     ]);
     assert.equal(afterApply.plan_refinement_proposal, null);
+    assert.equal(afterApply.revision_history.revisions.at(-1).operation, 'apply_plan_refinement');
 });
 
 
@@ -589,6 +611,8 @@ test('saving clears only this source draft and redirects to the normal editor', 
     const payload = JSON.parse(page.requests[1].options.body);
     assert.equal(payload.source_content_id, sourceSnapshot().content_id);
     assert.equal(payload.draft.adventure.title, 'The Missing Torta Order');
+    assert.equal(payload.revision_history.workflow, 'localizer');
+    assert.equal(payload.revision_history.revisions[0].operation, 'legacy_save');
     assert.ok(page.writes.some(([key, value]) => (
         key === `linguadventure_ai_localizer_v1:${sourceSnapshot().content_id}`
         && value === null

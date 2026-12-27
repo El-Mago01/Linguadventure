@@ -12,7 +12,15 @@ from werkzeug.security import generate_password_hash
 from src.adventures import ai_localizer
 from src.adventures.ai_localizer import LocalizationBrief
 from src.data_manager import DataManager as dm
-from src.models import Adventure, Persona, Scene, Student, db, login_manager
+from src.models import (
+    Adventure,
+    AuthoringRevision,
+    Persona,
+    Scene,
+    Student,
+    db,
+    login_manager,
+)
 
 
 SOURCE_PERSONA_ONE = "10000000-0000-4000-8000-000000000001"
@@ -375,6 +383,7 @@ def test_preparation_builds_ordered_sanitized_snapshot_and_safe_candidates(
         db.session.query(Adventure).count(),
         db.session.query(Persona).count(),
         db.session.query(Scene).count(),
+        db.session.query(AuthoringRevision).count(),
     )
 
     context = ai_localizer.LocalizationPreparationService.prepare(
@@ -419,6 +428,7 @@ def test_preparation_builds_ordered_sanitized_snapshot_and_safe_candidates(
         db.session.query(Adventure).count(),
         db.session.query(Persona).count(),
         db.session.query(Scene).count(),
+        db.session.query(AuthoringRevision).count(),
     )
 
 
@@ -1959,6 +1969,11 @@ def test_localization_outline_api_returns_plan_without_content_writes(
     assert response.status_code == 200
     data = response.get_json()
     assert data["status"] == "plan_ready"
+    assert data["authoring_provenance"]["workflow"] == "localizer"
+    assert data["authoring_provenance"]["operation"] == "generate_outline"
+    assert data["authoring_provenance"]["source_content_id"] == (
+        ids["source_content_id"]
+    )
     assert data["plan"]["proposed_outline"]["title"] == (
         "The Missing Torta Order"
     )
@@ -2149,8 +2164,77 @@ def test_localization_save_api_persists_draft_and_returns_editor_redirect(
     assert body["redirect_url"] == (
         f"/admin/adventures/{saved.adventure_id}/edit"
     )
+    revision = db.session.execute(
+        db.select(AuthoringRevision).where(
+            AuthoringRevision.adventure_id == saved.adventure_id
+        )
+    ).scalar_one()
+    assert revision.workflow == "localizer"
+    assert revision.operation == "legacy_save"
+    assert revision.administrator_id == ids["admin"]
     assert f'"target": "adventure:{saved.adventure_id}"' in caplog.text
     assert '"success": true' in caplog.text
+
+
+def test_localization_save_api_persists_source_bound_signed_history(
+    localization_database,
+):
+    from src.adventures.authoring_history import canonical_fingerprint
+
+    app, ids = localization_database
+    request_payload = localization_draft_request_payload(ids)
+    app.extensions["ai_authoring_gateway"] = LocalizationStubGateway(
+        localization_full_draft_payload()
+    )
+    with app.test_client() as client:
+        log_in(client, ids["admin"])
+        generated = client.post(
+            f"/api/adventures/{ids['source']}/localization/draft",
+            json=request_payload,
+        ).get_json()
+        provenance = generated.pop("authoring_provenance")
+        snapshot = {
+            "project": request_payload["project"],
+            "draft": generated,
+            "accepted_result": generated,
+        }
+        history = {
+            "version": 1,
+            "workflow": "localizer",
+            "current_revision": 1,
+            "revisions": [{
+                "revision_number": 1,
+                "workflow": "localizer",
+                "stage": "draft",
+                "operation": "generate_draft",
+                "snapshot": snapshot,
+                "summary": "Generated localized draft.",
+                "changed_fields": ["draft"],
+                "created_at": provenance["issued_at"],
+                "parent_revision": None,
+                "restored_revision": None,
+                "content_fingerprint": canonical_fingerprint(snapshot),
+                "provenance": provenance,
+            }],
+        }
+        response = client.post(
+            f"/api/adventures/{ids['source']}/localization/save",
+            json={
+                **request_payload,
+                "draft": generated,
+                "revision_history": history,
+            },
+        )
+
+    assert response.status_code == 201, response.get_json()
+    revision = db.session.execute(
+        db.select(AuthoringRevision).where(
+            AuthoringRevision.workflow == "localizer"
+        )
+    ).scalar_one()
+    assert str(revision.source_content_id) == ids["source_content_id"]
+    assert revision.provenance_available is True
+    assert revision.prompt_identifier == "localizer.full-draft.v1"
 
 
 def test_localization_save_api_is_admin_only(localization_database):
@@ -2332,7 +2416,10 @@ def test_localization_draft_api_returns_draft_without_content_writes(
         )
 
     assert response.status_code == 200
-    assert response.get_json() == localization_full_draft_payload()
+    body = response.get_json()
+    assert body["authoring_provenance"]["operation"] == "generate_draft"
+    body.pop("authoring_provenance")
+    assert body == localization_full_draft_payload()
     assert gateway.calls == 1
     assert f'"target": "adventure:{ids["source"]}"' in caplog.text
     assert '"success": true' in caplog.text
@@ -2504,6 +2591,9 @@ def test_localization_draft_refinement_api_returns_read_only_proposal(
 
     assert response.status_code == 200
     body = response.get_json()
+    assert body["authoring_provenance"]["operation"] == (
+        "apply_section_refinement"
+    )
     assert body["summary"] == "The scene goal is now more precise."
     assert [change["path"] for change in body["changes"]] == [
         "scenes.find-courier.goal"
@@ -2756,6 +2846,9 @@ def test_localization_refinement_api_returns_proposal_and_keeps_project_unchange
 
     assert response.status_code == 200
     data = response.get_json()
+    assert data["authoring_provenance"]["operation"] == (
+        "apply_plan_refinement"
+    )
     assert data["summary"] == "Made the collaborative resolution explicit."
     assert data["changes"][0]["path"] == "plan.preserved_elements"
     assert data["proposed_plan"] == proposed_plan

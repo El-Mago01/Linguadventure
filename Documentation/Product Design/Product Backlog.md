@@ -1,6 +1,6 @@
 # LinguAdventure product backlog
 
-Last implementation review: **2026-12-24**
+Last implementation review: **2026-12-27**
 
 LinguAdventure has progressed from a proof of concept to a strong functional
 MVP candidate for local testing and a tightly controlled pilot. The complete
@@ -39,10 +39,10 @@ Status meanings:
 | P0-3 | CSRF, rate limiting, security headers, and request limits | Critical — prevents forged actions, brute force, and resource exhaustion | 🔴 Missing | 16–24k |
 | P0-4 | Privacy, consent, retention, and minors policy | Critical — required for handling profiles, transcripts, evaluations, and possibly audio | 🟠 Account deletion exists; policy and lifecycle controls missing | 22–38k |
 | P0-5 | AI safety and educational guardrails | Critical — reduces harmful, inappropriate, misleading, or manipulated AI responses | 🟠 Structured validation and human review exist; runtime text safety missing | 20–32k |
-| P0-6 | PostgreSQL, schema migrations, and database constraints | Critical for many users — enables safe concurrent writes and repeatable upgrades | 🟠 SQLite with useful constraints and two explicit migrations | 28–45k |
+| P0-6 | PostgreSQL, schema migrations, and database constraints | Critical for many users — enables safe concurrent writes and repeatable upgrades | 🟠 SQLite with useful constraints and three explicit migrations | 28–45k |
 | P0-7 | Durable multi-worker conversation state | Critical for scaling — conversations must survive restarts and work across servers | 🔴 Active graph state remains in memory | 22–36k |
 | P0-8 | Production deployment baseline | Critical — secure HTTPS deployment, production WSGI server, health checks, and controlled configuration | 🔴 Missing | 20–32k |
-| P0-9 | Reliable isolated tests and CI pipeline | Critical — prevents broken or unsafe releases | 🟡 417 isolated Python tests and 9 frontend suites; CI/release gates missing | 28–45k |
+| P0-9 | Reliable isolated tests and CI pipeline | Critical — prevents broken or unsafe releases | 🟡 430 isolated Python tests and 9 frontend suites; CI/release gates missing | 28–45k |
 | P1-10 | LLM reliability, retries, timeouts, fallbacks, and cost limits | High — prevents hanging conversations, uncontrolled cost, and poor recovery | 🟠 Image, ordinary-turn, and scene-closure boundaries hardened; primary text flows incomplete | 20–34k |
 | P1-11 | Observability, monitoring, and incident response | High — makes production problems detectable and diagnosable | 🟠 Langfuse, logs, and admin audit events exist; monitoring/alerts missing | 16–26k |
 | P1-12 | Backups and disaster recovery | High — protects learner progress and content | 🟠 Verified offline SQLite-plus-images backup/restore complete; scheduling, off-site retention, encryption, monitoring, and production drills remain | 12–20k |
@@ -172,7 +172,7 @@ Flask explicitly says its built-in development server and debugger must not be u
 
 ### P0-9: Testing and delivery
 
-The current baseline is now **417 isolated Python tests and 9 frontend test
+The current baseline is now **430 isolated Python tests and 9 frontend test
 suites** in the latest local verification. Runtime `langfuse` and development
 `pytest` dependencies are declared in `pyproject.toml`. This materially improves
 the foundation, but does not replace the release controls below:
@@ -206,7 +206,7 @@ renumbered.
 | MC-3 | Locale-aware persistence and clean reset | Recreate the development database with adventure/persona families, localized variants, versions, source relationships, and lifecycle status. No legacy data migration is required. | 🟢 Complete |
 | MC-4 | Locale-aware administration and learner selection | Filter administration by locale, expose only same-locale personas to an adventure, enforce the rule server-side, and route learners to suitable content. | 🟢 Complete |
 | MC-5 | Catalog and full-application recovery | Back up and restore catalog content, accounts, learner progress, conversations, and managed images. | 🟢 MC-5A–C complete |
-| MC-6 | AI adventure creator | Generate structured adventure/persona drafts from locale, intrinsic adventure complexity, learning objectives, scenario, duration, and safety constraints. Adapt persona language to the learner separately, and keep proficiency evaluation blind to both learner level and adventure complexity. Validate, preview, and store drafts through the application data managers before publication. | 🟡 MC-6a–c complete; MC-6d refinement substantial partial |
+| MC-6 | AI adventure creator | Generate structured adventure/persona drafts from locale, intrinsic adventure complexity, learning objectives, scenario, duration, and safety constraints. Adapt persona language to the learner separately, and keep proficiency evaluation blind to both learner level and adventure complexity. Validate, preview, and store drafts through the application data managers before publication. | 🟡 MC-6a–c and MC-6d history/provenance complete; readiness workflow remains |
 | MC-7 | AI converter/localizer | Create related target-locale variants while preserving family lineage, pedagogical intent, narrative roles, and safety rules. Localization is the default; translation is optional. | 🟢 MC-7A–E complete |
 | MC-8 | Quality and publishing gates | Add linguistic, CEFR, continuity, safety, provenance, native-speaker review, versioning, and controlled publishing checks. | 🟡 Immutable versioning and controlled publishing implemented; formal readiness/quality gates remain |
 
@@ -339,14 +339,16 @@ MC-6 is split into independently testable increments:
    the complete validated adventure, and show a read-only final preview on the
    dedicated creator page. One save transaction creates the adventure, its
    scenes, and any new draft personas before redirecting to the normal editor.
-4. **MC-6d — controlled refinement and readiness (in progress).** Section-level
+4. **MC-6d — controlled refinement and readiness (substantial partial).** Section-level
    refinement is implemented for the adventure overview, one scene, or one new
    persona at a time. Structural refinement can also add, remove, reorder, or
    reassign scenes and persona proposals, deliberately clearing downstream
    persona choices and draft content when applied. The administrator reviews a
-   validated before/after proposal and applies or discards it. Authoring
-   revisions, undo, deterministic readiness checks, provenance, and the
-   transition from draft to review remain.
+   validated before/after proposal and applies or discards it. Shared creator
+   and localizer revision history, pre-save restore, signed provenance, atomic
+   history persistence, migration, backups, and read-only editor history are
+   implemented. Post-save restore is intentionally deferred. Deterministic
+   readiness checks and the enforced transition from draft to review remain.
 
 Adventure complexity compares adventures with each other. It describes the
 story and task structure—such as the number of dependencies, ambiguity,
@@ -387,8 +389,8 @@ MC-7 is complete as five independently validated increments:
 Localization remains cultural adaptation rather than literal translation.
 Source images are never copied: reused target personas retain their existing
 portraits, while new personas and localized adventures begin with empty image
-fields for later work in the ordinary editors. Native-speaker review,
-readiness gates, and prompt/model provenance persistence remain future quality
+fields for later work in the ordinary editors. Native-speaker review and
+readiness gates remain future quality
 work; ordinary immutable versioning and controlled publishing are implemented.
 Trusted source preparation also preserves legacy published descriptions up to
 2,000 characters, so portable pre-MC-7 content is not incorrectly rejected as
@@ -413,11 +415,14 @@ MC-8 is now a substantial partial rather than wholly planned:
 - **Implemented:** AI creator and localizer output is schema-validated,
   administrator-reviewed, and saved as draft. Source lineage and locale-family
   conflicts are checked before localization persistence.
+- **Implemented:** accepted AI authoring states have signed prompt/model/result
+  provenance, canonical revision fingerprints, atomic persistence, and a
+  read-only saved-history view.
 - **Remaining:** deterministic authoring readiness criteria, prompt and model
-  provenance persistence, automated linguistic/CEFR/continuity/safety
-  evaluation, native-speaker review state and sign-off, quality evidence in the
-  publish action, and a release/audit view that explains why an edition is safe
-  to publish.
+  provenance for non-authoring AI paths, automated
+  linguistic/CEFR/continuity/safety evaluation, native-speaker review state and
+  sign-off, quality evidence in the publish action, and a release/audit view
+  that explains why an edition is safe to publish.
 
 Publishing must not be treated as the quality gate merely because lifecycle
 versioning exists. The remaining MC-8 checks should become explicit server-side

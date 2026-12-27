@@ -619,6 +619,31 @@ def test_inspection_is_read_only_and_blocks_a_nonempty_destination(catalog_app):
         }
 
 
+def test_catalog_empty_gate_counts_authoring_history(catalog_app):
+    from datetime import UTC, datetime
+
+    from src.adventures.catalog_backup import catalog_destination_counts
+    from src.models import AuthoringRevision
+
+    app, _static_root = catalog_app
+    with app.app_context():
+        db.session.add(AuthoringRevision(
+            adventure_id=999,
+            revision_number=1,
+            workflow="creator",
+            stage="saved",
+            operation="legacy_save",
+            snapshot_json={"project": {}, "draft": {}},
+            change_json=["project", "draft"],
+            summary="Legacy revision",
+            created_at=datetime.now(UTC),
+            content_fingerprint="a" * 64,
+            provenance_available=False,
+        ))
+        db.session.commit()
+
+        assert catalog_destination_counts()["authoring_revisions"] == 1
+
 def test_restore_round_trip_preserves_catalog_assets_and_accounts(catalog_app):
     from src.adventures.catalog_backup import (
         export_catalog_backup,
@@ -818,6 +843,7 @@ def test_admin_inspects_and_restores_the_exact_uploaded_backup(
         assert inspection_payload["destination_counts"] == {
             "adventure_families": 0,
             "adventures": 0,
+            "authoring_revisions": 0,
             "learner_reservations": 0,
             "messages": 0,
             "persona_families": 0,

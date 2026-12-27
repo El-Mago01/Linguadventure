@@ -294,6 +294,22 @@ structural proposal invalidates outline approval, clears all persona decisions
 and the full draft, and returns to outline review; discarding preserves the
 current project unchanged.
 
+Creator and localizer projects now share a browser-local authoring revision
+contract. Up to 100 accepted workflow snapshots carry stage, summary, changed
+fields, feedback, parent/restore references, timestamp, and canonical SHA-256
+fingerprint. Every successful AI endpoint returns a signed provenance receipt
+for actor, workflow, operation, configured model and temperature, prompt and
+request fingerprints, result fingerprint, timestamp, and localizer source
+edition. Clarifications, failed calls, and discarded proposals remain audit
+events but not revisions. Restore appends history rather than rewriting it.
+
+Save validates the history and selected final draft, then writes revisions in
+the same transaction as the adventure, scenes, and new personas. Existing
+clients without history receive one legacy revision. Saved history is read-only
+in the ordinary editor; later manual edits and post-save restoration remain out
+of scope. Application ZIP backups include the database rows, while portable
+catalog JSON intentionally excludes workflow history.
+
 Language adaptation and proficiency evaluation are separate concerns. During
 play, the persona may use the learner's current CEFR profile level to choose
 appropriate vocabulary, grammar, and sentence length, and should adapt further
@@ -321,6 +337,7 @@ modified.
 
 AI output is untrusted. It is saved as `draft`, retains source lineage, and
 requires validation and human review before publication. Prompt and model
-provenance persistence remains future quality work. Test suites mock the model
-boundary and never make live OpenAI or Langfuse calls.
+provenance is persisted for accepted creator/localizer revisions. Deterministic
+readiness and broader quality evidence remain future work. Test suites mock the
+model boundary and never make live OpenAI or Langfuse calls.
 

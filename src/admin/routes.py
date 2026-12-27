@@ -23,6 +23,10 @@ from flask_login import current_user
 from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 from src.authorization import admin_required
 from src.adventures.ai_creator import (
+    AUTHORING_SYSTEM_PROMPT,
+    FULL_DRAFT_SYSTEM_PROMPT,
+    OUTLINE_REVISION_SYSTEM_PROMPT,
+    REFINEMENT_SYSTEM_PROMPT,
     AdventureOutlineService,
     AuthoringConflictError,
     AuthoringBrief,
@@ -38,6 +42,14 @@ from src.adventures.ai_creator import (
     OutlineRevisionService,
     authoring_result_payload,
 )
+from src.adventures.authoring_history import (
+    AuthoringHistoryError,
+    AuthoringRevisionHistory,
+    canonical_fingerprint,
+    issue_authoring_provenance,
+    legacy_revision_history,
+    validate_history_for_save,
+)
 from src.adventures.image_generation import (
     ImageGenerationError,
     ImageGenerationService,
@@ -50,6 +62,10 @@ from src.adventures.catalog_backup import (
     CatalogRestoreError,
 )
 from src.adventures.ai_localizer import (
+    LOCALIZATION_DRAFT_REFINEMENT_SYSTEM_PROMPT,
+    LOCALIZATION_FULL_DRAFT_SYSTEM_PROMPT,
+    LOCALIZATION_OUTLINE_SYSTEM_PROMPT,
+    LOCALIZATION_REFINEMENT_SYSTEM_PROMPT,
     LocalizationDraftRefinementRequest,
     LocalizationDraftRefinementService,
     LocalizationDraftRequest,
@@ -81,6 +97,45 @@ ADVENTURE_WRITE_STATUS = {
     "conflict": 409,
     "storage": 500,
 }
+
+
+def _with_authoring_provenance(
+    payload: dict,
+    *,
+    workflow: str,
+    operation: str,
+    prompt_identifier: str,
+    prompt: str,
+    request_payload,
+    source_content_id=None,
+) -> dict:
+    """Attach a signed receipt without exposing prompts or raw model output."""
+    provenance = issue_authoring_provenance(
+        current_app.secret_key,
+        actor_id=current_user.student_id,
+        workflow=workflow,
+        operation=operation,
+        model_name=current_app.config.get(
+            "AI_AUTHORING_MODEL", "gpt-4.1-mini"
+        ),
+        temperature=float(current_app.config.get(
+            "AI_AUTHORING_TEMPERATURE", 0.3
+        )),
+        prompt_identifier=prompt_identifier,
+        prompt_fingerprint=canonical_fingerprint(prompt),
+        request_fingerprint=canonical_fingerprint(request_payload),
+        result_fingerprint=canonical_fingerprint(payload),
+        source_content_id=source_content_id,
+    )
+    return {
+        **payload,
+        "authoring_provenance": provenance.model_dump(mode="json"),
+    }
+
+
+def _generation_operation(default: str, regeneration: str) -> str:
+    requested = request.headers.get("X-Authoring-Operation", default)
+    return regeneration if requested == regeneration else default
 
 
 def _image_generation_service() -> ImageGenerationService:
@@ -488,6 +543,30 @@ def localize_adventure_with_ai(source_id: int):
     )
 
 
+@admin.route(
+    "/api/adventures/<int:adventure_id>/authoring-revisions",
+    methods=["GET"],
+)
+@admin_required(api=True, user_getter=lambda: current_user)
+def list_authoring_revisions(adventure_id: int):
+    revisions = dm.list_authoring_revisions(adventure_id)
+    if revisions is None:
+        return jsonify({"message": "Adventure not found."}), 404
+    return jsonify(revisions), 200
+
+
+@admin.route(
+    "/api/adventures/<int:adventure_id>/authoring-revisions/<int:revision_number>",
+    methods=["GET"],
+)
+@admin_required(api=True, user_getter=lambda: current_user)
+def get_authoring_revision(adventure_id: int, revision_number: int):
+    revision = dm.get_authoring_revision(adventure_id, revision_number)
+    if revision is None:
+        return jsonify({"message": "Authoring revision not found."}), 404
+    return jsonify(revision), 200
+
+
 def _outline_generation_failure_response():
     record_admin_action(
         actor_id=current_user.student_id,
@@ -537,7 +616,17 @@ def generate_adventure_outline():
         target="adventure:outline",
         success=True,
     )
-    return jsonify(authoring_result_payload(result, personas)), 200
+    payload = authoring_result_payload(result, personas)
+    return jsonify(_with_authoring_provenance(
+        payload,
+        workflow="creator",
+        operation=_generation_operation(
+            "generate_outline", "regenerate_outline"
+        ),
+        prompt_identifier="creator.outline.v1",
+        prompt=AUTHORING_SYSTEM_PROMPT,
+        request_payload=brief,
+    )), 200
 
 
 @admin.route("/api/adventures/ai/outline/refine", methods=["POST"])
@@ -620,7 +709,14 @@ def refine_adventure_outline():
         target="adventure:outline",
         success=True,
     )
-    return jsonify(response), 200
+    return jsonify(_with_authoring_provenance(
+        response,
+        workflow="creator",
+        operation="apply_structural_refinement",
+        prompt_identifier="creator.outline-refinement.v1",
+        prompt=OUTLINE_REVISION_SYSTEM_PROMPT,
+        request_payload=revision_request,
+    )), 200
 
 
 def _authoring_gateway():
@@ -853,13 +949,24 @@ def generate_localization_outline(source_id: int):
         source_id=source_id,
         success=True,
     )
-    return jsonify({
+    payload = {
         "status": "plan_ready",
         "plan": plan.model_dump(mode="json"),
         "persona_reuse_suggestions": (
             localization_persona_reuse_suggestions(plan, context)
         ),
-    }), 200
+    }
+    return jsonify(_with_authoring_provenance(
+        payload,
+        workflow="localizer",
+        operation=_generation_operation(
+            "generate_outline", "regenerate_outline"
+        ),
+        prompt_identifier="localizer.plan.v1",
+        prompt=LOCALIZATION_OUTLINE_SYSTEM_PROMPT,
+        request_payload=generation_request,
+        source_content_id=generation_request.source_content_id,
+    )), 200
 
 
 @admin.route(
@@ -966,7 +1073,16 @@ def generate_localization_draft(source_id: int):
         source_id=source_id,
         success=True,
     )
-    return jsonify(draft.model_dump(mode="json")), 200
+    payload = draft.model_dump(mode="json")
+    return jsonify(_with_authoring_provenance(
+        payload,
+        workflow="localizer",
+        operation=_generation_operation("generate_draft", "regenerate_draft"),
+        prompt_identifier="localizer.full-draft.v1",
+        prompt=LOCALIZATION_FULL_DRAFT_SYSTEM_PROMPT,
+        request_payload=draft_request,
+        source_content_id=draft_request.source_content_id,
+    )), 200
 
 
 @admin.route(
@@ -1099,7 +1215,16 @@ def refine_localization_draft(source_id: int):
         source_id=source_id,
         success=True,
     )
-    return jsonify(proposal.model_dump(mode="json")), 200
+    payload = proposal.model_dump(mode="json")
+    return jsonify(_with_authoring_provenance(
+        payload,
+        workflow="localizer",
+        operation="apply_section_refinement",
+        prompt_identifier="localizer.section-refinement.v1",
+        prompt=LOCALIZATION_DRAFT_REFINEMENT_SYSTEM_PROMPT,
+        request_payload=refinement_request,
+        source_content_id=refinement_request.source_content_id,
+    )), 200
 
 
 @admin.route(
@@ -1109,9 +1234,16 @@ def refine_localization_draft(source_id: int):
 @admin_required(api=True, user_getter=lambda: current_user)
 def save_localized_adventure(source_id: int):
     action = "adventure_localization.save"
+    raw_payload = request.get_json(silent=True) or {}
+    supplied_history = raw_payload.get("revision_history")
+    save_payload = {
+        key: value
+        for key, value in raw_payload.items()
+        if key != "revision_history"
+    }
     try:
         save_request = LocalizationSaveRequest.model_validate(
-            request.get_json(silent=True)
+            save_payload
         )
     except ValidationError as exc:
         return _localization_validation_failure(
@@ -1146,6 +1278,24 @@ def save_localized_adventure(source_id: int):
             prepared.project,
             save_request.draft,
             prepared.persona_catalog,
+        )
+        revision_history = (
+            AuthoringRevisionHistory.model_validate(supplied_history)
+            if supplied_history is not None
+            else legacy_revision_history(
+                workflow="localizer",
+                project=save_request.project,
+                draft=save_request.draft,
+            )
+        )
+        validate_history_for_save(
+            revision_history,
+            project=save_request.project,
+            draft=save_request.draft,
+            actor_id=current_user.student_id,
+            secret_key=current_app.secret_key,
+            workflow="localizer",
+            source_content_id=save_request.source_content_id,
         )
     except LocalizationPlanError:
         _record_localization_action(
@@ -1196,12 +1346,24 @@ def save_localized_adventure(source_id: int):
                 "type": "value_error",
             }],
         }), 400
+    except (ValidationError, AuthoringHistoryError) as exc:
+        _record_localization_action(
+            action=action,
+            source_id=source_id,
+            success=False,
+        )
+        return jsonify({
+            "code": "invalid_revision_history",
+            "message": f"The revision history is invalid: {exc}.",
+        }), 400
 
     adventure, created, reused, message, error_kind = (
         dm.save_localized_adventure_draft(
             source_id,
             save_request,
             current_user.email,
+            revision_history,
+            current_user.student_id,
         )
     )
     if adventure is None:
@@ -1362,7 +1524,15 @@ def refine_localization_outline(source_id: int):
         source_id=source_id,
         success=True,
     )
-    return jsonify(response), 200
+    return jsonify(_with_authoring_provenance(
+        response,
+        workflow="localizer",
+        operation="apply_plan_refinement",
+        prompt_identifier="localizer.plan-refinement.v1",
+        prompt=LOCALIZATION_REFINEMENT_SYSTEM_PROMPT,
+        request_payload=refinement_request,
+        source_content_id=refinement_request.source_content_id,
+    )), 200
 
 
 @admin.route("/api/adventures/ai/draft", methods=["POST"])
@@ -1415,7 +1585,15 @@ def generate_full_adventure_draft():
         target="adventure:draft",
         success=True,
     )
-    return jsonify(draft.model_dump(mode="json")), 200
+    payload = draft.model_dump(mode="json")
+    return jsonify(_with_authoring_provenance(
+        payload,
+        workflow="creator",
+        operation=_generation_operation("generate_draft", "regenerate_draft"),
+        prompt_identifier="creator.full-draft.v1",
+        prompt=FULL_DRAFT_SYSTEM_PROMPT,
+        request_payload=project,
+    )), 200
 
 
 @admin.route("/api/adventures/ai/draft/refine", methods=["POST"])
@@ -1507,7 +1685,15 @@ def refine_full_adventure_draft():
         target=f"adventure:draft:{scope.type}:{scope.key or 'overview'}",
         success=True,
     )
-    return jsonify(proposal.model_dump(mode="json")), 200
+    payload = proposal.model_dump(mode="json")
+    return jsonify(_with_authoring_provenance(
+        payload,
+        workflow="creator",
+        operation="apply_section_refinement",
+        prompt_identifier="creator.section-refinement.v1",
+        prompt=REFINEMENT_SYSTEM_PROMPT,
+        request_payload=refinement_request,
+    )), 200
 
 
 @admin.route("/api/adventures/ai/draft/save", methods=["POST"])
@@ -1523,8 +1709,30 @@ def save_full_adventure_draft():
             personas,
         )
         FullDraftService.validate_draft(project, draft, persona_catalog)
+        supplied_history = payload.get("revision_history")
+        revision_history = (
+            AuthoringRevisionHistory.model_validate(supplied_history)
+            if supplied_history is not None
+            else legacy_revision_history(
+                workflow="creator",
+                project=project,
+                draft=draft,
+            )
+        )
+        validate_history_for_save(
+            revision_history,
+            project=project,
+            draft=draft,
+            actor_id=current_user.student_id,
+            secret_key=current_app.secret_key,
+            workflow="creator",
+        )
     except ValidationError as exc:
         return _validation_failure_response(exc, context="draft_save")
+    except AuthoringHistoryError as exc:
+        return jsonify({
+            "message": f"The revision history is invalid: {exc}."
+        }), 400
     except AuthoringGenerationError as exc:
         logger.warning(
             "AI adventure save boundary rejected actor_id=%s error_type=%s",
@@ -1534,7 +1742,13 @@ def save_full_adventure_draft():
         return jsonify({"message": f"The adventure draft is invalid: {exc}."}), 400
 
     adventure, created, reused, message, error_kind = (
-        dm.save_generated_adventure_draft(project, draft, current_user.email)
+        dm.save_generated_adventure_draft(
+            project,
+            draft,
+            current_user.email,
+            revision_history,
+            current_user.student_id,
+        )
     )
     if adventure is None:
         record_admin_action(

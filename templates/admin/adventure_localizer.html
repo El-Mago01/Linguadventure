@@ -163,6 +163,12 @@
                     <button id="revise-structure" type="button" class="rounded-xl border border-violet-300/40 px-4 py-2.5 font-semibold text-violet-200">Revise structure</button>
                 </div>
             </section>
+            <section id="authoring-history-panel" class="hidden rounded-2xl border border-white/10 bg-slate-950/60 p-5">
+                <h2 class="text-lg font-semibold">Authoring history</h2>
+                <p class="mt-1 text-sm text-slate-400">Accepted AI-assisted states are kept in this browser until Save localized draft.</p>
+                <div id="authoring-history-list" class="mt-4 grid gap-3"></div>
+                <p id="authoring-history-comparison" class="mt-3 text-sm text-slate-300"></p>
+            </section>
             <p id="status" class="min-h-6 text-sm text-slate-300" role="status" aria-live="polite"></p>
             <a id="conflict-link" href="" class="hidden justify-self-start rounded-xl border border-amber-300/40 px-4 py-2.5 text-sm font-semibold text-amber-200">Open the existing edition</a>
         </div>
@@ -201,6 +207,9 @@
         refinement_proposal: null,
         active_structure_revision: null,
         structure_revision_proposal: null,
+        revision_history: {
+            version: 1, workflow: 'localizer', current_revision: 0, revisions: [],
+        },
     });
     let state = emptyState();
     let busy = false;
@@ -209,6 +218,7 @@
     let planRefinementBusy = false;
     let personaCatalog = [];
     let personaCatalogLoaded = false;
+    let needsLegacyUpgrade = false;
 
     const isObject = value => (
         value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -268,6 +278,12 @@
             || !isOptionalObject(stored.active_plan_refinement)
             || !isOptionalObject(stored.active_refinement)
             || !isOptionalObject(stored.active_structure_revision)
+            || (stored.revision_history != null && (
+                stored.revision_history.version !== 1
+                || stored.revision_history.workflow !== 'localizer'
+                || !Array.isArray(stored.revision_history.revisions)
+                || stored.revision_history.revisions.length > 100
+            ))
         ) return false;
         if (stored.approved && !stored.plan) return false;
         if (stored.full_draft && (!stored.plan || !stored.approved)) return false;
@@ -293,6 +309,7 @@
         const stored = JSON.parse(localStorage.getItem(STORAGE_KEY));
         if (isValidStoredState(stored)) {
             state = {...emptyState(), ...stored};
+            needsLegacyUpgrade = !stored.revision_history;
         } else if (stored !== null) {
             localStorage.removeItem(STORAGE_KEY);
         }
@@ -303,6 +320,135 @@
 
     function save() {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+    const clone = value => JSON.parse(JSON.stringify(value));
+    function stableStringify(value) {
+        if (Array.isArray(value)) return `[${value.map(stableStringify).join(',')}]`;
+        if (value && typeof value === 'object') return `{${Object.keys(value).sort().map(
+            key => `${JSON.stringify(key)}:${stableStringify(value[key])}`
+        ).join(',')}}`;
+        return JSON.stringify(value);
+    }
+    function sha256(text) {
+        text = unescape(encodeURIComponent(text));
+        const rotate = (value, amount) => (value >>> amount) | (value << (32 - amount));
+        const words = []; const max = 2 ** 32; const length = text.length;
+        let hash = sha256.hash = sha256.hash || [];
+        const constants = sha256.constants = sha256.constants || [];
+        let count = constants.length; const composite = {};
+        for (let candidate = 2; count < 64; candidate += 1) if (!composite[candidate]) {
+            for (let multiple = 0; multiple < 313; multiple += candidate) composite[multiple] = candidate;
+            hash[count] = (candidate ** 0.5 * max) | 0;
+            constants[count] = (candidate ** (1 / 3) * max) | 0;
+            count += 1;
+        }
+        text += '\x80'; while (text.length % 64 !== 56) text += '\x00';
+        for (let index = 0; index < text.length; index += 1) {
+            words[index >> 2] |= text.charCodeAt(index) << ((3 - index) % 4) * 8;
+        }
+        words.push((length / max) | 0, length * 8);
+        for (let block = 0; block < words.length;) {
+            const schedule = words.slice(block, block += 16); const old = hash.slice(0);
+            hash = hash.slice(0, 8);
+            for (let index = 0; index < 64; index += 1) {
+                const w15 = schedule[index - 15]; const w2 = schedule[index - 2];
+                const a = hash[0]; const e = hash[4];
+                const first = hash[7] + (rotate(e, 6) ^ rotate(e, 11) ^ rotate(e, 25))
+                    + ((e & hash[5]) ^ ((~e) & hash[6])) + constants[index]
+                    + (schedule[index] = index < 16 ? schedule[index] : (
+                        schedule[index - 16] + (rotate(w15, 7) ^ rotate(w15, 18) ^ (w15 >>> 3))
+                        + schedule[index - 7] + (rotate(w2, 17) ^ rotate(w2, 19) ^ (w2 >>> 10))
+                    ) | 0);
+                const second = (rotate(a, 2) ^ rotate(a, 13) ^ rotate(a, 22))
+                    + ((a & hash[1]) ^ (a & hash[2]) ^ (hash[1] & hash[2]));
+                hash = [(first + second) | 0, ...hash]; hash[4] = (hash[4] + first) | 0; hash.pop();
+            }
+            for (let index = 0; index < 8; index += 1) hash[index] = (hash[index] + old[index]) | 0;
+        }
+        return hash.map(value => (`00000000${(value >>> 0).toString(16)}`).slice(-8)).join('');
+    }
+    function historySnapshot(acceptedResult = null) {
+        return {
+            project: state.plan ? projectPayload() : null,
+            draft: state.full_draft,
+            state: {
+                source_content_id: state.source_content_id, brief: clone(state.brief),
+                plan: clone(state.plan), approved: state.approved,
+                persona_reuse_suggestions: clone(state.persona_reuse_suggestions),
+                persona_resolutions: clone(state.persona_resolutions),
+                full_draft: clone(state.full_draft),
+            },
+            accepted_result: acceptedResult,
+        };
+    }
+    function appendRevision({stage, operation, summary, changedFields, feedback = null,
+        provenance = null, acceptedResult = null, previousState}) {
+        const history = clone(state.revision_history);
+        if (history.revisions.length >= 100) {
+            state = previousState; renderAll();
+            el('status').textContent = 'This project already has 100 revisions. Save it before making another AI-assisted change.';
+            return false;
+        }
+        const snapshot = historySnapshot(acceptedResult); const number = history.revisions.length + 1;
+        history.revisions.push({
+            revision_number: number, workflow: 'localizer', stage, operation, snapshot,
+            summary, changed_fields: changedFields, administrator_feedback: feedback || null,
+            created_at: new Date().toISOString(),
+            parent_revision: number > 1 ? number - 1 : null,
+            restored_revision: operation === 'restore' ? acceptedResult : null,
+            content_fingerprint: sha256(stableStringify(snapshot)), provenance,
+        });
+        history.current_revision = number; state.revision_history = history;
+        try { save(); } catch (_error) {
+            state = previousState; renderAll();
+            el('status').textContent = 'Browser storage is full. The new revision was not applied; your previous project is unchanged.';
+            return false;
+        }
+        renderHistory(); return true;
+    }
+    function upgradeLegacyHistory() {
+        const previousState = clone(state);
+        appendRevision({
+            stage: state.full_draft ? 'draft' : 'plan', operation: 'legacy_save',
+            summary: 'Upgraded an existing browser-local project; AI provenance is unavailable.',
+            changedFields: ['project', 'draft'], previousState,
+        });
+    }
+    function renderHistory() {
+        const history = state.revision_history; const visible = Boolean(history?.revisions?.length);
+        el('authoring-history-panel').classList.toggle('hidden', !visible);
+        const list = el('authoring-history-list'); list.replaceChildren(); if (!visible) return;
+        for (const revision of history.revisions) {
+            const card = document.createElement('div');
+            card.textContent = `${revision.revision_number}. ${revision.summary}`;
+            if (revision.revision_number < history.current_revision) {
+                const button = document.createElement('button'); button.id = `restore-revision-${revision.revision_number}`;
+                button.textContent = 'Restore this revision';
+                button.addEventListener('click', () => restoreRevision(revision.revision_number)); card.append(button);
+            }
+            list.append(card);
+        }
+        const current = history.revisions.at(-1);
+        el('authoring-history-comparison').textContent = current.parent_revision
+            ? `Compared with revision ${current.parent_revision}: ${current.changed_fields.join(', ') || 'workflow state'}.`
+            : 'This is the first recorded revision.';
+    }
+    function renderAll() {
+        renderBrief(); renderPlan(); renderPlanRefinement(); renderPersonaResolutions();
+        renderFullDraft(); renderRefinement(); renderStructureRevision(); renderHistory();
+    }
+    function restoreRevision(number) {
+        const target = state.revision_history.revisions.find(item => item.revision_number === number);
+        if (!target?.snapshot?.state) return;
+        const previousState = clone(state); const history = clone(state.revision_history);
+        state = {...emptyState(), ...clone(target.snapshot.state), revision_history: history};
+        state.active_plan_refinement = null; state.plan_refinement_proposal = null;
+        state.active_refinement = null; state.refinement_proposal = null;
+        state.active_structure_revision = null; state.structure_revision_proposal = null;
+        if (appendRevision({stage: target.stage, operation: 'restore', summary: `Restored revision ${number}.`,
+            changedFields: ['workflow'], acceptedResult: number, previousState})) {
+            renderAll(); el('status').textContent = `Revision ${number} restored. A new history entry was added.`;
+        }
     }
     function clearConflictLink() {
         const link = el('conflict-link');
@@ -878,11 +1024,16 @@
             return;
         }
         setBusy(true);
+        const previousState = clone(state);
+        const regenerating = Boolean(state.plan);
         el('status').textContent = 'Generating a cultural localization plan...';
         try {
             const response = await fetch(OUTLINE_URL, {
                 method: 'POST',
-                headers: {'Content-Type': 'application/json'},
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-Authoring-Operation': regenerating ? 'regenerate_outline' : 'generate_outline',
+                },
                 body: JSON.stringify({
                     source_content_id: SOURCE.content_id,
                     project: {
@@ -899,12 +1050,17 @@
                     result.message || `Plan generation failed (HTTP ${response.status}).`
                 );
             }
-            state.plan = result.plan;
-            state.persona_reuse_suggestions = result.persona_reuse_suggestions ?? {};
+            const {authoring_provenance: provenance, ...acceptedResult} = result;
+            state.plan = acceptedResult.plan;
+            state.persona_reuse_suggestions = acceptedResult.persona_reuse_suggestions ?? {};
             state.approved = false;
             state.persona_resolutions = [];
             state.full_draft = null;
-            save();
+            if (!appendRevision({
+                stage: 'plan', operation: provenance?.operation ?? (regenerating ? 'regenerate_outline' : 'generate_outline'),
+                summary: regenerating ? 'Regenerated the localization plan.' : 'Generated the localization plan.',
+                changedFields: ['plan'], provenance, acceptedResult, previousState,
+            })) return;
             renderPlan();
             renderPlanRefinement();
             renderPersonaResolutions();
@@ -959,11 +1115,16 @@
             return;
         }
         setBusy(true);
+        const previousState = clone(state);
+        const regenerating = Boolean(state.full_draft);
         el('status').textContent = 'Generating the complete localized draft...';
         try {
             const response = await fetch(DRAFT_URL, {
                 method: 'POST',
-                headers: {'Content-Type': 'application/json'},
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-Authoring-Operation': regenerating ? 'regenerate_draft' : 'generate_draft',
+                },
                 body: JSON.stringify({
                     source_content_id: SOURCE.content_id,
                     project: projectPayload(),
@@ -973,12 +1134,17 @@
             if (!response.ok) throw new Error(
                 result.message || `Draft generation failed (HTTP ${response.status}).`
             );
-            state.full_draft = result;
+            const {authoring_provenance: provenance, ...acceptedResult} = result;
+            state.full_draft = acceptedResult;
             state.active_refinement = null;
             state.refinement_proposal = null;
             state.active_structure_revision = null;
             state.structure_revision_proposal = null;
-            save();
+            if (!appendRevision({
+                stage: 'draft', operation: provenance?.operation ?? (regenerating ? 'regenerate_draft' : 'generate_draft'),
+                summary: regenerating ? 'Regenerated the localized draft.' : 'Generated the localized draft.',
+                changedFields: ['draft'], provenance, acceptedResult, previousState,
+            })) return;
             renderPersonaResolutions();
             renderFullDraft();
             el('status').textContent = 'Complete localized draft generated. Review it before saving.';
@@ -1011,6 +1177,7 @@
                     source_content_id: SOURCE.content_id,
                     project: projectPayload(),
                     draft: state.full_draft,
+                    revision_history: state.revision_history,
                 }),
             });
             const result = await response.json().catch(() => ({}));
@@ -1098,6 +1265,9 @@
     el('apply-plan-refinement').addEventListener('click', () => {
         const proposal = state.plan_refinement_proposal;
         if (!proposal) return;
+        const previousState = clone(state);
+        const feedback = state.active_plan_refinement?.feedback ?? null;
+        const {authoring_provenance: provenance, ...acceptedResult} = proposal;
         state.plan = proposal.proposed_plan;
         state.persona_reuse_suggestions = (
             proposal.persona_reuse_suggestions ?? {}
@@ -1107,7 +1277,11 @@
         state.full_draft = null;
         state.active_plan_refinement = null;
         state.plan_refinement_proposal = null;
-        save();
+        if (!appendRevision({
+            stage: 'plan', operation: 'apply_plan_refinement', summary: proposal.summary,
+            changedFields: proposal.changes.map(change => change.path), feedback,
+            provenance, acceptedResult, previousState,
+        })) return;
         renderPlan();
         renderPlanRefinement();
         renderPersonaResolutions();
@@ -1154,10 +1328,18 @@
     });
     el('apply-refinement').addEventListener('click', () => {
         if (!state.refinement_proposal) return;
-        state.full_draft = state.refinement_proposal.proposed_draft;
+        const previousState = clone(state);
+        const proposal = state.refinement_proposal;
+        const feedback = state.active_refinement?.feedback ?? null;
+        const {authoring_provenance: provenance, ...acceptedResult} = proposal;
+        state.full_draft = proposal.proposed_draft;
         state.active_refinement = null;
         state.refinement_proposal = null;
-        save();
+        if (!appendRevision({
+            stage: 'draft', operation: 'apply_section_refinement', summary: proposal.summary,
+            changedFields: proposal.changes.map(change => change.path), feedback,
+            provenance, acceptedResult, previousState,
+        })) return;
         renderFullDraft();
         renderRefinement();
         el('status').textContent = 'The proposal was applied to this browser-local draft.';
@@ -1181,6 +1363,9 @@
     el('apply-structure-revision').addEventListener('click', () => {
         const proposal = state.structure_revision_proposal;
         if (!proposal) return;
+        const previousState = clone(state);
+        const feedback = state.active_structure_revision?.feedback ?? null;
+        const {authoring_provenance: provenance, ...acceptedResult} = proposal;
         state.plan = proposal.proposed_plan;
         state.persona_reuse_suggestions = (
             proposal.persona_reuse_suggestions ?? {}
@@ -1194,7 +1379,11 @@
         state.refinement_proposal = null;
         state.active_structure_revision = null;
         state.structure_revision_proposal = null;
-        save();
+        if (!appendRevision({
+            stage: 'plan', operation: 'apply_structural_refinement', summary: proposal.summary,
+            changedFields: proposal.changes.map(change => change.path), feedback,
+            provenance, acceptedResult, previousState,
+        })) return;
         renderPlan();
         renderPersonaResolutions();
         renderFullDraft();
@@ -1203,6 +1392,7 @@
         el('status').textContent = 'Structural proposal applied. Review and approve the revised plan.';
     });
     for (const id of fieldIds) el(id).addEventListener('input', captureBrief);
+    if (needsLegacyUpgrade) upgradeLegacyHistory();
     renderBrief();
     renderPlan();
     renderPlanRefinement();
@@ -1210,6 +1400,7 @@
     renderFullDraft();
     renderRefinement();
     renderStructureRevision();
+    renderHistory();
     loadLocales()
         .then(async () => {
             if (state.approved && state.plan && !state.full_draft) {

@@ -256,6 +256,11 @@
                         <button class="btn btn-ghost" id="saveBtn" type="button">Save draft in browser</button>
                         <button class="btn btn-primary" id="saveAdventureBtn" type="button">Save Adventure</button>
                     </div>
+                    <section id="ai-authoring-history" class="hidden mt-6 rounded-2xl border border-white/10 bg-slate-950/60 p-5">
+                        <h2 class="text-lg font-semibold">AI authoring history</h2>
+                        <p id="ai-authoring-history-note" class="mt-1 text-sm text-slate-400">This saved history is read-only. Later manual editor changes are not included.</p>
+                        <div id="ai-authoring-history-list" class="mt-4 grid gap-3"></div>
+                    </section>
                 </div>
             </div>
         </div>
@@ -1049,6 +1054,29 @@
         el('status').textContent = `Editing adventure #${savedAdventureId} from SQLite.`;
     }
 
+    async function loadAuthoringHistory(id) {
+        const response = await fetch(
+            `/api/adventures/${encodeURIComponent(String(id))}/authoring-revisions`,
+            {headers: {'Accept': 'application/json'}},
+        );
+        if (!response.ok) throw new Error(await responseErrorMessage(response));
+        const revisions = await response.json();
+        if (!Array.isArray(revisions)) {
+            throw new Error('Authoring history API did not return an array.');
+        }
+        const panel = el('ai-authoring-history');
+        panel.classList.toggle('hidden', revisions.length === 0);
+        el('ai-authoring-history-note').textContent = (
+            'This saved history is read-only. Later manual editor changes are not included.'
+        );
+        el('ai-authoring-history-list').replaceChildren(...revisions.map(revision => {
+            const card = document.createElement('div');
+            card.className = 'rounded-xl border border-white/10 p-3 text-sm text-slate-300';
+            card.textContent = `Revision ${revision.revision_number}: ${revision.summary}`;
+            return card;
+        }));
+    }
+
     // Initialize the edition before loading its locale-scoped personas.
     async function initializeEditor() {
         renderLifecycleState();
@@ -1057,6 +1085,7 @@
         if (editingId) {
             el('status').textContent = `Loading adventure #${editingId}...`;
             await loadExistingAdventure(editingId);
+            await loadAuthoringHistory(editingId);
         }
         await loadPersonas();
     }

@@ -19,6 +19,13 @@ the plan approval, persona decisions, full draft, and pending proposals.
 Applying a structural proposal also clears downstream decisions and returns to
 plan review. A successful save clears only that source-specific key.
 
+The workflow shares the creator's browser-local revision system. It records
+accepted plan generation/regeneration, applied plan and structural proposals,
+draft generation/regeneration, applied scoped proposals, and restores. The
+signed `authoring_provenance` returned by every successful AI endpoint also
+binds the exact published source `content_id`; failed calls and discarded
+proposals are not revisions.
+
 ## `POST /api/adventures/<source_id>/localization/outline`
 
 The request contains `source_content_id` and a `LocalizationProject` with a
@@ -54,8 +61,9 @@ one corrective model retry.
 
 ## `POST /api/adventures/<source_id>/localization/save`
 
-The request contains `source_content_id`, the approved complete project, and
-the current full draft. Save performs no model call. It revalidates the source,
+The request contains `source_content_id`, the approved complete project, the
+current full draft, and optional versioned `revision_history`. Save performs no
+model call. It revalidates the source,
 target-family availability, plan, persona decisions, reused personas, new
 persona names, and complete draft before entering the persistence boundary.
 
@@ -69,6 +77,14 @@ lineage. Additional personas receive new families. An existing target-locale
 persona variant must be reused and is never modified. Adventure and persona
 image fields are empty for newly created content. Any conflict or storage
 failure rolls back personas, adventure, and scenes together.
+Revision receipts, source identity, snapshots, and final-draft selection are
+validated before persistence. Revision rows participate in the same transaction
+and rollback. Older clients that omit history receive one server-created legacy
+save revision.
+
+Saved history uses the same administrator-only summary and detail endpoints as
+the creator. The ordinary editor is read-only and explains that later manual
+changes are not included.
 
 ## Conflicts and failures
 

@@ -7,6 +7,17 @@ suggests existing personas from the selected target locale, and keeps work in
 the browser until the final save. Saving creates the adventure, scenes, and any
 new personas together as drafts, then opens the normal Adventure Editor.
 
+For an existing installation, the person who manages the server must stop the
+application and run this repeatable database upgrade before using authoring
+history:
+
+```bash
+linguadventure migrate-authoring-history
+```
+
+The command reports whether it added the table or the database was already
+current. It does not change existing adventures.
+
 ### Catalog backup and restore
 
 Adventure Administration provides an administrator-only **Catalog backup and
@@ -33,8 +44,9 @@ To recover catalog content:
    digital fingerprint, export time, content and image counts, current database
    counts, warnings, and reasons why a restore may be blocked.
 2. Restoration is offered only when adventure/persona families, adventures,
-   personas, scenes, learner reservations, sessions, and messages are all
-   empty. Existing student and administrator accounts may remain.
+   personas, scenes, AI authoring revisions, learner reservations, sessions,
+   and messages are all empty. Existing student and administrator accounts may
+   remain.
 3. Type `RESTORE EMPTY CATALOG` exactly and choose **Restore inspected backup**
    within 15 minutes. Selecting a different file invalidates the inspection.
 4. After success, the page refreshes the adventure catalog and reports restored
@@ -71,9 +83,10 @@ linguadventure restore
 - `linguadventure-application.zip`, all saved application data.
 
 The application ZIP includes accounts and password hashes, administrator roles,
-learner plans and progress, conversations, feedback, all catalog content, and
-adventure/persona images. It excludes `.env`, API keys, logs, temporary files,
-unrelated files, and unfinished conversations that existed only in memory.
+learner plans and progress, conversations, feedback, AI authoring history, all
+catalog content, and adventure/persona images. It excludes `.env`, API keys,
+logs, temporary files, unrelated files, and unfinished conversations that
+existed only in memory.
 
 `linguadventure verify` validates the newest backup set without writing
 application state. Supply a dated set directory to verify another set. Never
@@ -249,8 +262,19 @@ I propose changing:
 The AI never silently replaces the draft. The page shows each changed field
 with its before and after values. Apply accepts the complete scoped proposal;
 Discard keeps the current draft. Feedback and pending proposals remain in this
-browser across a reload. Undo, selective field application, and revision
-history are intentionally deferred.
+browser across a reload. Selective field application remains deferred.
+
+The creator and localizer now show an **Authoring history** panel. It records
+only accepted AI-assisted states, lists them oldest first, and compares each
+with its predecessor. Use **Restore this revision** to return to an earlier
+state before the first database save. Restoration adds a new history entry, so
+the newer entries remain visible. Failed requests, clarification questions, and
+discarded proposals do not create entries. If browser storage is full, the new
+applied change is rejected and the previous project remains intact.
+
+Saving stores the complete history with the adventure. The normal Adventure
+Editor displays **AI authoring history** read-only; manual changes made in that
+editor are not added. Saved history cannot yet be restored.
 
 ### Writing natural scene endings
 
@@ -304,7 +328,7 @@ Implemented refinement scopes are:
 - Selected scene.
 - Selected newly generated persona.
 
-### 6. Keep an authoring revision history
+### 6. Authoring revision history
 
 AI refinement rounds should not increment the public adventure version.
 
@@ -319,9 +343,11 @@ Revision 2 — calmer baker
 Revision 3 — revised scene ending
 Revision 4 — reduced scene dependencies
 
-The administrator should be able to compare and restore previous revisions.
+This behavior is implemented for both AI workflows before their first save.
+Saved history remains view-only in the normal editor.
 
-The formal content version should increase only after published content is revised, following the versioning rules already implemented.
+The formal content version increases only after published content is revised,
+following the versioning rules already implemented.
 
 ### 7. Mark it ready for review
 

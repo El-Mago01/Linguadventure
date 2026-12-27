@@ -129,5 +129,36 @@ Older browser-local projects that contain nested `reuse_candidates` display
 metadata are migrated automatically when the creator page is reloaded.
 Active feedback and a pending proposal are also browser-local. While a proposal
 is pending, save, regeneration, navigation, and additional refinement are
-disabled. The proposal is applied or discarded as a whole; this increment has
-no undo or authoring revision history.
+disabled. The proposal is applied or discarded as a whole.
+
+## Authoring provenance and revision history
+
+Every successful generation or refinement response also contains
+`authoring_provenance`. Its signed receipt binds the administrator, creator
+workflow, operation, configured model and temperature, prompt identifier and
+fingerprint, validated request fingerprint, result fingerprint, and timestamp.
+The response does not expose a system prompt or unvalidated model output.
+
+The browser records at most 100 accepted states: outline and draft generation
+or regeneration, applied scoped or structural proposals, and restores. Failed
+calls, clarification questions, and discarded proposals are not revisions.
+The history panel compares each entry with its parent and restores by appending
+a new entry; it never deletes later history. A storage-quota failure rejects
+the new applied state and retains the prior project. Existing browser projects
+are upgraded to one legacy entry whose AI provenance is unavailable.
+
+Final save accepts a versioned `revision_history`. The server verifies canonical
+SHA-256 snapshot fingerprints, signed receipts, actor and workflow identity,
+accepted result fingerprints, consecutive numbering, and that the submitted
+project and final draft match the selected revision. An omitted history is
+converted to one server-created legacy save entry for older-client
+compatibility. History, adventure, scenes, and new personas commit or roll back
+together.
+
+Administrators may read saved history through:
+
+- `GET /api/adventures/<id>/authoring-revisions`; and
+- `GET /api/adventures/<id>/authoring-revisions/<number>`.
+
+The normal Adventure Editor shows this history read-only. Manual editor changes
+after the AI-assisted save are deliberately outside the revision history.

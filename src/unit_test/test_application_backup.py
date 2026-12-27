@@ -75,6 +75,7 @@ REQUIRED_TABLES = (
     "student_adventure",
     "session",
     "message",
+    "authoring_revision",
 )
 
 
@@ -97,6 +98,10 @@ def _application_database(path: Path) -> None:
         )
         connection.execute(
             "INSERT INTO session (id, value) VALUES (11, 'completed')"
+        )
+        connection.execute(
+            "INSERT INTO authoring_revision (id, value) "
+            "VALUES (23, 'accepted-draft')"
         )
 
 
@@ -126,6 +131,7 @@ def test_create_and_inspect_application_backup(tmp_path: Path):
     assert inspection.table_counts["student"] == 1
     assert inspection.administrator_count == 1
     assert inspection.table_counts["session"] == 1
+    assert inspection.table_counts["authoring_revision"] == 1
     assert inspection.asset_count == 2
     assert inspection.asset_bytes == (
         len(b"adventure-image-bytes") + len(b"persona-image-bytes")
@@ -201,6 +207,9 @@ def test_confirmed_restore_replaces_persisted_state_and_keeps_rollback(
         (7, "administrator")
     ]
     assert _database_values(target_database, "session") == [(11, "completed")]
+    assert _database_values(target_database, "authoring_revision") == [
+        (23, "accepted-draft")
+    ]
     assert (target_static / "images" / "personas" / "source.jpg").read_bytes() == b"source-persona"
     assert not old_image.exists()
     assert not extra_image.exists()

@@ -6,6 +6,7 @@ The service requests will come from the app-module. The data_manager takes of th
 of these requests by using the partners models and adventure_data_fetcher.
 """
 
+from datetime import UTC
 import logging
 import os
 from typing import Any
@@ -16,6 +17,10 @@ from sqlalchemy.exc import IntegrityError, OperationalError, SQLAlchemyError
 from src.site_landing.data_manager import StudentDataManager
 from sqlalchemy import and_
 from src.adventures.helper_functions import delete_saved_image, save_as_image
+from src.adventures.authoring_history import (
+    AuthoringRevisionHistory,
+    legacy_revision_history,
+)
 from src.adventures.locale_registry import (
     content_slug,
     legacy_language_for_locale,
@@ -27,6 +32,7 @@ from src.models import (
     ADVENTURE_COMPLEXITIES,
     db,
     Adventure,
+    AuthoringRevision,
     Student,
     Student_Adventure,
     Persona,
@@ -607,10 +613,116 @@ class AdventureDataManager:
         )
 
     @staticmethod
+    def _persist_authoring_history(
+        adventure: Adventure,
+        *,
+        history: AuthoringRevisionHistory,
+        administrator_id: int | None,
+    ) -> None:
+        for revision in history.revisions:
+            provenance = revision.provenance
+            db.session.add(AuthoringRevision(
+                adventure_id=adventure.adventure_id,
+                revision_number=revision.revision_number,
+                workflow=revision.workflow,
+                stage=revision.stage,
+                operation=revision.operation,
+                snapshot_json=revision.snapshot,
+                change_json=revision.changed_fields,
+                summary=revision.summary,
+                administrator_feedback=revision.administrator_feedback,
+                created_at=revision.created_at,
+                content_fingerprint=revision.content_fingerprint,
+                administrator_id=administrator_id,
+                parent_revision_number=revision.parent_revision,
+                restored_revision_number=revision.restored_revision,
+                provenance_available=provenance is not None,
+                model_name=provenance.model_name if provenance else None,
+                model_temperature=(provenance.temperature if provenance else None),
+                prompt_identifier=(provenance.prompt_identifier if provenance else None),
+                prompt_fingerprint=(provenance.prompt_fingerprint if provenance else None),
+                request_fingerprint=(provenance.request_fingerprint if provenance else None),
+                result_fingerprint=(provenance.result_fingerprint if provenance else None),
+                provenance_receipt=(provenance.receipt if provenance else None),
+                source_content_id=(provenance.source_content_id if provenance else None),
+            ))
+
+    @staticmethod
+    def list_authoring_revisions(adventure_id: int) -> list[dict] | None:
+        if db.session.get(Adventure, adventure_id) is None:
+            return None
+        revisions = db.session.execute(
+            db.select(AuthoringRevision)
+            .where(AuthoringRevision.adventure_id == adventure_id)
+            .order_by(AuthoringRevision.revision_number)
+        ).scalars().all()
+        return [AdventureDataManager._revision_summary(row) for row in revisions]
+
+    @staticmethod
+    def _revision_summary(row: AuthoringRevision) -> dict:
+        timestamp = row.created_at
+        if timestamp.tzinfo is None:
+            timestamp = timestamp.replace(tzinfo=UTC)
+        created_at = timestamp.isoformat()
+        if created_at.endswith("+00:00"):
+            created_at = created_at[:-6] + "Z"
+        return {
+            "revision_number": row.revision_number,
+            "workflow": row.workflow,
+            "stage": row.stage,
+            "operation": row.operation,
+            "summary": row.summary,
+            "changed_fields": row.change_json,
+            "administrator_feedback": row.administrator_feedback,
+            "created_at": created_at,
+            "parent_revision": row.parent_revision_number,
+            "restored_revision": row.restored_revision_number,
+            "content_fingerprint": row.content_fingerprint,
+            "provenance_available": row.provenance_available,
+            "administrator_id": row.administrator_id,
+        }
+
+    @staticmethod
+    def get_authoring_revision(
+        adventure_id: int,
+        revision_number: int,
+    ) -> dict | None:
+        row = db.session.execute(
+            db.select(AuthoringRevision).where(
+                AuthoringRevision.adventure_id == adventure_id,
+                AuthoringRevision.revision_number == revision_number,
+            )
+        ).scalar_one_or_none()
+        if row is None:
+            return None
+        result = {
+            **AdventureDataManager._revision_summary(row),
+            "snapshot": row.snapshot_json,
+            "comparison": {
+                "previous_revision": row.parent_revision_number,
+                "changed_fields": row.change_json,
+            },
+            "provenance": ({
+                "model_name": row.model_name,
+                "temperature": row.model_temperature,
+                "prompt_identifier": row.prompt_identifier,
+                "prompt_fingerprint": row.prompt_fingerprint,
+                "request_fingerprint": row.request_fingerprint,
+                "result_fingerprint": row.result_fingerprint,
+                "source_content_id": (
+                    str(row.source_content_id) if row.source_content_id else None
+                ),
+            } if row.provenance_available else None),
+        }
+        return result
+
+    @staticmethod
     def save_generated_adventure_draft(
         project,
         draft,
         creator: str,
+        revision_history: AuthoringRevisionHistory | None = None,
+        administrator_id: int | None = None,
     ) -> tuple[Adventure | None, dict[str, int], dict[str, int], str, str | None]:
         """Persist an approved AI draft and its new personas in one transaction."""
         resolution_by_key = {
@@ -688,6 +800,22 @@ class AdventureDataManager:
             db.session.add(new_adventure)
             db.session.flush()
 
+            if revision_history is None:
+                revision_history = legacy_revision_history(
+                    workflow="creator",
+                    project=project,
+                    draft=draft,
+                )
+            if administrator_id is None:
+                administrator_id = db.session.scalar(
+                    db.select(Student.student_id).where(Student.email == creator)
+                )
+            AdventureDataManager._persist_authoring_history(
+                new_adventure,
+                history=revision_history,
+                administrator_id=administrator_id,
+            )
+
             for scene_order_nr, generated_scene in enumerate(draft.scenes, start=1):
                 scene_data = generated_scene.model_dump(mode="json")
                 scene_data["persona_id"] = persona_ids[generated_scene.persona_key]
@@ -724,6 +852,8 @@ class AdventureDataManager:
         source_id: int,
         save_request,
         creator: str,
+        revision_history: AuthoringRevisionHistory | None = None,
+        administrator_id: int | None = None,
     ) -> tuple[Adventure | None, dict[str, int], dict[str, int], str, str | None]:
         """Persist one localized edition and its new personas atomically."""
         project = save_request.project
@@ -955,6 +1085,22 @@ class AdventureDataManager:
             )
             db.session.add(new_adventure)
             db.session.flush()
+
+            if revision_history is None:
+                revision_history = legacy_revision_history(
+                    workflow="localizer",
+                    project=project,
+                    draft=draft,
+                )
+            if administrator_id is None:
+                administrator_id = db.session.scalar(
+                    db.select(Student.student_id).where(Student.email == creator)
+                )
+            AdventureDataManager._persist_authoring_history(
+                new_adventure,
+                history=revision_history,
+                administrator_id=administrator_id,
+            )
 
             for scene_order_nr, generated_scene in enumerate(
                 draft.scenes,
@@ -1692,6 +1838,11 @@ class AdventureDataManager:
             )
             if progress_references or session_references:
                 return None
+            db.session.execute(
+                db.delete(AuthoringRevision).where(
+                    AuthoringRevision.adventure_id == adventure_id
+                )
+            )
             db.session.delete(adventure_to_delete)
             db.session.flush()
 

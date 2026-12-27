@@ -416,6 +416,13 @@ def test_outline_api_returns_validated_outline_without_writing_content(
     assert response.status_code == 200
     response_data = response.get_json()
     assert response_data["outline"]["title"] == "The Missing Cake Order"
+    provenance = response_data["authoring_provenance"]
+    assert provenance["actor_id"] == ids["admin"]
+    assert provenance["workflow"] == "creator"
+    assert provenance["operation"] == "generate_outline"
+    assert provenance["prompt_identifier"] == "creator.outline.v1"
+    assert len(provenance["prompt_fingerprint"]) == 64
+    assert provenance["receipt"]
     assert "reuse_candidates" not in response_data["outline"]["personas"][0]
     assert response_data["persona_reuse_suggestions"]["bakery-owner"] == [
         {
@@ -735,6 +742,9 @@ def test_refinement_api_returns_proposal_without_writing(creator_api):
         )
 
     assert response.status_code == 200
+    assert response.get_json()["authoring_provenance"]["operation"] == (
+        "apply_section_refinement"
+    )
     assert response.get_json()["changes"] == [{
         "path": "adventure.description",
         "before": "Trace a misplaced cake order.",
@@ -823,6 +833,9 @@ def test_outline_revision_api_returns_proposal_without_writing(creator_api):
 
     assert response.status_code == 200
     result = response.get_json()
+    assert result["authoring_provenance"]["operation"] == (
+        "apply_structural_refinement"
+    )
     assert result["proposed_outline"]["scenes"][-1]["scene_key"] == (
         "second-bank-visit"
     )
@@ -878,6 +891,9 @@ def test_full_draft_api_generates_preview_without_writing(creator_api):
 
     assert response.status_code == 200
     assert response.get_json()["adventure"]["minutes"] == 20
+    assert response.get_json()["authoring_provenance"]["operation"] == (
+        "generate_draft"
+    )
     assert gateway.payload["reused_personas"][0]["persona_id"] == ids["persona"]
     with app.app_context():
         assert db.session.query(Adventure).count() == 0
@@ -885,7 +901,7 @@ def test_full_draft_api_generates_preview_without_writing(creator_api):
 
 
 def test_full_draft_save_is_atomic_and_redirects_to_editor(creator_api):
-    from src.models import Adventure, Persona, Scene, db
+    from src.models import Adventure, AuthoringRevision, Persona, Scene, db
 
     app, ids = creator_api
     request_payload = {
@@ -899,7 +915,7 @@ def test_full_draft_save_is_atomic_and_redirects_to_editor(creator_api):
             "/api/adventures/ai/draft/save", json=request_payload
         )
 
-    assert response.status_code == 201
+    assert response.status_code == 201, response.get_json()
     result = response.get_json()
     assert result["redirect_url"] == f'/admin/adventures/{result["adventure_id"]}/edit'
     assert result["reused_personas"] == {"bakery-owner": ids["persona"]}
@@ -919,6 +935,227 @@ def test_full_draft_save_is_atomic_and_redirects_to_editor(creator_api):
         assert [scene.persona_id for scene in scenes] == [
             ids["persona"], created.persona_id
         ]
+        revisions = db.session.execute(
+            db.select(AuthoringRevision).order_by(
+                AuthoringRevision.revision_number
+            )
+        ).scalars().all()
+        assert len(revisions) == 1
+        assert revisions[0].adventure_id == adventure.adventure_id
+        assert revisions[0].operation == "legacy_save"
+        assert revisions[0].administrator_id == ids["admin"]
+        assert revisions[0].provenance_available is False
+
+
+def test_full_draft_save_validates_and_persists_signed_revision_history(
+    creator_api,
+):
+    from src.adventures.ai_creator import FullDraftProject
+    from src.adventures.authoring_history import canonical_fingerprint
+    from src.models import AuthoringRevision, db
+
+    app, ids = creator_api
+    project = FullDraftProject.model_validate(
+        full_project_payload(ids["persona"])
+    ).model_dump(mode="json")
+    app.extensions["ai_authoring_gateway"] = StubGateway(
+        generated_full_draft()
+    )
+    with app.test_client() as client:
+        log_in(client, ids["admin"])
+        generated = client.post("/api/adventures/ai/draft", json=project)
+        generated_payload = generated.get_json()
+        provenance = generated_payload.pop("authoring_provenance")
+        snapshot = {
+            "project": project,
+            "draft": generated_payload,
+            "accepted_result": generated_payload,
+        }
+        revision_history = {
+            "version": 1,
+            "workflow": "creator",
+            "current_revision": 1,
+            "revisions": [{
+                "revision_number": 1,
+                "workflow": "creator",
+                "stage": "draft",
+                "operation": "generate_draft",
+                "snapshot": snapshot,
+                "summary": "Generated the complete draft.",
+                "changed_fields": ["draft"],
+                "administrator_feedback": None,
+                "created_at": provenance["issued_at"],
+                "parent_revision": None,
+                "restored_revision": None,
+                "content_fingerprint": canonical_fingerprint(snapshot),
+                "provenance": provenance,
+            }],
+        }
+        response = client.post("/api/adventures/ai/draft/save", json={
+            "project": project,
+            "draft": generated_payload,
+            "revision_history": revision_history,
+        })
+
+    assert response.status_code == 201, response.get_json()
+    with app.app_context():
+        revision = db.session.execute(
+            db.select(AuthoringRevision)
+        ).scalar_one()
+        assert revision.model_name == "gpt-4.1-mini"
+        assert revision.prompt_identifier == "creator.full-draft.v1"
+        assert revision.provenance_available is True
+        assert revision.result_fingerprint == provenance["result_fingerprint"]
+
+
+def test_full_draft_save_rejects_draft_changed_after_selected_revision(
+    creator_api,
+):
+    from src.adventures.authoring_history import canonical_fingerprint
+    from src.models import Adventure, AuthoringRevision, db
+
+    app, ids = creator_api
+    project = full_project_payload(ids["persona"])
+    draft = generated_full_draft()
+    snapshot = {"project": project, "draft": draft}
+    history = {
+        "version": 1,
+        "workflow": "creator",
+        "current_revision": 1,
+        "revisions": [{
+            "revision_number": 1,
+            "workflow": "creator",
+            "stage": "saved",
+            "operation": "legacy_save",
+            "snapshot": snapshot,
+            "summary": "Legacy revision",
+            "changed_fields": ["draft"],
+            "created_at": "2026-12-27T12:00:00Z",
+            "parent_revision": None,
+            "restored_revision": None,
+            "content_fingerprint": canonical_fingerprint(snapshot),
+            "provenance": None,
+        }],
+    }
+    changed = deepcopy(draft)
+    changed["adventure"]["title"] = "Changed after revision"
+
+    with app.test_client() as client:
+        log_in(client, ids["admin"])
+        response = client.post("/api/adventures/ai/draft/save", json={
+            "project": project,
+            "draft": changed,
+            "revision_history": history,
+        })
+
+    assert response.status_code == 400
+    assert "selected revision" in response.get_json()["message"]
+    with app.app_context():
+        assert db.session.query(Adventure).count() == 0
+        assert db.session.query(AuthoringRevision).count() == 0
+
+
+def test_authoring_revision_read_api_is_admin_only_and_separates_summary_detail(
+    creator_api,
+):
+    from src.models import Adventure, db
+
+    app, ids = creator_api
+    with app.app_context():
+        without_history = Adventure(
+            title="Manually authored draft",
+            complexity="simple",
+            minutes=10,
+        )
+        db.session.add(without_history)
+        db.session.commit()
+        without_history_id = without_history.adventure_id
+    with app.test_client() as client:
+        log_in(client, ids["admin"])
+        saved = client.post("/api/adventures/ai/draft/save", json={
+            "project": full_project_payload(ids["persona"]),
+            "draft": generated_full_draft(),
+        }).get_json()
+        summaries = client.get(
+            f"/api/adventures/{saved['adventure_id']}/authoring-revisions"
+        )
+        detail = client.get(
+            f"/api/adventures/{saved['adventure_id']}/authoring-revisions/1"
+        )
+        empty_history = client.get(
+            f"/api/adventures/{without_history_id}/authoring-revisions"
+        )
+    with app.test_client() as client:
+        log_in(client, ids["learner"])
+        forbidden = client.get(
+            f"/api/adventures/{saved['adventure_id']}/authoring-revisions"
+        )
+
+    assert summaries.status_code == 200
+    assert summaries.get_json() == [{
+        "revision_number": 1,
+        "workflow": "creator",
+        "stage": "saved",
+        "operation": "legacy_save",
+        "summary": "Saved by a client without revision provenance.",
+        "changed_fields": ["project", "draft"],
+        "administrator_feedback": None,
+        "created_at": summaries.get_json()[0]["created_at"],
+        "parent_revision": None,
+        "restored_revision": None,
+        "content_fingerprint": summaries.get_json()[0]["content_fingerprint"],
+        "provenance_available": False,
+        "administrator_id": ids["admin"],
+    }]
+    assert "snapshot" not in summaries.get_json()[0]
+    assert summaries.get_json()[0]["created_at"].endswith("Z")
+    assert detail.status_code == 200
+    assert detail.get_json()["snapshot"]["draft"]["adventure"]["title"] == (
+        "The Missing Cake Order"
+    )
+    assert detail.get_json()["comparison"] == {
+        "previous_revision": None,
+        "changed_fields": ["project", "draft"],
+    }
+    assert "provenance_receipt" not in detail.get_json()
+    assert empty_history.status_code == 200
+    assert empty_history.get_json() == []
+    assert forbidden.status_code == 403
+
+
+def test_deleting_unpublished_adventure_deletes_authoring_revisions(creator_api):
+    from src.data_manager import DataManager as dm
+    from src.models import AuthoringRevision, db
+
+    app, ids = creator_api
+    with app.test_client() as client:
+        log_in(client, ids["admin"])
+        saved = client.post("/api/adventures/ai/draft/save", json={
+            "project": full_project_payload(ids["persona"]),
+            "draft": generated_full_draft(),
+        }).get_json()
+    with app.app_context():
+        assert db.session.query(AuthoringRevision).count() == 1
+        assert dm.delete_adventure(saved["adventure_id"]) is not None
+        assert db.session.query(AuthoringRevision).count() == 0
+
+
+def test_deleting_administrator_keeps_history_and_nulls_actor(creator_api):
+    from src.data_manager import DataManager as dm
+    from src.models import AuthoringRevision, db
+
+    app, ids = creator_api
+    with app.test_client() as client:
+        log_in(client, ids["admin"])
+        client.post("/api/adventures/ai/draft/save", json={
+            "project": full_project_payload(ids["persona"]),
+            "draft": generated_full_draft(),
+        })
+    with app.app_context():
+        deleted, _message = dm.delete_student(ids["admin"])
+        assert deleted is not None
+        revision = db.session.execute(db.select(AuthoringRevision)).scalar_one()
+        assert revision.administrator_id is None
 
 
 def test_full_draft_save_rejects_new_persona_name_collision(creator_api):
@@ -952,7 +1189,7 @@ def test_full_draft_save_rolls_back_persona_when_scene_storage_fails(
     creator_api, monkeypatch
 ):
     from src.adventures.data_manager import AdventureDataManager
-    from src.models import Adventure, Persona, db
+    from src.models import Adventure, AuthoringRevision, Persona, db
 
     app, ids = creator_api
     monkeypatch.setattr(
@@ -974,6 +1211,7 @@ def test_full_draft_save_rolls_back_persona_when_scene_storage_fails(
     with app.app_context():
         assert db.session.query(Adventure).count() == 0
         assert db.session.query(Persona).count() == 1
+        assert db.session.query(AuthoringRevision).count() == 0
 
 
 def test_full_draft_save_rechecks_reused_persona_before_writing(creator_api):

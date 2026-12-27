@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
@@ -13,8 +14,20 @@ function response(status, body) {
 }
 
 
+function provenance(operation, workflow = 'creator') {
+    return {
+        actor_id: 1, workflow, operation, model_name: 'test-model',
+        temperature: 0.3, prompt_identifier: `${workflow}.${operation}.v1`,
+        prompt_fingerprint: 'a'.repeat(64), request_fingerprint: 'b'.repeat(64),
+        result_fingerprint: 'c'.repeat(64), issued_at: '2026-12-27T12:00:00Z',
+        source_content_id: null, receipt: `signed-${workflow}-${operation}`,
+    };
+}
+
+
 function outlineResult() {
     return {
+        authoring_provenance: provenance('generate_outline'),
         status: 'outline_ready',
         persona_reuse_suggestions: {
             'bakery-owner': [{
@@ -58,6 +71,7 @@ function outlineResult() {
 
 function fullDraftResult() {
     return {
+        authoring_provenance: provenance('generate_draft'),
         adventure: {
             title: 'The Missing Cake Order', complexity: 'moderate', minutes: 20,
             setting: 'A bakery in Porto', description: 'Trace a missing order.',
@@ -80,6 +94,7 @@ function fullDraftResult() {
 
 function refinableDraftResult() {
     const draft = fullDraftResult();
+    delete draft.authoring_provenance;
     draft.new_personas = [{
         proposal_key: 'bakery-owner', first_name: 'Sofia', last_name: 'Silva',
         nationality: 'Portuguese', description: 'A practical bakery owner',
@@ -172,7 +187,7 @@ function makeElement(id, handlers, scrolls) {
 }
 
 
-async function loadCreator({responses, stored = null}) {
+async function loadCreator({responses, stored = null, failWrite = null}) {
     const template = readFileSync(
         new URL('../../templates/admin/adventure_creator.html', import.meta.url),
         'utf8',
@@ -195,7 +210,10 @@ async function loadCreator({responses, stored = null}) {
     };
     const localStorage = {
         getItem: () => stored,
-        setItem(key, value) { writes.push([key, value]); },
+        setItem(key, value) {
+            if (failWrite?.(key, value, writes.length)) throw new Error('Quota exceeded');
+            writes.push([key, value]);
+        },
         removeItem(key) { writes.push([key, null]); },
     };
     const context = vm.createContext({
@@ -415,6 +433,28 @@ test('creator generates a read-only full preview then saves and redirects', asyn
 
     await page.handlers.get('save-draft:click')();
     assert.equal(page.requests[3].url, '/api/adventures/ai/draft/save');
+    const savePayload = JSON.parse(page.requests[3].options.body);
+    assert.equal(savePayload.revision_history.version, 1);
+    assert.equal(savePayload.revision_history.workflow, 'creator');
+    assert.deepEqual(
+        savePayload.revision_history.revisions.map(item => item.operation),
+        ['generate_outline', 'generate_draft'],
+    );
+    assert.equal(savePayload.revision_history.revisions[1].snapshot.draft.adventure.title,
+        'The Missing Cake Order');
+    const canonical = value => {
+        if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`;
+        if (value && typeof value === 'object') return `{${Object.keys(value).sort().map(
+            key => `${JSON.stringify(key)}:${canonical(value[key])}`
+        ).join(',')}}`;
+        return JSON.stringify(value);
+    };
+    assert.equal(
+        savePayload.revision_history.revisions[1].content_fingerprint,
+        createHash('sha256').update(canonical(
+            savePayload.revision_history.revisions[1].snapshot
+        )).digest('hex'),
+    );
     assert.deepEqual(page.navigations, ['/admin/adventures/42/edit']);
     assert.deepEqual(page.writes.at(-1), ['linguadventure_ai_creator_v1', null]);
 });
@@ -482,12 +522,106 @@ test('legacy browser-local persona suggestions are migrated out of the outline',
     assert.equal(Object.hasOwn(payload.outline.personas[0], 'reuse_candidates'), false);
     assert.match(page.elements.get('personas-list').children[0].textContent, /Sofia Silva/);
     const migratedState = JSON.parse(page.writes[0][1]);
+    assert.equal(migratedState.revision_history.revisions.length, 1);
+    assert.equal(migratedState.revision_history.revisions[0].operation, 'legacy_save');
+    assert.equal(migratedState.revision_history.revisions[0].provenance, null);
     assert.deepEqual(migratedState.persona_reuse_suggestions['bakery-owner'], [{
         persona_id: 7,
         display_name: 'Sofia Silva',
         role: 'Bakery owner',
         status: 'published',
     }]);
+});
+
+
+test('history panel restores a selected creator revision by appending history', async () => {
+    const page = await loadCreator({responses: [
+        response(200, outlineResult()), response(200, []),
+        response(200, fullDraftResult()),
+    ]});
+    page.elements.get('premise').value = 'A bakery loses a cake order.';
+    await page.handlers.get('generate-outline:click')();
+    await page.handlers.get('approve-outline:click')();
+    const select = page.elements.get('persona-resolution-list').children[0].children[1];
+    select.value = 'create';
+    await page.handlers.get('select:change')();
+    await page.handlers.get('generate-draft:click')();
+
+    assert.equal(page.elements.get('authoring-history-panel').classList.contains('hidden'), false);
+    assert.equal(page.elements.get('authoring-history-list').children.length, 2);
+    await page.handlers.get('restore-revision-1:click')();
+
+    const restored = JSON.parse(page.writes.at(-1)[1]);
+    assert.equal(restored.full_draft, null);
+    assert.deepEqual(
+        restored.revision_history.revisions.map(item => item.operation),
+        ['generate_outline', 'generate_draft', 'restore'],
+    );
+    assert.equal(restored.revision_history.revisions.at(-1).restored_revision, 1);
+});
+
+
+test('storage failure rejects an applied revision and preserves the prior draft', async () => {
+    const proposedDraft = refinableDraftResult();
+    proposedDraft.adventure.description = 'Changed description.';
+    const proposal = {
+        summary: 'Changed the description.',
+        changes: [{path: 'adventure.description', before: 'Trace a missing order.', after: 'Changed description.'}],
+        proposed_draft: proposedDraft,
+        authoring_provenance: provenance('apply_section_refinement'),
+    };
+    const page = await loadCreator({
+        responses: [response(200, proposal)],
+        stored: storedCreatorState(),
+        failWrite: (_key, value) => {
+            const parsed = JSON.parse(value);
+            return parsed.revision_history?.revisions?.length > 1
+                && parsed.full_draft?.adventure?.description === 'Changed description.';
+        },
+    });
+    await page.handlers.get('refine-adventure:click')();
+    page.elements.get('refinement-feedback').value = 'Change the description.';
+    await page.handlers.get('request-refinement:click')();
+    await page.handlers.get('apply-refinement:click')();
+
+    assert.match(page.elements.get('status').textContent, /browser storage is full/i);
+    assert.equal(
+        JSON.parse(page.writes.at(-1)[1]).full_draft.adventure.description,
+        'Trace a missing order.',
+    );
+});
+
+
+test('the 100 revision limit rejects another accepted browser change', async () => {
+    const stored = JSON.parse(storedCreatorState());
+    stored.revision_history = {
+        version: 1,
+        workflow: 'creator',
+        current_revision: 100,
+        revisions: Array.from({length: 100}, (_unused, index) => ({
+            revision_number: index + 1,
+            workflow: 'creator',
+            stage: 'draft',
+            operation: 'legacy_save',
+            snapshot: {state: {}},
+            summary: `Revision ${index + 1}`,
+            changed_fields: ['draft'],
+            parent_revision: index || null,
+        })),
+    };
+    const page = await loadCreator({
+        responses: [response(200, fullDraftResult())],
+        stored: JSON.stringify(stored),
+    });
+
+    await page.handlers.get('regenerate-draft:click')();
+
+    assert.match(page.elements.get('status').textContent, /already has 100 revisions/i);
+    assert.equal(
+        page.elements.get('full-draft-preview').textContent,
+        'The Missing Cake Order',
+    );
+    assert.equal(page.writes.length, 0);
 });
 
 

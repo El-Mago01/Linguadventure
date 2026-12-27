@@ -170,19 +170,46 @@ class DataManager:
         return AdventureDataManager.create_adventure(adventure,creator)
 
     @staticmethod
-    def save_generated_adventure_draft(project, draft, creator):
+    def save_generated_adventure_draft(
+        project,
+        draft,
+        creator,
+        revision_history=None,
+        administrator_id=None,
+    ):
         return AdventureDataManager.save_generated_adventure_draft(
             project,
             draft,
             creator,
+            revision_history,
+            administrator_id,
         )
 
     @staticmethod
-    def save_localized_adventure_draft(source_id, save_request, creator):
+    def save_localized_adventure_draft(
+        source_id,
+        save_request,
+        creator,
+        revision_history=None,
+        administrator_id=None,
+    ):
         return AdventureDataManager.save_localized_adventure_draft(
             source_id,
             save_request,
             creator,
+            revision_history,
+            administrator_id,
+        )
+
+    @staticmethod
+    def list_authoring_revisions(adventure_id: int):
+        return AdventureDataManager.list_authoring_revisions(adventure_id)
+
+    @staticmethod
+    def get_authoring_revision(adventure_id: int, revision_number: int):
+        return AdventureDataManager.get_authoring_revision(
+            adventure_id,
+            revision_number,
         )
 
     @staticmethod

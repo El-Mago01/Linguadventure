@@ -54,6 +54,41 @@ def main() -> None:
     """LinguAdventure operator commands."""
 
 
+@main.command("migrate-authoring-history")
+def migrate_authoring_history_command() -> None:
+    """Add durable AI authoring history to the configured application database."""
+    from src.migrations.add_authoring_revision import (
+        AuthoringHistoryMigrationError,
+        upgrade,
+    )
+    from src.models import db
+
+    try:
+        app = _create_app()
+        with app.app_context():
+            changed = upgrade(db.engine)
+    except (AuthoringHistoryMigrationError, OSError, RuntimeError) as exc:
+        _record_operator_action(
+            "authoring_history.migrate",
+            "database:configured",
+            False,
+        )
+        raise OperatorCliError(
+            f"Authoring history migration failed: {exc}",
+            4,
+        ) from exc
+    _record_operator_action(
+        "authoring_history.migrate",
+        "database:configured",
+        True,
+    )
+    click.echo(
+        "Migration applied."
+        if changed
+        else "Authoring history schema is already current."
+    )
+
+
 @main.command("backup")
 @click.option(
     "--root",

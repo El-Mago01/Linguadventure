@@ -240,6 +240,16 @@ class StudentDataManager:
             if student_to_delete is None:
                 return None, f"No Student found with the provided Student ID: {student_id_to_delete}"
 
+            from src.models import AuthoringRevision
+
+            db.session.execute(
+                db.update(AuthoringRevision)
+                .where(
+                    AuthoringRevision.administrator_id
+                    == student_to_delete.student_id
+                )
+                .values(administrator_id=None)
+            )
             db.session.delete(student_to_delete)
             db.session.commit()
             logging.info(f"Deletion successful. Student with student ID: {student_to_delete.student_id} is deleted")

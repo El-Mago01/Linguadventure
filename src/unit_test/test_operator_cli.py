@@ -3,6 +3,9 @@ from pathlib import Path
 import subprocess
 import sys
 
+from sqlalchemy import inspect
+from sqlalchemy.exc import OperationalError
+
 from click.testing import CliRunner
 
 from src.models import Student, db
@@ -244,3 +247,56 @@ def test_installed_operator_command_needs_no_pythonpath(
 
     assert verified.returncode == 0, verified.stderr
     assert "Verified backup set" in verified.stdout
+
+
+def test_operator_migrate_authoring_history_is_idempotent_and_preserves_data(
+    tmp_path: Path,
+    monkeypatch,
+):
+    import src.linguadventure as operator_cli
+    from src.models import AuthoringRevision
+
+    app = _operator_app(tmp_path)
+    monkeypatch.setattr(operator_cli, "_create_app", lambda: app)
+    with app.app_context():
+        db.session.add(Student(
+            first_name="Existing",
+            last_name="Administrator",
+            email="existing@example.com",
+            password_hash="not-a-real-password-hash",
+            is_admin=True,
+        ))
+        db.session.commit()
+        AuthoringRevision.__table__.drop(db.engine)
+
+    runner = CliRunner()
+    first = runner.invoke(operator_cli.main, ["migrate-authoring-history"])
+    second = runner.invoke(operator_cli.main, ["migrate-authoring-history"])
+
+    assert first.exit_code == 0, first.output
+    assert "Migration applied" in first.output
+    assert second.exit_code == 0, second.output
+    assert "already current" in second.output
+    with app.app_context():
+        assert "authoring_revision" in inspect(db.engine).get_table_names()
+        assert db.session.scalar(
+            db.select(db.func.count(Student.student_id))
+        ) == 1
+
+    import src.migrations.add_authoring_revision as migration
+
+    def fail_inspection(_engine):
+        raise OperationalError(
+            "inspect database",
+            {},
+            OSError("configured database cannot be opened"),
+        )
+
+    monkeypatch.setattr(migration, "inspect", fail_inspection)
+    inaccessible = runner.invoke(
+        operator_cli.main,
+        ["migrate-authoring-history"],
+    )
+    assert inaccessible.exit_code == 4
+    assert "migration failed" in inaccessible.output.lower()
+    assert "could not inspect the configured database" in inaccessible.output
