@@ -11,15 +11,14 @@ new personas together as drafts, then opens the normal Adventure Editor.
 
 Adventure Administration provides an administrator-only **Catalog backup and
 restore** panel. **Download catalog backup** retrieves one versioned JSON file
-containing all current
-adventure editions, scenes, personas, family and localization relationships,
-lifecycle states, and embedded managed JPEG images. Portable UUID references
-are preserved; database-specific integer IDs are not included.
+containing all current adventures, scenes, personas, language-version links,
+publication states, and images. Stable content references are preserved, but
+database-specific number IDs are not included.
 
-The download is validated before it is returned. Embedded images are
-deduplicated and SHA-256 checked, and a whole-catalog digest detects later
-changes to content or relationships. A missing or invalid managed image blocks
-the download instead of silently producing an incomplete backup.
+The application checks the file before the download starts. It stores only one
+copy of each identical image. It also records digital fingerprints that show
+whether the content or an image changed later. A missing or invalid image stops
+the download instead of producing an incomplete backup.
 
 The browser normally saves this JSON in its configured Downloads directory. A
 website can suggest the timestamped filename but cannot silently select another
@@ -31,32 +30,33 @@ To recover catalog content:
 
 1. Select the catalog JSON file (maximum 64 MiB) and choose **Inspect backup**.
    Inspection validates the complete file without writing data and reports its
-   digest, export time, entity and asset counts, destination-table counts,
-   warnings, and blockers.
+   digital fingerprint, export time, content and image counts, current database
+   counts, warnings, and reasons why a restore may be blocked.
 2. Restoration is offered only when adventure/persona families, adventures,
    personas, scenes, learner reservations, sessions, and messages are all
    empty. Existing student and administrator accounts may remain.
 3. Type `RESTORE EMPTY CATALOG` exactly and choose **Restore inspected backup**
    within 15 minutes. Selecting a different file invalidates the inspection.
 4. After success, the page refreshes the adventure catalog and reports restored
-   counts. Portable identities, versions, statuses, lineage, scene/persona
-   relationships, timestamps, authored fields, and exact managed image bytes
-   are preserved; database integer IDs are newly allocated.
+   counts. Stable content references, versions, publication states, source
+   links, scene/persona links, dates, written content, and exact images are
+   preserved. The database creates new number IDs.
 
-The restore is atomic: it rechecks the empty destination, rejects conflicting
-digest-named images, and removes newly created files if database or filesystem
-work fails. It never restores or deletes accounts or learner history. For a
+The catalog restore is all-or-nothing. It checks again that the catalog and
+learning-history tables are empty. If a database or image error occurs, it
+undoes all changes made by that restore. It never restores or deletes accounts
+or learner history. For a
 full application recovery—including learners, progress, sessions, messages,
-evaluations, SQL identities, catalog content, and managed images—use the
+feedback, database IDs, catalog content, and images—use the
 offline operator workflow below. Application and rollback ZIPs contain
 sensitive account and transcript data and are intentionally unavailable in the
 browser. The Adventure Editor's ordinary **Export JSON** remains a reusable
 single-adventure authoring template, not a catalog backup.
 
-### Full application backup for server administrators
+### Full application backup for the person who manages the server
 
-These commands are for an administrator with access to the LinguAdventure
-server, not for ordinary learners or browser-only content authors.
+These commands must be entered in a terminal on the LinguAdventure server. They
+are not for learners or administrators who only use the browser.
 
 ```bash
 linguadventure backup
@@ -68,12 +68,12 @@ linguadventure restore
 `secure/backup/<UTC timestamp>/` containing:
 
 - `linguadventure-catalog.json`, the portable catalog recovery file; and
-- `linguadventure-application.zip`, the complete persisted application state.
+- `linguadventure-application.zip`, all saved application data.
 
 The application ZIP includes accounts and password hashes, administrator roles,
-learner reservations and progress, sessions, messages, evaluations, all catalog
-rows, and managed adventure/persona images. It excludes `.env`, API keys, logs,
-caches, unrelated files, and unfinished in-memory conversations.
+learner plans and progress, conversations, feedback, all catalog content, and
+adventure/persona images. It excludes `.env`, API keys, logs, temporary files,
+unrelated files, and unfinished conversations that existed only in memory.
 
 `linguadventure verify` validates the newest backup set without writing
 application state. Supply a dated set directory to verify another set. Never
@@ -81,42 +81,42 @@ restore a set that does not verify successfully.
 
 `linguadventure restore` verifies and restores the newest set by default. Stop
 all web and worker processes first. The command requires the exact confirmation
-text `RESTORE FULL APPLICATION`, replaces the complete persisted state, and can
+text `RESTORE FULL APPLICATION`, replaces all saved application data, and can
 recover when the SQLite file was deleted. The application ZIP already contains
 the catalog, so do not import the catalog JSON first.
 
 ### Restore rollback options
 
-Before replacing anything, every executing full restore creates a durable
-pre-restore ZIP under `secure/backup/rollbacks/`. It then stages and verifies
-the incoming database and images. If publication fails, the command
-automatically restores the temporarily preserved original targets.
+Before replacing anything, every full restore creates a safety ZIP under
+`secure/backup/rollbacks/`. It then opens and checks the incoming database and
+images in temporary folders. If the restore fails, the command puts the old
+database and images back automatically.
 
 The two protections are different:
 
-- **Automatic rollback** runs immediately when the current restore fails.
-- **The pre-restore rollback ZIP** remains after a successful restore so an
-  administrator can later return to the former application state.
+- **Automatic rollback** puts the old files back immediately when the current
+  restore fails.
+- **The rollback ZIP** remains after a successful restore. It can be used later
+  to return to the former data.
 
-To return to a normal pre-restore archive, keep the application offline and
-run:
+To return to a normal rollback ZIP, stop the application and use the full path:
 
 ```bash
-linguadventure verify secure/backup/rollbacks/pre-restore-TIMESTAMP.zip
-linguadventure restore secure/backup/rollbacks/pre-restore-TIMESTAMP.zip
+linguadventure verify /absolute/path/to/Linguadventure/secure/backup/rollbacks/pre-restore-TIMESTAMP.zip
+linguadventure restore /absolute/path/to/Linguadventure/secure/backup/rollbacks/pre-restore-TIMESTAMP.zip
 ```
 
-The rollback operation creates another safety archive before changing state.
-If the former SQLite database was missing or corrupt, the saved rollback may be
-a raw forensic archive rather than an automatically restorable backup. Preserve
-such an archive for controlled manual recovery; do not force it through the
-restore command.
+This operation creates another safety ZIP before changing anything. The new ZIP
+stays in the same configured `rollbacks/` folder. If the former SQLite database
+was missing or damaged, the saved ZIP may contain only the remaining raw data.
+The normal commands may not be able to restore it. Keep it for a database
+specialist; do not force it through the restore command.
 
 Keep every application or rollback ZIP protected until login, catalog, learner
 progress, completed sessions, feedback, and representative images have been
 verified. Rollback ZIPs are not automatically deleted or rotated. The complete
-operator procedure, exit codes, recovery drill, and retention requirements are
-documented in the
+server procedure, exit codes, practice-restore instructions, and rules for
+keeping or deleting old backups are documented in the
 [application backup and restore runbook](../Operations/application_backup_and_restore.md).
 
 ### 1. Start with an authoring brief

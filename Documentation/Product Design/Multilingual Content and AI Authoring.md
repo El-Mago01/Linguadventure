@@ -228,34 +228,36 @@ These frontend files are not exact operational backups. Existing image paths
 still depend on the managed image directories, and exact recovery requires the
 SQLite database and managed images together.
 
-## MC-5 current-schema catalog recovery
+## MC-5 catalog and full-application recovery
 
-MC-5A provides a current-schema, read-only catalog export that is separate from
-the historical v2 locale bundles. An administrator may download one validated
-`CatalogBackupV1` JSON document from `/api/admin/catalog-backup`. It preserves
-portable family, content, source, edition, lifecycle, scene, and persona
-relationships; embeds managed JPEG assets by SHA-256; and protects the complete
-payload with a deterministic content digest. SQL integer IDs are intentionally
-excluded.
+MC-5A lets an administrator download a checked `CatalogBackupV1` JSON file from
+`/api/admin/catalog-backup` without changing the database. This file is
+separate from the older v2 language files. It keeps the stable references and
+relationships between adventures, versions, sources, publication states,
+scenes, and personas. Managed JPEG images are included. Digital fingerprints
+show whether the content or images changed. The database's internal number IDs
+are intentionally not included.
 
-MC-5B completes guarded browser recovery for this file: uploaded backups are
-validated without writes, receive a short-lived digest-bound token only for an
-empty destination, and restore catalog rows and managed JPEGs atomically with
-round-trip verification.
+MC-5B restores this file through the browser. The application first checks the
+upload without changing data. It provides a short-lived approval code only when
+the catalog and learner history are empty. The database content and images are
+then restored together. If one part fails, all changes from that restore are
+undone. A final download comparison confirms that the restored catalog matches
+the backup.
 
-MC-5C adds a separate offline operator workflow for persisted application
-state. The short `linguadventure backup`, `linguadventure verify`, and
-`linguadventure restore` commands create dated application-plus-catalog backup
-sets, validate them without exposing learner content, and perform a confirmed
-staged restore with an automatically retained pre-restore rollback archive.
-The application ZIP includes accounts and persisted learner history but not
-secrets, logs, caches, legacy image folders, or unfinished process-local
-LangGraph conversations. Restore failures rename the original targets back
-automatically; a normal retained rollback ZIP can be verified and restored
-later, while a raw archive from a missing or corrupt former database is
-forensic evidence rather than a guaranteed automatic restore source.
-Scheduling, encryption, off-site retention, and production recovery drills
-remain operational work under P1-12.
+MC-5C adds terminal commands for a full application backup. The short
+`linguadventure backup` command creates a dated folder with a
+portable catalog JSON and a full application ZIP. `linguadventure verify`
+checks these files without showing private learner content. `linguadventure
+restore` asks for confirmation, checks the files again, and keeps a ZIP of the
+old data before replacing anything. The application ZIP includes accounts and
+saved learner history. It does not include secrets, logs, temporary files, old
+image folders, or unfinished conversations that existed only in the running
+process. If a restore fails, the command tries to put the old files back
+immediately. A normal rollback ZIP can be checked and restored later. A raw ZIP
+from a missing or damaged database is kept for expert investigation and may not
+be automatically restorable. Scheduling, encryption, off-site storage, and
+production recovery practice remain operational work under P1-12.
 
 ## AI creator and converter boundary
 

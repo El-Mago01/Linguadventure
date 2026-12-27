@@ -306,7 +306,7 @@ def restore_command(target: Path | None, backup_root: Path) -> None:
                 4,
             )
 
-        rollback_root = resolved_target.parent / "rollbacks"
+        rollback_root = backup_root.expanduser().resolve() / "rollbacks"
         try:
             rollback_root.mkdir(parents=True, exist_ok=True)
             rollback_root.chmod(0o700)

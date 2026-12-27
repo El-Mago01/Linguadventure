@@ -167,6 +167,51 @@ def test_operator_restore_recovers_a_deleted_database(
         assert db.session.scalar(db.select(db.func.count(Student.student_id))) == 0
 
 
+def test_restoring_a_rollback_keeps_new_safety_archive_in_rollback_folder(
+    tmp_path: Path,
+    monkeypatch,
+):
+    import src.linguadventure as operator_cli
+
+    app = _operator_app(tmp_path)
+    monkeypatch.setattr(operator_cli, "_create_app", lambda: app)
+    backup_root = tmp_path / "backups"
+    runner = CliRunner()
+    created = runner.invoke(
+        operator_cli.main,
+        ["backup", "--root", str(backup_root)],
+    )
+    assert created.exit_code == 0, created.output
+    backup_set = next(backup_root.iterdir())
+    with app.app_context():
+        db.session.add(Student(
+            first_name="After",
+            last_name="Backup",
+            email="after-backup@example.com",
+            password_hash="not-a-real-password-hash",
+        ))
+        db.session.commit()
+        db.session.remove()
+        db.engine.dispose()
+    first_restore = runner.invoke(
+        operator_cli.main,
+        ["restore", str(backup_set), "--root", str(backup_root)],
+        input="RESTORE FULL APPLICATION\n",
+    )
+    assert first_restore.exit_code == 0, first_restore.output
+    first_rollback = next((backup_root / "rollbacks").glob("*.zip"))
+
+    rollback_restore = runner.invoke(
+        operator_cli.main,
+        ["restore", str(first_rollback), "--root", str(backup_root)],
+        input="RESTORE FULL APPLICATION\n",
+    )
+
+    assert rollback_restore.exit_code == 0, rollback_restore.output
+    assert len(list((backup_root / "rollbacks").glob("*.zip"))) == 2
+    assert not (backup_root / "rollbacks" / "rollbacks").exists()
+
+
 def test_installed_operator_command_needs_no_pythonpath(
     tmp_path: Path,
     monkeypatch,
