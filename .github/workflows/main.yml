@@ -242,3 +242,9 @@ jobs:
 
       - name: Run all frontend tests
         run: node --test src/unit_test/*.test.mjs tests/*.test.mjs
+
+      - name: Show environment
+        run: pwd 
+
+      - name: List environment
+        run: ls -Rl
